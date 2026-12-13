@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { handler } from '@/index'
+import { calculate, type Job } from '@/jobs/replay'
 import { gatherContext, generateReport, optimize, readContract, simulate } from '@/rovo'
 import { current, draft } from '@/samples/renewal'
 import type { Envelope, Input, Method, Output } from '@/shared/invoke'
@@ -13,7 +14,10 @@ const flags = vi.hoisted(() => ({
   empty: false,
   closed: false,
   moved: false,
+  count: 1,
+  updated: 'stable',
 }))
+const jobs = vi.hoisted(() => [] as Job[])
 const epoch = Date.UTC(2026, 10, 5, 10)
 vi.mock('@forge/kvs', () => ({
   WhereConditions: { beginsWith: (s: string) => s },
@@ -38,7 +42,13 @@ vi.mock('@forge/kvs', () => ({
   },
 }))
 vi.mock('@forge/llm', () => ({ chat: vi.fn() }))
-vi.mock('@forge/events', () => ({ Queue: class {} }))
+vi.mock('@forge/events', () => ({
+  Queue: class {
+    async push(event: { body: Job }) {
+      jobs.push(event.body)
+    }
+  },
+}))
 vi.mock('@forge/api', () => {
   const response = (obj: unknown) => ({ ok: true, status: 200, json: async () => obj })
   const denied = { ok: false, status: 403 }
@@ -58,17 +68,15 @@ vi.mock('@forge/api', () => {
       if (flags.denied) return denied
       if (url.includes('search/jql'))
         return response({
-          issues: [
-            {
-              id: '100',
-              key: 'HELP-1',
-              fields: {
-                project: { key: 'HELP' },
-                created: new Date(epoch).toISOString(),
-                updated: 'stable',
-              },
+          issues: Array.from({ length: flags.count }, (_, i) => ({
+            id: String(100 + i),
+            key: 'HELP-' + (i + 1),
+            fields: {
+              project: { key: 'HELP' },
+              created: new Date(epoch).toISOString(),
+              updated: flags.updated,
             },
-          ],
+          })),
           isLast: true,
         })
       if (url.includes('/changelog'))
@@ -99,9 +107,10 @@ vi.mock('@forge/api', () => {
                 body: 'Do not retain',
               })),
         })
+      const id = url.split('/').at(-1)
       return response({
-        issueId: '100',
-        issueKey: 'HELP-1',
+        issueId: id,
+        issueKey: 'HELP-' + (Number(id) - 99),
         serviceDeskId: '3',
         requestTypeId: 'Core',
         createdDate: { epochMillis: epoch },
@@ -154,7 +163,45 @@ async function fixture() {
 }
 beforeEach(() => {
   db.clear()
+  jobs.length = 0
+  flags.count = 1
+  flags.updated = 'stable'
   Object.assign(flags, { version: 1, denied: false, empty: false, closed: false, moved: false })
+})
+it('resumes 5 + 2, queues only identifiers and handles repeated replay delivery', async () => {
+  flags.count = 7
+  const { review } = await ok('create', { page: '42', version: 1 })
+  const first = await ok('start', { review, settings })
+  expect(first).toMatchObject({ done: 5, total: 7 })
+  expect(first.snapshot).toBeUndefined()
+  const resume = { review, collection: first.collection }
+  expect((await invoke('resume', resume, 'stranger')).ok).toBe(false)
+  const { snapshot } = await ok('resume', resume)
+  if (!snapshot) throw Error('Missing second batch')
+  expect(snapshot.tickets).toHaveLength(7)
+  const saved = await ok('save', { review, snapshot: snapshot.id, scenarios: [current, draft] })
+  const ids = { review, run: saved.id }
+  expect(saved.ready).toBe(false)
+  expect(await ok('result', ids)).toBeNull()
+  expect(jobs).toEqual([{ review, id: saved.id }])
+  const job = jobs[0]
+  if (!job) throw Error('Missing job')
+  await calculate(job)
+  const firstResult = await ok('result', ids)
+  expect(firstResult?.results[1]?.monthly[0]?.missed).toBe(7)
+  await calculate(job)
+  expect(await ok('result', ids)).toEqual(firstResult)
+  expect((await ok('open', { review })).runs).toEqual([saved.id])
+})
+it('refuses a stale import when Jira changes between batches', async () => {
+  flags.count = 7
+  const { review } = await ok('create', { page: '42', version: 1 })
+  const { collection } = await ok('start', { review, settings })
+  flags.updated = 'newer'
+  expect(await invoke('resume', { review, collection })).toMatchObject({
+    ok: false,
+    code: 'changed',
+  })
 })
 it('requires a backend principal even when the browser supplies an account', async () => {
   expect(
