@@ -19,7 +19,7 @@ export async function decide(actor: string, input: Input<'decide'>) {
   )
     throw new ReviewError('Resolve open months and evidence gaps before approval.')
   const earlier = revision
-    ? await kvs.get<Stored<Decision>>(keyFor(review, `decision:${revision}`))
+    ? await kvs.get<Stored<Decision>>(keyFor(review, `decision:${run}:${revision}`))
     : undefined
   if (revision && (!earlier || earlier.expires <= Date.now())) expired()
   if (
@@ -28,7 +28,7 @@ export async function decide(actor: string, input: Input<'decide'>) {
   )
     throw new ReviewError('Approve this proposal before confirming effective terms.')
   const id = digest({ input, actor })
-  const key = keyFor(review, `decision:${revision + 1}`)
+  const key = keyFor(review, `decision:${run}:${revision + 1}`)
   const existing = await kvs.get<Stored<Decision>>(key)
   if (existing?.id === id) return strip(existing)
   const next: Stored<Decision> = {
@@ -87,8 +87,9 @@ export async function revisions(actor: string, review: string, run: string) {
   const reports = (await list<Stored<Report>>(keyFor(review, 'report:')))
     .filter((r) => r.run === run && r.actor === actor && r.expires > Date.now())
     .map(strip)
-  const decisions = (await list<Stored<Decision>>(keyFor(review, 'decision:')))
+  const decisions = (await list<Stored<Decision>>(keyFor(review, `decision:${run}:`)))
     .filter((r) => r.run === run && r.expires > Date.now())
+    .sort((a, b) => a.revision - b.revision)
     .map(strip)
   return { reports, decisions }
 }

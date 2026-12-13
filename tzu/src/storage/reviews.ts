@@ -18,11 +18,21 @@ const index = (r: Review): IndexItem => ({
 })
 
 export async function welcome(actor: string) {
-  const recent: IndexItem[] = []
+  const recent: (IndexItem & { title: string; changed: boolean })[] = []
   const entries = await list<IndexItem>(actorKey(actor))
   for (const item of entries.sort((a, b) => b.created - a.created).slice(0, 12)) {
     const review = await kvs.get<Review>(keyFor(item.id, 'info'))
-    if (review?.owner === actor && review.expires > Date.now()) recent.push(item)
+    if (review?.owner !== actor || review.expires <= Date.now()) continue
+    try {
+      const current = await getPage(review.page)
+      recent.push({
+        ...item,
+        title: current.title,
+        changed: review.digest !== current.digest || review.version !== current.version,
+      })
+    } catch {
+      /* No title or identifier if the source cannot be verified. */
+    }
   }
   return { ...installation(), recent }
 }

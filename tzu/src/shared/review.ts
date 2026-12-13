@@ -83,6 +83,7 @@ export type Progress = {
   total: number
   gaps: string[]
   snapshot?: Snapshot
+  settings?: Configuration
 }
 export type Discovery = { id: string; title: string; version: number }
 export type Suggestion = {

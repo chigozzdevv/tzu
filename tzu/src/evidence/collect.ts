@@ -130,5 +130,5 @@ export async function collect(
     expires: state.cutoff + 7 * day,
   }
   await putBlob(keyFor(review, `evidence:${collection}`), evidence, evidence.expires)
-  return { ...progress, snapshot }
+  return { ...progress, snapshot, settings: state.settings }
 }

@@ -19,7 +19,7 @@ export type Api = {
   welcome: (input: Record<string, never>) => {
     jira: boolean
     installation: string
-    recent: IndexItem[]
+    recent: (IndexItem & { title: string; changed: boolean })[]
   }
   find: (input: { query: string }) => Discovery[]
   preview: (input: { page: string }) => Source

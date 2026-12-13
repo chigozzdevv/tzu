@@ -182,7 +182,9 @@ it('denies uninvited people and blocks shared results after source revocation', 
     [],
   )
   expect((await invoke('remove', { review }, 'reader')).ok).toBe(false)
+  expect((await ok('welcome', {})).recent[0]?.title).toBe('Private title')
   flags.closed = true
+  expect((await ok('welcome', {})).recent).toEqual([])
   const response = await invoke('open', { review }, 'reader')
   expect(response).toMatchObject({ ok: false, code: 'forbidden' })
   expect(JSON.stringify(response)).not.toContain('Private title')
@@ -211,6 +213,13 @@ it('allows exactly one successor, blocks expired data and enforces ownership', a
     ok: false,
     code: 'changed',
   })
+  const ready = await ok('result', { review, run })
+  const next = await ok('save', {
+    review,
+    snapshot: ready?.analysis.snapshot.id ?? '',
+    scenarios: [draft],
+  })
+  expect((await ok('decide', { ...d, run: next.id, status: 'defer' })).revision).toBe(1)
   const key = keyFor(review, 'run:' + run)
   db.set(key, { expires: 1 })
   expect(await invoke('result', { review, run })).toMatchObject({ ok: false, code: 'expired' })
