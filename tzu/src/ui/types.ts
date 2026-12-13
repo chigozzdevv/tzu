@@ -4,7 +4,7 @@ import type { Decision, Report, ReportSettings, Suggestion } from '@/shared/revi
 
 export type Session = Ready & { reports: Report[]; decisions: Decision[] }
 export type Actions = {
-  run: (scenarios: Terms[]) => Promise<Session>
+  run: (scenarios: Terms[]) => Promise<Session | undefined>
   decide: (
     state: Session,
     selected: number,

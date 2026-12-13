@@ -1,17 +1,16 @@
-import { ArrowLeft, ChevronRight, Copy, MessageCircle, Play, Plus } from 'lucide-react'
+import { Play, Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { movement } from '@/engine/movement'
-import { changeLimit } from '@/engine/optimize'
 import type { Terms } from '@/engine/types'
 import type { Suggestion } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
+import { respond } from '@/ui/assistant'
 import { Chat } from '@/ui/chat'
 import { Decisions } from '@/ui/decision'
 import { Evidence } from '@/ui/evidence'
-import { fraction, pct, period, timestamp } from '@/ui/format'
 import { Optimizer } from '@/ui/optimizer'
 import { Outcomes } from '@/ui/outcomes'
 import { Reports } from '@/ui/reports'
+import { ReviewHead } from '@/ui/review-head'
 import { TermCard } from '@/ui/terms'
 import type { Actions, Filter, Session, Tab } from '@/ui/types'
 
@@ -38,7 +37,7 @@ export function Sandbox({
 }: Props) {
   const [state, update] = useState(initial)
   const { analysis, results } = state
-  const { settings, snapshot, scenarios } = analysis
+  const { snapshot, scenarios } = analysis
   const [index, select] = useState(results.length - 1)
   const [terms, edit] = useState<Terms>()
   const [tab, go] = useState<Tab>(initialReport ? 'Reports' : 'Comparison')
@@ -58,7 +57,6 @@ export function Sandbox({
     return <p role="alert">This result is missing. Open a saved run to continue.</p>
   const draft = terms ?? after.terms
   const dirty = JSON.stringify(draft) !== JSON.stringify(after.terms)
-  const changed = movement(before, after, month)
   const branching = terms && terms.label !== after.terms.label
   function inspect(f: Filter, base = false, key = '') {
     filterBy(f)
@@ -83,6 +81,7 @@ export function Sandbox({
         ? [...scenarios, draft]
         : scenarios.map((t, i) => (i === index ? draft : t))
       const next = await actions.run(list)
+      if (!next) return
       if (sample)
         remember((prev) =>
           [state, ...prev.filter((s) => s.analysis.id !== next.analysis.id)].slice(0, 12),
@@ -94,66 +93,26 @@ export function Sandbox({
   }
   function show(s: Suggestion) {
     if (!before || !after) throw Error('Choose a comparison.')
-    if (s.tool === 'read_contract')
-      return (passage ?? settings.passage) + ' · ' + settings.assumption
-    if (s.tool === 'gather_context')
-      return (
-        settings.scope.customer +
-        ' · ' +
-        snapshot.from +
-        ' to ' +
-        snapshot.through +
-        ' · ' +
-        snapshot.tickets.length +
-        ' requests. ' +
-        (snapshot.gaps.join(' ') || 'Check the table for unknown or pending rows.')
-      )
-    if (s.tool === 'generate_report') {
-      if (dirty) return 'Run or reset your edits before generating a report.'
-      go('Reports')
-      return 'Choose an audience and confirm the sections before saving a private brief.'
-    }
-    if (s.tool === 'optimize') {
-      go('Comparison')
-      openOffer(true)
-      requestAnimationFrame(() => ref.current?.scrollIntoView({ block: 'start' }))
-      return 'Review the fastest qualifying deadline below. You can change the tested times or minimum volume.'
-    }
-    if (s.ticket) {
-      const match = snapshot.tickets.find((t) => t.key === s.ticket)
-      const row = after.rows.find((r) => r.id === match?.id)
-      if (!match || !row) return 'That request is outside this saved run.'
-      choose(row.month)
-      inspect('all', false, s.ticket)
-      return match.key + ' · ' + row.reason
-    }
-    if (s.minutes) {
-      if (!canEdit || !index) return 'Choose or branch a proposal to edit.'
-      const rule = draft.limits.find((l) => l.minutes !== null)
-      if (!rule) return 'Select a covered service.'
-      go('Comparison')
-      edit(changeLimit(draft, rule.service, s.minutes))
-      return (
-        rule.service +
-        ' is staged at ' +
-        s.minutes +
-        ' minutes. Confirm the change with Run comparison.'
-      )
-    }
-    go('Comparison')
-    if (s.view === 'table' || s.view === 'chart') setTable(s.view === 'table')
-    const m = after.monthly.find((r) => r.month === month)
-    return [
-      after.terms.label,
-      period(month),
-      m ? fraction(m) + ' on time (' + pct(m.rate) + ').' : '',
-      changed.left.length +
-        ' left coverage, ' +
-        changed.entered.length +
-        ' entered and ' +
-        changed.misses +
-        ' newly missed.',
-    ].join(' · ')
+    return respond(s, {
+      before,
+      after,
+      month,
+      analysis,
+      passage,
+      dirty,
+      canEdit,
+      index,
+      draft,
+      go,
+      setTable,
+      choose,
+      inspect,
+      edit,
+      open: () => {
+        openOffer(true)
+        requestAnimationFrame(() => ref.current?.scrollIntoView({ block: 'start' }))
+      },
+    })
   }
   function apply(t: Terms) {
     const found = results.findIndex((r) => r.terms.label === t.label)
@@ -167,79 +126,21 @@ export function Sandbox({
   }
   return (
     <div className="tc-board">
-      <header className="tc-head">
-        <div className="tc-crumb">
-          {back && (
-            <>
-              <button type="button" className="tc-link" onClick={back}>
-                <ArrowLeft size={15} />
-                {sample ? 'Back' : 'Contract'}
-              </button>
-              <ChevronRight size={14} />
-            </>
-          )}
-          {sample ? 'Fictional sample' : 'Private review'} · v{analysis.source.version}
-        </div>
-        <div className="tc-row">
-          <h1>{title}</h1>
-          <div className="tc-actions">
-            {actions.copy && (
-              <button
-                type="button"
-                onClick={() =>
-                  task(async () => {
-                    await actions.copy?.(analysis.id)
-                    setNote('Protected link copied.')
-                  })
-                }
-              >
-                <Copy size={15} />
-                Copy link
-              </button>
-            )}
-            <button type="button" aria-pressed={chat} onClick={() => toggleChat(!chat)}>
-              <MessageCircle size={16} />
-              Ask Tzu
-            </button>
-          </div>
-        </div>
-        <div className="tc-row tc-meta">
-          <span>
-            {snapshot.tickets.length} requests · {snapshot.zone} · 24/7 · {settings.scope.project}
-          </span>
-          <select
-            value={month}
-            aria-label="Observation month"
-            onChange={(e) => {
-              choose(e.target.value)
-              focus('')
-            }}
-          >
-            {before.monthly.map((r) => (
-              <option key={r.month} value={r.month}>
-                {period(r.month)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <details>
-          <summary>Source and assumptions</summary>
-          <p>
-            {settings.passage} · {passage} {settings.assumption}
-          </p>
-          <p>
-            Cutoff {timestamp(snapshot.cutoff, snapshot.zone)} · {snapshot.zone}
-          </p>
-          <p>
-            Run {analysis.id} · Review {analysis.review}
-          </p>
-          {sample ? (
-            <p>Fictional data stays in this tab. Refreshing clears the sample history.</p>
-          ) : (
-            <p>Evidence expires {timestamp(state.expires, snapshot.zone)}.</p>
-          )}
-        </details>
-      </header>
+      <ReviewHead
+        state={state}
+        sample={sample}
+        actions={actions}
+        title={title}
+        back={back}
+        chat={chat}
+        toggleChat={toggleChat}
+        month={month}
+        choose={(value) => {
+          choose(value)
+          focus('')
+        }}
+        passage={passage}
+      />
       {chat && (
         <Chat
           key={analysis.id}

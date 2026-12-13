@@ -48,7 +48,7 @@ export function actionsFor(client: Client, initial: Session, installation: strin
     run: async (scenarios) => {
       await saveRun(client, review, snapshot.id, scenarios)
       // Navigation loads and authorises the new result. Never mutate the prior run.
-      return initial
+      return undefined
     },
     ask: (prompt, run) => call('chat', { review, prompt, run }),
     decide: (state, selected, reason, status) =>
