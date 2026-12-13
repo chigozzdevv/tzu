@@ -12,7 +12,8 @@
   "scripts": {
     "dev": "npm run dev -w src/web",
     "dev:site": "npm run dev -w site",
-    "build": "npm run typecheck && npm run build -w src/web && npm run build -w site",
+    "build": "npm run typecheck && npm run build:forge && npm run build -w src/web && npm run build -w site",
+    "build:forge": "node scripts/build-forge.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "node scripts/check-paths.mjs && biome check src site tests scripts --diagnostic-level=warn",

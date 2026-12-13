@@ -6,6 +6,7 @@ import { timeline } from '@/evidence/timeline'
 import { changes } from '@/integrations/jira/history'
 import { type Issue, search, verifyIssues } from '@/integrations/jira/search'
 import { comments, request } from '@/integrations/jsm/request'
+import { registerPeople } from '@/privacy/cleanup'
 import { access, installation } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
 import type { Evidence } from '@/shared/invoke'
@@ -85,6 +86,8 @@ export async function collect(
     !source.passages.some((p) => p.id === passage && p.state === 'candidate')
   )
     throw new ReviewError('Confirm a supported passage or use a manual scenario.')
+  if (!state.next)
+    await registerPeople(review, [...scope.support, ...scope.bots], state.cutoff + 7 * day)
   const start = Date.now()
   const end = Math.min(state.next + 5, state.issues.length)
   while (state.next < end && Date.now() - start < 13000) {

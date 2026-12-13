@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { kvs } from '@forge/kvs'
 import { getPage } from '@/integrations/confluence/page'
+import { registerPeople } from '@/privacy/cleanup'
 import { access, checkMember, installation } from '@/server/access'
 import { ReviewError } from '@/server/errors'
 import type { IndexItem } from '@/shared/invoke'
@@ -41,6 +42,7 @@ export async function create(actor: string, page: string, version: number) {
     created,
     expires: created + 30 * day,
   }
+  await registerPeople(id, [actor], review.expires)
   await createOnce(keyFor(id, 'info'), review, review.expires)
   await kvs.set(actorKey(actor) + id, index(review), { ttl: ttl(review.expires) })
   return { review: id, installation: installation().installation }
@@ -68,6 +70,7 @@ export async function invite(id: string, actor: string, account: string, remove:
   const { review } = await access(id, actor, true)
   const viewers = review.viewers.filter((v) => v !== account)
   if (!remove && account !== actor) viewers.push(account)
+  if (!remove) await registerPeople(id, [account], review.expires)
   if (viewers.length > 10) throw new ReviewError('A review can have up to ten invited readers.')
   await kvs.set(keyFor(id, 'info'), { ...review, viewers }, { ttl: ttl(review.expires) })
   return { saved: true }

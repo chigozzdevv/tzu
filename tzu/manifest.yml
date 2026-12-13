@@ -1,0 +1,167 @@
+app:
+  # Forge register assigns this project's real app ID before deployment.
+  runtime:
+    name: nodejs24.x
+  compatibility:
+    confluence:
+      required: true
+    jira:
+      required: false
+modules:
+  global:ui:
+    - key: tzu-shell
+      resource: shell
+      render: native
+      title: Tzu Contracts
+      resolver:
+        function: resolver
+  confluence:contentAction:
+    - key: simulate-page
+      title: Simulate with Tzu
+      resource: page-action
+      render: native
+      resolver:
+        function: resolver
+  consumer:
+    - key: replay-consumer
+      queue: replay
+      function: worker
+  scheduledTrigger:
+    - key: privacy-cleanup
+      function: privacy
+      interval: day
+  function:
+    - key: resolver
+      handler: bundle.handler
+    - key: worker
+      handler: bundle.processReplay
+      timeoutSeconds: 120
+    - key: privacy
+      handler: bundle.privacy
+      timeoutSeconds: 120
+    - key: fn-read_contract
+      handler: bundle.readContract
+    - key: fn-gather_context
+      handler: bundle.gatherContext
+    - key: fn-simulate
+      handler: bundle.simulate
+    - key: fn-optimize
+      handler: bundle.optimize
+    - key: fn-generate_report
+      handler: bundle.generateReport
+  llm:
+    - key: workspace-llm
+      model: [claude]
+  rovo:agent:
+    - key: tzu-negotiator
+      name: Tzu Contracts
+      description: Explain first-reply coverage and prepare a private negotiation brief.
+      prompt: resource:agent-files;prompt.txt
+      actions: [read_contract, gather_context, simulate, optimize, generate_report]
+  action:
+    - key: read_contract
+      name: Read contract
+      function: fn-read_contract
+      actionVerb: GET
+      description: Read a pinned source version and identify candidate response obligations.
+      inputs:
+        review_id:
+          title: review id
+          description: Protected review ID from Tzu
+          type: string
+          required: true
+    - key: gather_context
+      name: Inspect evidence
+      function: fn-gather_context
+      actionVerb: GET
+      description: Return the observation period, scope and evidence gaps for a saved run.
+      inputs:
+        review_id:
+          title: review id
+          description: Protected review ID from Tzu
+          type: string
+          required: true
+        run_id:
+          title: run id
+          description: Saved run ID from the selected review
+          type: string
+          required: true
+    - key: simulate
+      name: Compare service terms
+      function: fn-simulate
+      actionVerb: GET
+      description: Explain saved scenarios and monthly results using the same evidence.
+      inputs:
+        review_id:
+          title: review id
+          description: Protected review ID from Tzu
+          type: string
+          required: true
+        run_id:
+          title: run id
+          description: Saved run ID from the selected review
+          type: string
+          required: true
+    - key: optimize
+      name: Find a counteroffer
+      function: fn-optimize
+      actionVerb: GET
+      description: Find the shortest qualifying tested first reply for one covered service.
+      inputs:
+        review_id:
+          title: review id
+          description: Protected review ID from Tzu
+          type: string
+          required: true
+        run_id:
+          title: run id
+          description: Saved run ID from the selected review
+          type: string
+          required: true
+        service:
+          title: service
+          description: Exact name of a covered service
+          type: string
+          required: true
+    - key: generate_report
+      name: Create private report
+      function: fn-generate_report
+      actionVerb: CREATE
+      description: Save a private negotiation brief only after explicit user confirmation.
+      inputs:
+        review_id:
+          title: review id
+          description: Protected review ID from Tzu
+          type: string
+          required: true
+        run_id:
+          title: run id
+          description: Saved run ID from the selected review
+          type: string
+          required: true
+        operation_id:
+          title: operation id
+          description: Unique operation UUID for this confirmed report request
+          type: string
+          required: true
+resources:
+  - key: shell
+    path: src/app/shell.tsx
+  - key: page-action
+    path: src/app/page-action.tsx
+  - key: workspace
+    path: static/workspace
+    tunnel:
+      port: 3001
+  - key: agent-files
+    path: resources/rovo
+permissions:
+  scopes:
+    - read:page:confluence
+    - search:confluence
+    - read:jira-work
+    - read:servicedesk-request
+    - storage:app
+  content:
+    styles:
+      - unsafe-inline
