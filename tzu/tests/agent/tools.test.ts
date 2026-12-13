@@ -7,6 +7,12 @@ it('converts reviewed prompts to bounded actions', () => {
   expect(interpret('Explain help-12')).toMatchObject({ ticket: 'HELP-12', view: 'timeline' })
   expect(interpret('Find the fastest offer').tool).toBe('optimize')
   expect(interpret('Try 3 hours').minutes).toBe(180)
+  expect(interpret('Try 3h for Integrations')).toMatchObject({
+    minutes: 180,
+    service: 'Integrations',
+  })
+  expect(interpret('Set On Call to 90 minutes.')).toMatchObject({ minutes: 90, service: 'On Call' })
+  expect(() => interpret('Try 2h unless priority is high')).toThrow()
   expect(interpret('Read the clause').tool).toBe('read_contract')
   expect(interpret('Generate a brief').tool).toBe('generate_report')
   expect(interpret('show the gaps').tool).toBe('gather_context')

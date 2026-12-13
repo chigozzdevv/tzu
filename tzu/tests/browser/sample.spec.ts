@@ -42,6 +42,23 @@ test('rerun held coverage, choose counteroffer and export the saved facts', asyn
   await (await download).saveAs(file)
   expect((await readFile(file)).toString('ascii', 0, 5)).toBe('%PDF-')
 })
+test('chat only stages a named deadline for the intended covered service', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Ask Tzu' }).click()
+  async function ask(prompt: string) {
+    await page.getByLabel('Ask about this run').fill(prompt)
+    await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  }
+  await ask('Try 3h for Integrations')
+  await expect(page.getByText(/Integrations is excluded/)).toBeVisible()
+  await page.getByLabel('Cover Integrations').check()
+  await ask('Try 3h')
+  await expect(page.getByText(/Name one covered service/)).toBeVisible()
+  await ask('Try 3h for Integrations')
+  await expect(page.getByLabel('Integrations response minutes')).toHaveValue('180')
+  await expect(page.getByLabel('Core response minutes')).toHaveValue('120')
+  await expect(page.getByText(/Previous run ·/)).toBeVisible()
+})
 test('mobile chat navigates within one saved sample', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')

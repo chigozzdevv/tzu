@@ -78,9 +78,15 @@ export function respond(
   if (s.minutes) {
     if (!canEdit || (!index && draft.label === before.terms.label))
       return 'Choose or branch a proposal to edit.'
-    const rule = draft.limits.find((l) => l.minutes !== null)
-    if (!rule) return 'Select a covered service.'
     go('Comparison')
+    const choices = draft.limits.filter((l) =>
+      s.service ? l.service.toLowerCase() === s.service.toLowerCase() : l.minutes !== null,
+    )
+    const rule = choices[0]
+    if (!rule || choices.length !== 1)
+      return 'Name one covered service or use the deadline controls below.'
+    if (rule.minutes === null)
+      return rule.service + ' is excluded. Enable coverage before changing its deadline.'
     edit(changeLimit(draft, rule.service, s.minutes))
     return (
       rule.service +

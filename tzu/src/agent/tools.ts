@@ -12,6 +12,7 @@ export const tools = {
 export const action = z.strictObject({
   tool: z.enum(['read_contract', 'gather_context', 'simulate', 'optimize', 'generate_report']),
   view: z.enum(['summary', 'changes', 'chart', 'table', 'timeline']),
+  service: z.string().min(1).max(100).optional(),
   minutes: z.int().positive().max(525600).optional(),
   ticket: z
     .string()
@@ -42,6 +43,22 @@ export function interpret(prompt: string): Suggestion {
     : undefined
   if (minutes !== undefined && minutes > 525600)
     throw Error('Choose a deadline of at most 525600 minutes.')
+  let service: string | undefined
+  if (duration && !ticket) {
+    const target = prompt
+      .replace(duration[0], '@')
+      .trim()
+      .replace(/[?.!]$/, '')
+      .trim()
+    const command = target.replace(/^(?:try|set|test|change)\s+/i, '')
+    if (command !== '@') {
+      service = (
+        command.match(/^@\s+for\s+(.+)$/i)?.[1] ?? command.match(/^(.+?)\s+(?:to|at)\s+@$/i)?.[1]
+      )?.trim()
+      if (!service || service.includes('@') || service.length > 100)
+        throw Error('Name one service using “Try 3 hours for Core” or use the deadline controls.')
+    }
+  }
   return action.parse({
     tool: 'simulate',
     view: ticket
@@ -55,5 +72,6 @@ export function interpret(prompt: string): Suggestion {
             : 'summary',
     ...(ticket ? { ticket } : {}),
     ...(minutes ? { minutes } : {}),
+    ...(service ? { service } : {}),
   })
 }

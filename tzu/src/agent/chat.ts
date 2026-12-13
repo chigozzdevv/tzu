@@ -49,6 +49,7 @@ export async function plan(prompt: string): Promise<Suggestion> {
         ...call.function.arguments,
         tool: call.function.name,
         minutes: fallback.minutes,
+        service: fallback.service,
         ticket: fallback.ticket,
       })
       if (proposed.success) return proposed.data

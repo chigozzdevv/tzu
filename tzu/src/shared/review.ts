@@ -100,5 +100,6 @@ export type Suggestion = {
   tool: 'read_contract' | 'gather_context' | 'simulate' | 'optimize' | 'generate_report'
   view: 'summary' | 'changes' | 'table' | 'chart' | 'timeline'
   minutes?: number
+  service?: string
   ticket?: string
 }
