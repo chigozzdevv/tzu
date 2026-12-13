@@ -5,7 +5,7 @@
 node_modules/
 coverage/
 dist/
-static/workspace/
+tzu/static/workspace/
 *.log
 *.tsbuildinfo
 .taste-skill/
