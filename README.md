@@ -58,6 +58,7 @@ The backend entry is `src/index.ts`. An esbuild step resolves `@/` imports to th
 
 - [Installation and configuration](tzu/docs/install.md)
 - [Live verification checklist](tzu/tests/live/roundtrip.md)
+- [Public page review](tzu/docs/design.md)
 - [Product and simulation rules](tzu.md)
 - [Original layout proposal](STRUCTURE.md)
 - [Printable folder map](output/pdf/tzu-project-structure.pdf)
