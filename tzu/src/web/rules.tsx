@@ -1,0 +1,106 @@
+import { useState } from 'react'
+import type { Snapshot, Terms } from '@/engine/types'
+import type { Configuration, Source } from '@/shared/review'
+import { useActivity } from '@/ui/activity'
+import { goal, timestamp } from '@/ui/format'
+import { TermCard } from '@/ui/terms'
+import { type Client, saveRun } from '@/web/client'
+
+type Props = {
+  client: Client
+  review: string
+  snapshot: Snapshot
+  source: Source
+  settings: Configuration
+  previous?: Terms
+  reset: () => void
+}
+export function Rules({ client, review, snapshot, source, settings, previous, reset }: Props) {
+  const clause = source.passages.find((p) => p.id === settings.passage)
+  const services = [
+    ...new Set(snapshot.tickets.flatMap((t) => (t.service ? [t.service] : []))),
+  ].sort()
+  const [using, enable] = useState(!!previous)
+  const [proposal, setProposal] = useState<Terms>(() => ({
+    label: clause ? 'Proposed terms' : 'Manual scenario',
+    target: clause?.target ?? 9500,
+    limits: services.map((service) => ({ service, minutes: clause?.minutes ?? 120 })),
+  }))
+  const [baseline, setBaseline] = useState<Terms>(() =>
+    previous ? { ...previous, label: 'Previous terms' } : { ...proposal, label: 'Manual baseline' },
+  )
+  const { task, error, busy } = useActivity()
+  const unknown = snapshot.tickets.filter((t) => !t.service || t.uncertainCustomer).length
+  const blocked = services.length === 0 || services.length > 20
+  return (
+    <section className="tc-card">
+      <div className="tc-row">
+        <h2>Confirm the terms</h2>
+        <button className="tc-link" type="button" onClick={reset}>
+          Change mapping
+        </button>
+      </div>
+      <p>
+        {settings.scope.customer} · {snapshot.tickets.length} matching requests · {unknown}{' '}
+        uncertain · cutoff {timestamp(snapshot.cutoff, snapshot.zone)} {snapshot.zone}
+      </p>
+      <p>
+        Request preview ·{' '}
+        {snapshot.tickets
+          .slice(0, 5)
+          .map((t) => t.key + ' (' + (t.service ?? 'unknown') + ')')
+          .join(', ')}
+      </p>
+      {clause && (
+        <blockquote>
+          {clause.location} · {clause.text}
+        </blockquote>
+      )}
+      {blocked ? (
+        <p role="alert">Use a narrower window with 1 to 20 verified services.</p>
+      ) : (
+        <>
+          <p>
+            {clause?.minutes ? 'Suggested from this passage' : 'Editable starting value'} ·{' '}
+            {clause?.minutes ?? 120} minutes.{' '}
+            {clause?.target !== undefined ? 'Parsed target' : 'Editable target'} ·{' '}
+            {goal(clause?.target ?? 9500)}. Verify every service before replay.
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              task(() =>
+                saveRun(client, review, snapshot.id, using ? [baseline, proposal] : [proposal]),
+              )
+            }}
+          >
+            <label className="tc-check">
+              <input type="checkbox" checked={using} onChange={(e) => enable(e.target.checked)} />
+              {previous ? 'Compare with saved terms' : 'Enter a manual baseline to compare'}
+            </label>
+            {using && !previous && (
+              <p>
+                The manual baseline starts as a copy of the proposal. Enter your existing terms
+                before running.
+              </p>
+            )}
+            <div className="tc-two">
+              {using && <TermCard value={baseline} onEdit={setBaseline} />}
+              <TermCard value={proposal} onEdit={setProposal} />
+            </div>
+            <label className="tc-check">
+              <input type="checkbox" required />I verified the customer, coverage, public support
+              authors, targets and 24/7 clock.
+            </label>
+            <div>
+              <button type="submit" className="tc-primary" disabled={busy}>
+                {busy ? 'Saving…' : using ? 'Run comparison' : 'Run proposal'}
+              </button>
+            </div>
+          </form>
+        </>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </section>
+  )
+}

@@ -132,6 +132,9 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.tc-app [hidden] {
+  display: none;
+}
 .tc-app form {
   display: grid;
   gap: 15px;

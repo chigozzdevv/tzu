@@ -65,6 +65,7 @@ export async function open(id: string, actor: string): Promise<ReviewData> {
     : await list<{ id: string; created: number; expires: number }>(keyFor(id, 'run:'))
   return {
     source,
+    ...installation(),
     review: ref,
     canEdit: owner === actor,
     changed,

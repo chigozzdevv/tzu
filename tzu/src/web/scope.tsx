@@ -1,0 +1,272 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Configuration, Progress, ReviewData } from '@/shared/review'
+import { useActivity } from '@/ui/activity'
+import type { Session } from '@/ui/types'
+import type { Client } from '@/web/client'
+import { Rules } from '@/web/rules'
+
+const parseIds = (csv: string) => [...new Set(csv.split(/[\s,]+/).filter(Boolean))]
+function lastMonth() {
+  const now = new Date()
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1))
+    .toISOString()
+    .slice(0, 7)
+}
+function position(key: string, update?: string) {
+  try {
+    if (update === '') sessionStorage.removeItem(key)
+    else if (update) sessionStorage.setItem(key, update)
+    return sessionStorage.getItem(key) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export function ScopeForm({
+  data,
+  client,
+  prior,
+}: {
+  data: ReviewData
+  client: Client
+  prior?: Session
+}) {
+  const {
+    source,
+    review: { id: review },
+  } = data
+  const prev = prior?.analysis.settings
+  const key = 'tzu.cursor.' + review
+  const [cursor, save] = useState(() => position(key))
+  const [progress, setProgress] = useState<Progress>()
+  const [passage, select] = useState(prev?.passage ?? '')
+  const [field, setField] = useState(prev?.scope.customerField ?? '')
+  const [service, setService] = useState(prev?.scope.serviceField ?? 'requestType')
+  const { busy, task, error } = useActivity()
+  const stop = useRef(false)
+  useEffect(
+    () => () => {
+      stop.current = true
+    },
+    [],
+  )
+  const clause = source.passages.find((p) => p.id === passage)
+  const effective = prior?.decisions.filter((d) => d.status === 'active').at(-1)
+  function reset() {
+    save('')
+    position(key, '')
+    setProgress(undefined)
+  }
+  function collect(input?: Configuration) {
+    stop.current = false
+    task(async () => {
+      let item = input
+        ? await client.call('start', { review, settings: input })
+        : await client.call('resume', { review, collection: cursor })
+      for (;;) {
+        setProgress(item)
+        const next = item.snapshot ? '' : item.collection
+        save(next)
+        position(key, next)
+        if (!next || stop.current) break
+        item = await client.call('resume', { review, collection: next })
+      }
+    })
+  }
+  function submit(form: HTMLFormElement) {
+    const values = new FormData(form)
+    const val = (name: string) => String(values.get(name) ?? '').trim()
+    const single = val('single').toUpperCase()
+    const assumption = val('assumption')
+    collect({
+      passage,
+      assumption,
+      ...(single ? { single } : {}),
+      scope: {
+        project: val('project').toUpperCase(),
+        customer: val('customer'),
+        customerField: field.trim(),
+        serviceField: service.trim(),
+        from: val('from'),
+        through: val('through'),
+        zone: val('zone'),
+        support: parseIds(val('support')),
+        bots: parseIds(val('bots')),
+      },
+    })
+  }
+  if (progress?.snapshot && progress.settings)
+    return (
+      <Rules
+        client={client}
+        review={review}
+        source={source}
+        settings={progress.settings}
+        snapshot={progress.snapshot}
+        previous={effective ? prior?.results[effective.selected]?.terms : prior?.results[0]?.terms}
+        reset={reset}
+      />
+    )
+  return (
+    <section className="tc-card">
+      <h2>{prior ? 'Refresh from saved mapping' : 'Collect historical requests'}</h2>
+      <p>
+        Use one Jira Service Management project. The window can contain up to 100 visible project
+        requests before customer filtering.
+      </p>
+      {(busy || cursor) && (
+        <div className="tc-record">
+          <p role="status">
+            {progress
+              ? progress.done + ' of ' + progress.total + ' requests checked.'
+              : busy
+                ? 'Checking access and reading requests…'
+                : 'An unfinished import can be resumed for up to one hour.'}
+          </p>
+          {cursor && (
+            <div className="tc-actions">
+              {busy ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    stop.current = true
+                  }}
+                >
+                  Pause after batch
+                </button>
+              ) : (
+                <>
+                  <button type="button" className="tc-primary" onClick={() => collect()}>
+                    Resume import
+                  </button>
+                  <button type="button" onClick={reset}>
+                    Start over
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      <form
+        hidden={!!cursor}
+        onSubmit={(e) => {
+          e.preventDefault()
+          submit(e.currentTarget)
+        }}
+      >
+        <label>
+          Confirmed source
+          <select value={passage} onChange={(e) => select(e.target.value)} required>
+            <option value="">Select a passage or choose manual entry</option>
+            {source.passages
+              .filter((p) => p.state === 'candidate')
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.location} · {p.text.slice(0, 85)}
+                </option>
+              ))}
+            <option value="manual">Manual scenario</option>
+          </select>
+        </label>
+        {clause && <blockquote>{clause.text}</blockquote>}
+        <div className="tc-fields">
+          <label>
+            Service project key
+            <input name="project" placeholder="HELP" required defaultValue={prev?.scope.project} />
+          </label>
+          <label>
+            Customer field
+            <input
+              value={field}
+              onChange={(e) => setField(e.target.value)}
+              placeholder="customfield_10001 or project"
+              required
+              pattern="project|customfield_[0-9]+"
+            />
+          </label>
+          <label>
+            {field === 'project' ? 'Customer name' : 'Customer value or option ID'}
+            <input name="customer" required maxLength={100} defaultValue={prev?.scope.customer} />
+          </label>
+          <label>
+            Service field
+            <input
+              value={service}
+              onChange={(e) => setService(e.target.value)}
+              required
+              pattern="requestType|customfield_[0-9]+"
+            />
+          </label>
+        </div>
+        <small>
+          Use “project” only for a project dedicated to one customer. “requestType” uses the current
+          JSM type ID. Use a single Jira custom field for the value at creation if types can change.
+        </small>
+        <div className="tc-fields">
+          <label>
+            Support account IDs
+            <input
+              name="support"
+              required
+              defaultValue={prev?.scope.support.join(', ')}
+              placeholder="Comma separated"
+            />
+          </label>
+          <label>
+            Bot account IDs
+            <input name="bots" defaultValue={prev?.scope.bots.join(', ')} placeholder="Optional" />
+          </label>
+        </div>
+        <div className="tc-fields">
+          <label>
+            From
+            <input
+              type="month"
+              name="from"
+              required
+              defaultValue={prev?.scope.from ?? lastMonth()}
+            />
+          </label>
+          <label>
+            Through
+            <input
+              type="month"
+              name="through"
+              required
+              defaultValue={prev?.scope.through ?? lastMonth()}
+            />
+          </label>
+          <label>
+            Customer time zone
+            <input
+              name="zone"
+              required
+              defaultValue={prev?.scope.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
+            />
+          </label>
+          <label>
+            Single request preview
+            <input name="single" placeholder="Optional · HELP-12" />
+          </label>
+        </div>
+        <label>
+          Assumptions and mapping evidence
+          <textarea
+            name="assumption"
+            maxLength={1200}
+            required
+            placeholder="Explain how you verified the customer, service and support roster for this period."
+            defaultValue={prev?.assumption}
+          />
+        </label>
+        <div>
+          <button type="submit" className="tc-primary" disabled={busy || !!cursor}>
+            Preview matching requests
+          </button>
+        </div>
+      </form>
+      {error && <p role="alert">{error}</p>}
+    </section>
+  )
+}

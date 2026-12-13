@@ -72,6 +72,8 @@ export type ReviewData = {
   source: Source
   review: RecordRef
   canEdit: boolean
+  jira: boolean
+  installation: string
   changed: boolean
   runs: string[]
   reports: Report[]
