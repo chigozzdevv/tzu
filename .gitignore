@@ -1,0 +1,16 @@
+.DS_Store
+.tools/
+.env*
+!.env.example
+node_modules/
+coverage/
+dist/
+static/workspace/
+*.log
+*.tsbuildinfo
+.taste-skill/
+playwright-report/
+test-results/
+.tzu/
+# Keep any local, generated Forge identity out of template runs.
+*.local.yml
