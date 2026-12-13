@@ -1,0 +1,52 @@
+import { z } from 'zod'
+import type { Suggestion } from '@/shared/review'
+
+export const tools = {
+  read_contract: 'Show the pinned contract passage and assumptions.',
+  gather_context: 'Inspect the selected customer, period, services and evidence gaps.',
+  simulate:
+    'Compare the current scenarios or look up a request. Suggest a whole-minute deadline for confirmation.',
+  optimize: 'Test allowed response times while preserving all required services.',
+  generate_report: 'Open report settings. The user must confirm before a report is saved.',
+}
+export const action = z.strictObject({
+  tool: z.enum(['read_contract', 'gather_context', 'simulate', 'optimize', 'generate_report']),
+  view: z.enum(['summary', 'changes', 'chart', 'table', 'timeline']),
+  minutes: z.int().positive().max(525600).optional(),
+  ticket: z
+    .string()
+    .regex(/^[A-Z][A-Z0-9_]{0,30}-\d+$/)
+    .optional(),
+})
+
+export function interpret(prompt: string): Suggestion {
+  if (/penalt|financial|resolution|business hours|staffing|forecast/i.test(prompt))
+    throw new Error(
+      'Only historical first public support replies on a 24/7 clock can be tested here.',
+    )
+  if (/report|brief|pdf/i.test(prompt)) return { tool: 'generate_report', view: 'summary' }
+  if (/fastest|optimi[sz]|shortest|counteroffer/i.test(prompt))
+    return { tool: 'optimize', view: 'summary' }
+  if (/clause|read.*contract|passage|wording/i.test(prompt))
+    return { tool: 'read_contract', view: 'summary' }
+  if (/scope|context|gaps|history/i.test(prompt)) return { tool: 'gather_context', view: 'summary' }
+  const ticket = prompt.match(/\b[A-Z][A-Z0-9_]*-\d+\b/i)?.[0].toUpperCase()
+  const duration = prompt.match(/\b(\d+)\s*(min(?:ute)?s?|hours?|hrs?|h)\b/i)
+  const minutes = duration
+    ? Number(duration[1]) * (duration[2]?.toLowerCase().startsWith('h') ? 60 : 1)
+    : undefined
+  return action.parse({
+    tool: 'simulate',
+    view: ticket
+      ? 'timeline'
+      : /table/i.test(prompt)
+        ? 'table'
+        : /chart|bars?/i.test(prompt)
+          ? 'chart'
+          : /change|exclu|miss|late/i.test(prompt)
+            ? 'changes'
+            : 'summary',
+    ...(ticket ? { ticket } : {}),
+    ...(minutes ? { minutes } : {}),
+  })
+}

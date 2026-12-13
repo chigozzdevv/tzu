@@ -1,0 +1,64 @@
+import { makeResolver } from '@forge/resolver'
+import { plan } from '@/agent/chat'
+import { collect } from '@/evidence/collect'
+import { getPage } from '@/integrations/confluence/page'
+import { discover } from '@/integrations/confluence/search'
+import { decide, exportReport, report, revisions } from '@/reports/revisions'
+import { requireRun, result, save } from '@/results/runs'
+import { access } from '@/server/access'
+import { denied, ReviewError } from '@/server/errors'
+import { schemas } from '@/server/validation'
+import type { Bridge, Envelope, Input, Method, Output } from '@/shared/invoke'
+import { create, invite, open, remove, welcome } from '@/storage/reviews'
+
+function route<K extends Method>(
+  name: K,
+  handler: (actor: string, input: Input<K>) => Promise<Output<K>>,
+) {
+  return async ({
+    payload,
+    context,
+  }: {
+    payload: unknown
+    context: { accountId?: string }
+  }): Promise<Envelope<Output<K>>> => {
+    try {
+      if (!context.accountId) denied()
+      const parsed = schemas[name].safeParse(payload)
+      if (!parsed.success)
+        throw new ReviewError('Check the supplied dates, identifiers and required fields.')
+      return { ok: true, data: await handler(context.accountId, parsed.data as Input<K>) }
+    } catch (e) {
+      if (e instanceof ReviewError) return { ok: false, code: e.code, message: e.message }
+      return {
+        ok: false,
+        code: 'error',
+        message: 'Unable to verify this operation. Check your access and try again.',
+      }
+    }
+  }
+}
+export const handler = makeResolver<Bridge>({
+  welcome: route('welcome', (actor) => welcome(actor)),
+  find: route('find', (_, p) => discover(p.query)),
+  preview: route('preview', (_, p) => getPage(p.page)),
+  create: route('create', (actor, p) => create(actor, p.page, p.version)),
+  open: route('open', (actor, p) => open(p.review, actor)),
+  start: route('start', (actor, p) => collect(p.review, actor, p)),
+  resume: route('resume', (actor, p) => collect(p.review, actor, p)),
+  save: route('save', save),
+  result: route('result', async (actor, p) => {
+    const data = await result(actor, p)
+    return data ? { ...data, ...(await revisions(actor, p.review, p.run)) } : null
+  }),
+  decide: route('decide', decide),
+  report: route('report', report),
+  export: route('export', exportReport),
+  invite: route('invite', (actor, p) => invite(p.review, actor, p.account, p.remove)),
+  remove: route('remove', (actor, p) => remove(p.review, actor)),
+  chat: route('chat', async (actor, p) => {
+    if (p.run) await requireRun(actor, { review: p.review, run: p.run })
+    else await access(p.review, actor)
+    return plan(p.prompt)
+  }),
+})
