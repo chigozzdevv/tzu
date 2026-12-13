@@ -1,6 +1,7 @@
 import { makeResolver } from '@forge/resolver'
 import { plan } from '@/agent/chat'
 import { collect } from '@/evidence/collect'
+import { examples, probe } from '@/evidence/probe'
 import { getPage } from '@/integrations/confluence/page'
 import { discover } from '@/integrations/confluence/search'
 import { decide, exportReport, report, revisions } from '@/reports/revisions'
@@ -41,6 +42,8 @@ function route<K extends Method>(
 export const handler = makeResolver<Bridge>({
   welcome: route('welcome', (actor) => welcome(actor)),
   find: route('find', (_, p) => discover(p.query)),
+  examples: route('examples', examples),
+  probe: route('probe', probe),
   preview: route('preview', (_, p) => getPage(p.page)),
   create: route('create', (actor, p) => create(actor, p.page, p.version)),
   open: route('open', (actor, p) => open(p.review, actor)),

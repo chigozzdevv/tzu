@@ -114,7 +114,12 @@ vi.mock('@forge/api', () => {
                 body: 'Do not retain',
               })),
         })
-      const id = url.split('/').at(-1)
+      if (url.includes('/request?limit='))
+        return response({
+          values: [{ issueKey: 'HELP-1', summary: 'Private', createdDate: { epochMillis: epoch } }],
+        })
+      const last = url.split('/').at(-1)
+      const id = last === 'HELP-1' ? '100' : last
       return response({
         issueId: id,
         issueKey: 'HELP-' + (Number(id) - 99),
@@ -174,6 +179,27 @@ beforeEach(() => {
   flags.count = 1
   flags.updated = 'stable'
   Object.assign(flags, { version: 1, denied: false, empty: false, closed: false, moved: false })
+})
+it('checks request access on demand without retaining author previews or leaking message text', async () => {
+  const { review } = await ok('create', { page: '42', version: 1 })
+  const size = db.size
+  const input = { review, key: 'HELP-1' }
+  expect(await ok('examples', { review })).toEqual([{ key: 'HELP-1', created: epoch }])
+  expect(await ok('probe', input)).toEqual({
+    key: 'HELP-1',
+    created: epoch,
+    service: 'Core',
+    customer: 1,
+    publicReplies: 1,
+    internal: 0,
+    authors: ['agent'],
+    unidentified: 0,
+  })
+  expect(db.size).toBe(size)
+  expect((await invoke('probe', input, 'stranger')).ok).toBe(false)
+  expect((await invoke('probe', { ...input, key: '../admin' })).ok).toBe(false)
+  flags.denied = true
+  expect((await invoke('probe', input)).ok).toBe(false)
 })
 it('resumes 5 + 2, queues only identifiers and handles repeated replay delivery', async () => {
   flags.count = 7

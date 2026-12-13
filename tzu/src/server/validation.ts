@@ -33,15 +33,13 @@ const scope = z
       return false
     }
   })
+const ticketKey = z.string().regex(/^[A-Z][A-Z0-9_]{0,30}-\d+$/)
 const settings = z.strictObject({
   scope,
   effective: id.optional(),
   passage: label,
   assumption: z.string().trim().min(1).max(1200),
-  single: z
-    .string()
-    .regex(/^[A-Z][A-Z0-9_]{0,30}-\d+$/)
-    .optional(),
+  single: ticketKey.optional(),
 })
 export const scenario = z
   .strictObject({
@@ -66,6 +64,8 @@ export const reportSettings = z.strictObject({
 export const schemas = {
   welcome: z.strictObject({}),
   find: z.strictObject({ query: label }),
+  examples: z.strictObject(ref),
+  probe: z.strictObject({ ...ref, key: ticketKey }),
   preview: z.strictObject({ page }),
   create: z.strictObject({ page, version: z.int().positive() }),
   open: z.strictObject(ref),

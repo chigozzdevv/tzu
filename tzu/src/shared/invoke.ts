@@ -22,6 +22,17 @@ export type Api = {
     recent: (IndexItem & { title: string; changed: boolean })[]
   }
   find: (input: { query: string }) => Discovery[]
+  examples: (input: { review: string }) => { key: string; created: number }[]
+  probe: (input: { review: string; key: string }) => {
+    key: string
+    service: string
+    created: number
+    publicReplies: number
+    customer: number
+    internal: number
+    unidentified: number
+    authors: string[]
+  }
   preview: (input: { page: string }) => Source
   create: (input: { page: string; version: number }) => { review: string; installation: string }
   open: (input: { review: string }) => ReviewData

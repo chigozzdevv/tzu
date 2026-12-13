@@ -24,6 +24,19 @@ const list = z.object({
   ),
 })
 
+export async function recentRequests() {
+  const page = z
+    .object({
+      values: z.array(
+        z.object({ issueKey: z.string(), createdDate: z.object({ epochMillis: z.int() }) }),
+      ),
+    })
+    .parse(await read(() => api.asUser().requestJira(route`/rest/servicedeskapi/request?limit=10`)))
+  return page.values
+    .slice(0, 10)
+    .map((row) => ({ key: row.issueKey, created: row.createdDate.epochMillis }))
+}
+
 export async function request(key: string) {
   const item = shape.parse(
     await read(() => api.asUser().requestJira(route`/rest/servicedeskapi/request/${key}`)),
