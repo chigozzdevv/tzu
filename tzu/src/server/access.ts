@@ -3,7 +3,7 @@ import { kvs } from '@forge/kvs'
 import type { Ticket } from '@/engine/types'
 import { getPage } from '@/integrations/confluence/page'
 import { verifyIssues } from '@/integrations/jira/search'
-import { request } from '@/integrations/jsm/request'
+import { comments, request } from '@/integrations/jsm/request'
 import { denied, expired, ReviewError } from '@/server/errors'
 import type { Review } from '@/shared/review'
 import { keyFor } from '@/storage/records'
@@ -40,7 +40,20 @@ export async function verifyTickets(tickets: Ticket[]) {
     await Promise.all(
       tickets.slice(i, i + 3).map(async (t) => {
         const live = await request(t.id)
-        if (live.issueId !== t.id) denied()
+        if (live.issueId !== t.id || live.issueKey !== t.key) denied()
+        // Reading the request alone does not grant access to all of its internal notes.
+        if (t.events.length) {
+          const visible = new Map((await comments(t.id)).map((c) => [c.id, c]))
+          for (const event of t.events) {
+            const item = visible.get(event.id)
+            if (
+              !item ||
+              item.created.epochMillis !== event.at ||
+              item.public === (event.kind === 'internal')
+            )
+              denied()
+          }
+        }
       }),
     )
   }

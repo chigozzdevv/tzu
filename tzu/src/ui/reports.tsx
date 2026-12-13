@@ -31,7 +31,7 @@ export function Reports({
     const item = state.reports.find((r) => r.id === initial)
     return item ? { item, model: buildModel(state, item) } : null
   })
-  const { busy, error, task } = useActivity()
+  const { busy, error, task, note, setNote } = useActivity()
   const open = async (item: Report, download = false) => {
     setView(null)
     const data = await actions.export(state, item)
@@ -132,6 +132,21 @@ export function Reports({
               Export PDF
             </button>
           </div>
+          {actions.copy && (
+            <button
+              type="button"
+              className="tc-link"
+              onClick={() =>
+                task(async () => {
+                  await actions.copy?.(state.analysis.id, view.item.id)
+                  setNote('Private link copied. Only the owner can open this report.')
+                })
+              }
+            >
+              Copy private report link
+            </button>
+          )}
+          {note && <p role="status">{note}</p>}
           <p>A downloaded copy cannot be revoked.</p>
           <strong>{view.model.context}</strong>
           {view.model.warning && <p className="tc-warn">{view.model.warning}</p>}

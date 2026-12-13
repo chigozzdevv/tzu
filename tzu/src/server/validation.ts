@@ -70,7 +70,15 @@ export const schemas = {
   open: z.strictObject(ref),
   start: z.strictObject({ ...ref, settings }),
   resume: z.strictObject({ ...ref, collection: id }),
-  save: z.strictObject({ ...ref, snapshot: id, scenarios: z.array(scenario).min(1).max(5) }),
+  save: z.strictObject({
+    ...ref,
+    snapshot: id,
+    scenarios: z
+      .array(scenario)
+      .min(1)
+      .max(5)
+      .refine((rows) => new Set(rows.map((t) => t.label)).size === rows.length),
+  }),
   result: z.strictObject(run),
   decide: z.strictObject({
     ...run,

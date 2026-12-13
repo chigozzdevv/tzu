@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { handler } from '@/index'
-import { simulate } from '@/rovo'
+import { gatherContext, generateReport, optimize, readContract, simulate } from '@/rovo'
 import { current, draft } from '@/samples/renewal'
 import type { Envelope, Input, Method, Output } from '@/shared/invoke'
 import type { Configuration } from '@/shared/review'
@@ -188,6 +188,29 @@ it('denies uninvited people and blocks shared results after source revocation', 
   const response = await invoke('open', { review }, 'reader')
   expect(response).toMatchObject({ ok: false, code: 'forbidden' })
   expect(JSON.stringify(response)).not.toContain('Private title')
+})
+it('blocks cached results when the viewer loses access to comments only', async () => {
+  const { review, run } = await fixture()
+  flags.empty = true
+  expect(await invoke('result', { review, run })).toMatchObject({ ok: false, code: 'forbidden' })
+})
+it('validates five native tool results and rejects a forged actor or nested settings', async () => {
+  const { review, run } = await fixture()
+  const who = { accountId: 'owner' }
+  const args = { review_id: review, run_id: run }
+  expect(await readContract(args, who)).toMatchObject({ version: 1, passages: [{ minutes: 120 }] })
+  expect(await gatherContext(args, who)).toMatchObject({ observed: 1, zone: 'UTC' })
+  expect(await simulate(args, who)).toMatchObject({ observed: 1, changes: [{ left: 0 }] })
+  expect(await optimize({ ...args, service: 'Core' }, who)).toMatchObject({
+    best: { minutes: 150 },
+  })
+  const operation_id = 'badfacadebadfacadebadfacade'
+  expect(await generateReport({ ...args, operation_id }, who)).toMatchObject({ revision: 1 })
+  expect(await generateReport({ ...args, operation_id }, who)).toMatchObject({ revision: 1 })
+  expect(await generateReport({ ...args, operation_id, settings: {} }, who)).toMatchObject({
+    status: 'invalid',
+  })
+  expect(await simulate({ ...args, context: who }, {})).toMatchObject({ status: 'forbidden' })
 })
 it('returns unknown for empty comments and locks changed sources', async () => {
   flags.empty = true

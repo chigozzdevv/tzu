@@ -4,6 +4,7 @@ export type Ticket = {
   id: string
   key: string
   created: number
+  updated?: string
   service: string | null
   events: Reply[]
   complete: boolean

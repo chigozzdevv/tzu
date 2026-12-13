@@ -49,6 +49,7 @@ async function collectOne(issue: Issue, state: Batch): Promise<Ticket | null> {
     id,
     key,
     created: item.createdDate.epochMillis,
+    updated: fields.updated,
     service,
     events,
     complete: complete && raw.length > 0,
@@ -118,7 +119,9 @@ export async function collect(
     zone: scope.zone,
     from,
     through: state.settings.single ? from : scope.through,
-    tickets: state.tickets,
+    tickets: state.tickets
+      .slice()
+      .sort((a, b) => a.created - b.created || a.id.localeCompare(b.id)),
     gaps: state.settings.single
       ? ['Single request preview. No monthly recommendation.']
       : state.gaps,
