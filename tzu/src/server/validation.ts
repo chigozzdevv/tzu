@@ -1,0 +1,87 @@
+import { z } from 'zod'
+import { monthStart, months } from '@/engine/clock'
+import type { Input, Method } from '@/shared/invoke'
+
+export const id = z.string().regex(/^[a-f0-9-]{24,64}$/)
+const ref = { review: id }
+const run = { ...ref, run: id }
+const page = z.string().regex(/^\d{1,32}$/)
+const label = z.string().trim().min(1).max(100)
+const field = z.string().regex(/^customfield_\d+$/)
+const account = z.string().regex(/^[a-zA-Z0-9:_-]{1,128}$/)
+const month = z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/)
+const scope = z
+  .strictObject({
+    project: z.string().regex(/^[A-Z][A-Z0-9_]{0,30}$/),
+    customerField: z.union([z.literal('project'), field]),
+    customer: label,
+    serviceField: z.union([z.literal('requestType'), field]),
+    support: z.array(account).min(1).max(50),
+    bots: z.array(account).max(50),
+    from: month,
+    through: month,
+    zone: label,
+  })
+  .refine((value) => {
+    try {
+      months(value.from, value.through)
+      return (
+        Number.isFinite(monthStart(value.from, value.zone)) &&
+        !value.support.some((a) => value.bots.includes(a))
+      )
+    } catch {
+      return false
+    }
+  })
+const settings = z.strictObject({
+  scope,
+  passage: label,
+  assumption: z.string().trim().min(1).max(1200),
+  single: z
+    .string()
+    .regex(/^[A-Z][A-Z0-9_]{0,30}-\d+$/)
+    .optional(),
+})
+export const scenario = z
+  .strictObject({
+    label,
+    limits: z
+      .array(z.strictObject({ service: label, minutes: z.int().min(1).max(525600).nullable() }))
+      .min(1)
+      .max(20),
+    target: z.int().min(0).max(10000),
+  })
+  .refine(
+    (t) =>
+      t.limits.some((l) => l.minutes !== null) &&
+      new Set(t.limits.map((l) => l.service)).size === t.limits.length,
+  )
+export const reportSettings = z.strictObject({
+  audience: z.enum(['Negotiation', 'Executive', 'Operations']),
+  charts: z.boolean(),
+  evidence: z.boolean(),
+  detailed: z.boolean(),
+})
+export const schemas = {
+  welcome: z.strictObject({}),
+  find: z.strictObject({ query: label }),
+  preview: z.strictObject({ page }),
+  create: z.strictObject({ page, version: z.int().positive() }),
+  open: z.strictObject(ref),
+  start: z.strictObject({ ...ref, settings }),
+  resume: z.strictObject({ ...ref, collection: id }),
+  save: z.strictObject({ ...ref, snapshot: id, scenarios: z.array(scenario).min(1).max(5) }),
+  result: z.strictObject(run),
+  decide: z.strictObject({
+    ...run,
+    selected: z.int().min(0).max(4),
+    reason: z.string().trim().min(1).max(500),
+    status: z.enum(['revise', 'defer', 'approve', 'active']),
+    revision: z.int().nonnegative(),
+  }),
+  report: z.strictObject({ ...run, settings: reportSettings, operation: id }),
+  export: z.strictObject({ ...ref, report: id }),
+  invite: z.strictObject({ ...ref, account, remove: z.boolean() }),
+  chat: z.strictObject({ ...ref, prompt: z.string().trim().min(1).max(500), run: id.optional() }),
+  remove: z.strictObject(ref),
+} satisfies { [K in Method]: z.ZodType<Input<K>> }

@@ -28,7 +28,10 @@ export type Api = {
   start: (input: { review: string; settings: Configuration }) => Progress
   resume: (input: { review: string; collection: string }) => Progress
   save: (input: { review: string; snapshot: string; scenarios: Terms[] }) => Saved
-  result: (input: { review: string; run: string }) => Ready | null
+  result: (input: {
+    review: string
+    run: string
+  }) => (Ready & { reports: Report[]; decisions: Decision[] }) | null
   decide: (input: {
     review: string
     run: string

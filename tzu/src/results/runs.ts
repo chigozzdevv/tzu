@@ -1,0 +1,68 @@
+import { Queue } from '@forge/events'
+import { kvs } from '@forge/kvs'
+import { engineVersion } from '@/engine/replay'
+import type { Job } from '@/jobs/replay'
+import { calculate } from '@/jobs/replay'
+import { access, verifyTickets } from '@/server/access'
+import { denied, expired } from '@/server/errors'
+import type { Evidence, Input, Ready } from '@/shared/invoke'
+import type { Analysis } from '@/shared/review'
+import { digest } from '@/storage/digest'
+import { getBlob, keyFor, putBlob } from '@/storage/records'
+
+export async function save(actor: string, { review, snapshot, scenarios }: Input<'save'>) {
+  const { review: ref } = await access(review, actor, true)
+  const evidence = await getBlob<Evidence>(keyFor(review, `evidence:${snapshot}`))
+  if (evidence.review !== review || evidence.snapshot.id !== snapshot) denied()
+  await verifyTickets(evidence.snapshot.tickets)
+  const expires = Math.min(evidence.expires, ref.expires)
+  if (expires <= Date.now()) expired()
+  const source = {
+    id: ref.id,
+    page: ref.page,
+    version: ref.version,
+    digest: ref.digest,
+    expires: ref.expires,
+  }
+  const base = {
+    source,
+    review,
+    settings: evidence.settings,
+    snapshot: evidence.snapshot,
+    scenarios,
+    engine: engineVersion,
+  }
+  const id = digest(base)
+  if (await kvs.get(keyFor(review, `run:${id}`))) return { id, ready: true }
+  const analysis: Analysis = { id, created: Date.now(), ...base }
+  await putBlob(keyFor(review, `task:${id}`), { analysis, expires }, expires)
+  const job = { review, id }
+  if (evidence.snapshot.tickets.length <= 5) {
+    await calculate(job)
+    return { id, ready: true }
+  }
+  const queue = new Queue<Job>({ key: 'replay' })
+  await queue.push({ body: job, concurrency: { key: 'replay', limit: 2 } })
+  return { id, ready: false }
+}
+
+export async function result(actor: string, { review, run }: Input<'result'>, write = false) {
+  const membership = await access(review, actor, write)
+  const marker = await kvs.get<{ expires: number }>(keyFor(review, `run:${run}`))
+  if (!marker) return null
+  if (marker.expires <= Date.now()) expired()
+  const data = await getBlob<Ready>(keyFor(review, `ready:${run}`))
+  if (data.analysis.review !== review || data.analysis.id !== run) denied()
+  if (data.expires <= Date.now()) expired()
+  await verifyTickets(data.analysis.snapshot.tickets)
+  if (membership.review.owner !== actor) {
+    data.analysis.settings.scope.support = []
+    data.analysis.settings.scope.bots = []
+  }
+  return data
+}
+export async function requireRun(actor: string, ids: Input<'result'>, write = false) {
+  const ready = await result(actor, ids, write)
+  if (!ready) expired()
+  return ready
+}

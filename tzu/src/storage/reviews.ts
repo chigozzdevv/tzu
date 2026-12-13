@@ -1,0 +1,81 @@
+import { randomUUID } from 'node:crypto'
+import { kvs } from '@forge/kvs'
+import { getPage } from '@/integrations/confluence/page'
+import { access, checkMember, installation } from '@/server/access'
+import { ReviewError } from '@/server/errors'
+import type { IndexItem } from '@/shared/invoke'
+import type { Review, ReviewData } from '@/shared/review'
+import { digest } from '@/storage/digest'
+import { createOnce, day, keyFor, list, ttl } from '@/storage/records'
+
+export const actorKey = (actor: string) => `actor:${digest(actor)}:`
+const index = (r: Review): IndexItem => ({
+  id: r.id,
+  page: r.page,
+  version: r.version,
+  created: r.created,
+})
+
+export async function welcome(actor: string) {
+  const recent: IndexItem[] = []
+  const entries = await list<IndexItem>(actorKey(actor))
+  for (const item of entries.sort((a, b) => b.created - a.created).slice(0, 12)) {
+    const review = await kvs.get<Review>(keyFor(item.id, 'info'))
+    if (review?.owner === actor && review.expires > Date.now()) recent.push(item)
+  }
+  return { ...installation(), recent }
+}
+export async function create(actor: string, page: string, version: number) {
+  const source = await getPage(page)
+  if (source.version !== version)
+    throw new ReviewError('The source has changed. Check the latest version.', 'changed')
+  const id = randomUUID()
+  const created = Date.now()
+  const review: Review = {
+    id,
+    page,
+    version,
+    digest: source.digest,
+    owner: actor,
+    viewers: [],
+    created,
+    expires: created + 30 * day,
+  }
+  await createOnce(keyFor(id, 'info'), review, review.expires)
+  await kvs.set(actorKey(actor) + id, index(review), { ttl: ttl(review.expires) })
+  return { review: id, installation: installation().installation }
+}
+export async function open(id: string, actor: string): Promise<ReviewData> {
+  const { review, source, changed } = await access(id, actor, false, true)
+  const { owner, viewers: _, created: __, ...ref } = review
+  const records = changed
+    ? []
+    : await list<{ id: string; created: number; expires: number }>(keyFor(id, 'run:'))
+  return {
+    source,
+    review: ref,
+    canEdit: owner === actor,
+    changed,
+    runs: records
+      .filter((r) => r.expires > Date.now())
+      .sort((a, b) => b.created - a.created)
+      .map((r) => r.id),
+    reports: [],
+    decisions: [],
+  }
+}
+export async function invite(id: string, actor: string, account: string, remove: boolean) {
+  const { review } = await access(id, actor, true)
+  const viewers = review.viewers.filter((v) => v !== account)
+  if (!remove && account !== actor) viewers.push(account)
+  if (viewers.length > 10) throw new ReviewError('A review can have up to ten invited readers.')
+  await kvs.set(keyFor(id, 'info'), { ...review, viewers }, { ttl: ttl(review.expires) })
+  return { saved: true }
+}
+export async function remove(id: string, actor: string) {
+  checkMember(await kvs.get<Review>(keyFor(id, 'info')), actor, true)
+  await kvs.delete(keyFor(id, 'info'))
+  await kvs.delete(actorKey(actor) + id)
+  await kvs.set(`erase:${id}`, { id })
+  return { removed: true }
+}

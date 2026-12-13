@@ -1,0 +1,94 @@
+import { kvs } from '@forge/kvs'
+import { requireRun } from '@/results/runs'
+import { denied, expired, ReviewError } from '@/server/errors'
+import type { Input } from '@/shared/invoke'
+import type { Decision, Report } from '@/shared/review'
+import { digest } from '@/storage/digest'
+import { createOnce, keyFor, list } from '@/storage/records'
+
+type Stored<T> = T & { expires: number; actor: string }
+
+export async function decide(actor: string, input: Input<'decide'>) {
+  const { review, run, revision, selected, reason, status } = input
+  const data = await requireRun(actor, input, true)
+  const chosen = data.results[selected]
+  if (!chosen) denied()
+  if (
+    (status === 'active' || status === 'approve') &&
+    chosen.monthly.some((m) => m.passed === null)
+  )
+    throw new ReviewError('Resolve open months and evidence gaps before approval.')
+  const earlier = revision
+    ? await kvs.get<Stored<Decision>>(keyFor(review, `decision:${revision}`))
+    : undefined
+  if (revision && (!earlier || earlier.expires <= Date.now())) expired()
+  if (
+    status === 'active' &&
+    (earlier?.status !== 'approve' || earlier.run !== run || earlier.selected !== selected)
+  )
+    throw new ReviewError('Approve this proposal before confirming effective terms.')
+  const id = digest({ input, actor })
+  const key = keyFor(review, `decision:${revision + 1}`)
+  const existing = await kvs.get<Stored<Decision>>(key)
+  if (existing?.id === id) return strip(existing)
+  const next: Stored<Decision> = {
+    id,
+    run,
+    revision: revision + 1,
+    reason,
+    selected,
+    status,
+    created: Date.now(),
+    expires: data.expires,
+    actor,
+  }
+  await createOnce(key, next, data.expires)
+  return strip(next)
+}
+function strip<T extends { actor: string; expires: number }>(row: T) {
+  const { actor: _, expires: __, ...result } = row
+  return result
+}
+export async function report(actor: string, input: Input<'report'>): Promise<Report> {
+  const { review, run, settings, operation } = input
+  const ready = await requireRun(actor, input, true)
+  const id = digest({ review, operation, actor })
+  const key = keyFor(review, `report:${id}`)
+  const existing = await kvs.get<Stored<Report>>(key)
+  if (existing) {
+    if (existing.run !== run || digest(existing.settings) !== digest(settings))
+      throw new ReviewError('Report settings changed. Start a new revision.')
+    if (existing.expires <= Date.now()) expired()
+    return strip(existing)
+  }
+  const previous = await list<Stored<Report>>(keyFor(review, 'report:'))
+  const record: Stored<Report> = {
+    id,
+    run,
+    settings,
+    actor,
+    expires: ready.expires,
+    created: Date.now(),
+    revision: previous.reduce((max, r) => Math.max(max, r.revision), 0) + 1,
+  }
+  await createOnce(key, record, record.expires)
+  return strip(record)
+}
+
+export async function exportReport(actor: string, input: Input<'export'>) {
+  const row = await kvs.get<Stored<Report>>(keyFor(input.review, `report:${input.report}`))
+  if (!row || row.actor !== actor) denied()
+  const ready = await requireRun(actor, { review: input.review, run: row.run })
+  if (row.expires <= Date.now()) expired()
+  return { report: strip(row), ready }
+}
+
+export async function revisions(actor: string, review: string, run: string) {
+  const reports = (await list<Stored<Report>>(keyFor(review, 'report:')))
+    .filter((r) => r.run === run && r.actor === actor && r.expires > Date.now())
+    .map(strip)
+  const decisions = (await list<Stored<Decision>>(keyFor(review, 'decision:')))
+    .filter((r) => r.run === run && r.expires > Date.now())
+    .map(strip)
+  return { reports, decisions }
+}

@@ -1,0 +1,32 @@
+import { kvs } from '@forge/kvs'
+import { engineVersion, replay } from '@/engine/replay'
+import type { Ready } from '@/shared/invoke'
+import type { Analysis, Review } from '@/shared/review'
+import { getBlob, keyFor, putBlob, ttl } from '@/storage/records'
+
+export type Job = { review: string; id: string }
+export async function calculate({ review, id }: Job) {
+  const ref = await kvs.get<Review>(keyFor(review, 'info'))
+  if (!ref || ref.expires <= Date.now()) return
+  const task = await getBlob<{ analysis: Analysis; expires: number }>(keyFor(review, `task:${id}`))
+  const { analysis, expires } = task
+  if (
+    expires <= Date.now() ||
+    analysis.review !== review ||
+    analysis.id !== id ||
+    analysis.engine !== engineVersion ||
+    analysis.source.digest !== ref.digest
+  )
+    return
+  const ready: Ready = {
+    analysis,
+    expires,
+    results: analysis.scenarios.map((t) => replay(analysis.snapshot, t)),
+  }
+  await putBlob(keyFor(review, `ready:${id}`), ready, expires)
+  await kvs.set(
+    keyFor(review, `run:${id}`),
+    { id, created: analysis.created, expires },
+    { ttl: ttl(expires) },
+  )
+}

@@ -1,0 +1,58 @@
+import { randomUUID } from 'node:crypto'
+import { kvs, WhereConditions } from '@forge/kvs'
+import { expired, ReviewError } from '@/server/errors'
+import { digest } from '@/storage/digest'
+
+export const day = 86400000
+export const keyFor = (review: string, suffix: string) => `review:${review}:${suffix}`
+export function ttl(expires: number) {
+  if (expires <= Date.now()) expired()
+  return { unit: 'SECONDS' as const, value: Math.max(1, Math.ceil((expires - Date.now()) / 1000)) }
+}
+export async function list<T>(prefix: string) {
+  const rows = await kvs
+    .query()
+    .where('key', WhereConditions.beginsWith(prefix))
+    .limit(50)
+    .getMany<T>()
+  return rows.results.map((r) => r.value)
+}
+
+type Manifest = { version: string; parts: number; hash: string; expires: number }
+export async function putBlob(key: string, value: unknown, expires: number) {
+  const data = Buffer.from(JSON.stringify(value))
+  if (data.length > 3000000)
+    throw new ReviewError('This snapshot is too large. Narrow the request window.')
+  const version = randomUUID()
+  let parts = 0
+  for (let i = 0; i < data.length; i += 90000) {
+    await kvs.set(`${key}:${version}:${parts++}`, data.subarray(i, i + 90000).toString('base64'), {
+      ttl: ttl(expires),
+    })
+  }
+  const manifest = { version, parts, hash: digest(value), expires }
+  await kvs.set(key, manifest, { ttl: ttl(expires) })
+}
+export async function getBlob<T>(key: string): Promise<T> {
+  const manifest = await kvs.get<Manifest>(key)
+  if (!manifest || manifest.expires <= Date.now()) expired()
+  const data: Buffer[] = []
+  for (let i = 0; i < manifest.parts; i++) {
+    const chunk = await kvs.get<string>(`${key}:${manifest.version}:${i}`)
+    if (!chunk) expired()
+    data.push(Buffer.from(chunk, 'base64'))
+  }
+  const result = JSON.parse(Buffer.concat(data).toString()) as T
+  if (digest(result) !== manifest.hash)
+    throw new ReviewError('The evidence is incomplete. Collect it again.')
+  return result
+}
+export async function createOnce<T>(key: string, value: T, expires: number) {
+  try {
+    await kvs.set(key, value, { ttl: ttl(expires), keyPolicy: 'FAIL_IF_EXISTS' })
+  } catch (error) {
+    if (await kvs.get(key))
+      throw new ReviewError('This revision already exists. Reopen the review.', 'changed')
+    throw error
+  }
+}
