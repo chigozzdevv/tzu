@@ -1,0 +1,194 @@
+import { movement } from '@/engine/movement'
+import { roles, statuses, type Tally } from '@/engine/types'
+import type { Ready } from '@/shared/invoke'
+import type { Report } from '@/shared/review'
+import { fraction, pct, period, timestamp, verdict, wording } from '@/ui/format'
+
+export type Section = {
+  heading: string
+  lines: string[]
+  chart?: { names: string[]; rows: Tally[] }
+}
+export function buildModel(data: Ready, report: Report) {
+  const { analysis, results } = data
+  const { source, snapshot, settings, engine } = analysis
+  const { audience, charts, evidence, detailed } = report.settings
+  const first = results[0]
+  if (
+    !first ||
+    report.run !== analysis.id ||
+    results.some(
+      (r) => r.rows.length !== snapshot.tickets.length || r.monthly.length !== first.monthly.length,
+    )
+  )
+    throw Error('Use a saved report for this run.')
+  const time = (ts: number) => timestamp(ts, snapshot.zone)
+  const sample = source.digest === 'example'
+  const warning = results.some((r) => r.monthly.some((m) => m.passed === null))
+  const terms: Section = {
+    heading: 'Tested wording for review',
+    lines: results.map((r) => r.terms.label + ' · ' + wording(r.terms)),
+  }
+  const provenance: Section = {
+    heading: 'Source and assumptions',
+    lines: [
+      (sample ? 'Fictional page' : 'Confluence page') +
+        ' ' +
+        source.page +
+        ' · version ' +
+        source.version +
+        ' · ' +
+        settings.passage,
+      settings.assumption,
+      settings.scope.project +
+        ' · ' +
+        snapshot.zone +
+        ' · observed through ' +
+        time(snapshot.cutoff),
+      'First verified public support reply from creation. The deadline is inclusive. Requests count in the month they were opened. Excluded requests stay visible. Unknown and pending rows have no observed outcome.',
+      ...snapshot.gaps,
+    ],
+  }
+  const summary: Section = {
+    heading: 'Monthly performance',
+    lines: results.map((r) => {
+      const passed = r.monthly.filter((m) => m.passed === true).length
+      const incomplete = r.monthly.filter((m) => m.passed === null).length
+      return (
+        r.terms.label +
+        ' · ' +
+        passed +
+        ' of ' +
+        r.monthly.length +
+        ' months met the target. ' +
+        incomplete +
+        ' unresolved.'
+      )
+    }),
+  }
+  const sections: Section[] =
+    audience === 'Negotiation'
+      ? [terms, summary, provenance]
+      : audience === 'Executive'
+        ? [summary, provenance, terms]
+        : [provenance, summary, terms]
+  for (const [index, entry] of first.monthly.entries()) {
+    const lines: string[] = []
+    const rows: Tally[] = []
+    for (const [i, run] of results.entries()) {
+      const m = run.monthly[index]
+      if (!m || m.month !== entry.month) throw Error('The saved windows do not match.')
+      rows.push(m)
+      lines.push(
+        run.terms.label +
+          ' · ' +
+          fraction(m) +
+          ' on time (' +
+          pct(m.rate) +
+          '). ' +
+          verdict(m) +
+          '. ' +
+          m.covered +
+          ' covered, ' +
+          m.missed +
+          ' missed, ' +
+          m.excluded +
+          ' excluded, ' +
+          m.pending +
+          ' pending, ' +
+          m.unknown +
+          ' unknown, ' +
+          m.scope +
+          ' unknown scope.' +
+          (m.open ? ' Month still open.' : ''),
+      )
+      if (i) {
+        const c = movement(first, run, m.month)
+        lines.push(
+          'Compared with ' +
+            first.terms.label +
+            ', ' +
+            c.left.length +
+            ' left coverage, ' +
+            c.entered.length +
+            ' entered and ' +
+            c.misses +
+            ' newly missed. On time among ' +
+            c.common.count +
+            ' covered by both, ' +
+            c.common.before +
+            ' before and ' +
+            c.common.after +
+            ' after.',
+        )
+      }
+      if (detailed && m.lower !== null)
+        lines.push(
+          'Possible rate on known coverage ranges from ' +
+            pct(m.lower) +
+            ' to ' +
+            pct(m.upper) +
+            '.',
+        )
+    }
+    sections.push({
+      heading: period(entry.month),
+      lines,
+      ...(charts ? { chart: { names: results.map((r) => r.terms.label), rows } } : {}),
+    })
+  }
+  sections.push({
+    heading: 'References',
+    lines: [
+      'Run ' + analysis.id,
+      'Snapshot ' + snapshot.id + ' · engine ' + engine,
+      'Report ' + report.id + ' · revision ' + report.revision,
+      'Generated ' + time(report.created) + ' · ' + snapshot.zone,
+      'Historical replay only. A proposal does not change any agreement.',
+    ],
+  })
+  if (evidence) {
+    const tickets = new Map(snapshot.tickets.map((t) => [t.id, t]))
+    for (const [index, row] of first.rows.entries()) {
+      const ticket = tickets.get(row.id)
+      if (!ticket) throw Error('Missing evidence reference.')
+      sections.push({
+        heading: ticket.key + ' · ' + (ticket.service ?? 'Unverified service'),
+        lines: [
+          'Opened ' + time(ticket.created) + ' · ' + snapshot.zone,
+          ...results.map((r) => {
+            const v = r.rows[index]
+            if (!v || v.id !== row.id) throw Error('Check the request references.')
+            return (
+              r.terms.label +
+              ' · ' +
+              statuses[v.status] +
+              '. ' +
+              v.reason +
+              (v.deadline ? ' Due ' + time(v.deadline) + '.' : '') +
+              (v.reply ? ' ' + roles[v.reply.kind] + ' ' + time(v.reply.at) + '.' : '')
+            )
+          }),
+        ],
+      })
+    }
+  }
+  return {
+    title: audience + ' brief',
+    context:
+      (sample ? 'Fictional sample · ' : 'Private · ') +
+      settings.scope.customer +
+      ' · ' +
+      snapshot.from +
+      ' to ' +
+      snapshot.through +
+      ' · ' +
+      snapshot.tickets.length +
+      ' requests',
+    warning: warning
+      ? 'Incomplete evidence or coverage. Withhold recommendations for unresolved months.'
+      : '',
+    sections,
+  }
+}
+export type Model = ReturnType<typeof buildModel>

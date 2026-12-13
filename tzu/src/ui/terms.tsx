@@ -1,0 +1,80 @@
+import { RotateCcw } from 'lucide-react'
+import { changeLimit } from '@/engine/optimize'
+import type { Terms } from '@/engine/types'
+import { duration, goal } from '@/ui/format'
+
+type Props = { value: Terms; onEdit?: (terms: Terms) => void; reset?: () => void }
+export function TermCard({ value, onEdit, reset }: Props) {
+  return (
+    <div className="tc-rule">
+      <div className="tc-row">
+        <h3>{value.label}</h3>
+        {reset ? (
+          <button type="button" className="tc-link" onClick={reset}>
+            <RotateCcw size={14} /> Reset
+          </button>
+        ) : (
+          <span className="tc-sub">24/7 clock</span>
+        )}
+      </div>
+      {value.limits.map((l) => (
+        <div key={l.service} className="tc-line">
+          <span>{l.service}</span>
+          {onEdit ? (
+            <div className="tc-inputs">
+              {l.minutes !== null ? (
+                <>
+                  <input
+                    aria-label={l.service + ' response minutes'}
+                    type="number"
+                    min="1"
+                    max="525600"
+                    value={l.minutes || ''}
+                    onChange={(e) => onEdit(changeLimit(value, l.service, Number(e.target.value)))}
+                  />
+                  <span>min</span>
+                </>
+              ) : (
+                <span>Excluded</span>
+              )}
+              <label className="tc-toggle">
+                <input
+                  type="checkbox"
+                  checked={l.minutes !== null}
+                  onChange={(e) =>
+                    onEdit(changeLimit(value, l.service, e.target.checked ? 240 : null))
+                  }
+                  aria-label={'Cover ' + l.service}
+                />
+                <span />
+              </label>
+            </div>
+          ) : (
+            <strong>{duration(l.minutes)}</strong>
+          )}
+        </div>
+      ))}
+      <div className="tc-line">
+        <span>Monthly target</span>
+        {onEdit ? (
+          <div className="tc-inputs">
+            <input
+              aria-label="Monthly target percent"
+              type="number"
+              step="0.01"
+              min="0"
+              max="100"
+              value={value.target / 100}
+              onChange={(e) =>
+                onEdit({ ...value, target: Math.round(Number(e.target.value) * 100) })
+              }
+            />
+            %
+          </div>
+        ) : (
+          <strong>{goal(value.target)}</strong>
+        )}
+      </div>
+    </div>
+  )
+}
