@@ -1,0 +1,61 @@
+import type { Run, Snapshot, Terms } from '@/engine/types'
+import type {
+  Analysis,
+  Configuration,
+  Decision,
+  Discovery,
+  Progress,
+  Report,
+  ReportSettings,
+  ReviewData,
+  Source,
+  Suggestion,
+} from '@/shared/review'
+
+export type Ready = { analysis: Analysis; results: Run[]; expires: number }
+export type Saved = { id: string; ready: boolean }
+export type IndexItem = { id: string; page: string; version: number; created: number }
+export type Api = {
+  welcome: (input: Record<string, never>) => {
+    jira: boolean
+    installation: string
+    recent: IndexItem[]
+  }
+  find: (input: { query: string }) => Discovery[]
+  preview: (input: { page: string }) => Source
+  create: (input: { page: string; version: number }) => { review: string; installation: string }
+  open: (input: { review: string }) => ReviewData
+  start: (input: { review: string; settings: Configuration }) => Progress
+  resume: (input: { review: string; collection: string }) => Progress
+  save: (input: { review: string; snapshot: string; scenarios: Terms[] }) => Saved
+  result: (input: { review: string; run: string }) => Ready | null
+  decide: (input: {
+    review: string
+    run: string
+    selected: number
+    reason: string
+    status: Decision['status']
+    revision: number
+  }) => Decision
+  report: (input: {
+    review: string
+    run: string
+    settings: ReportSettings
+    operation: string
+  }) => Report
+  export: (input: { review: string; report: string }) => { report: Report; ready: Ready }
+  invite: (input: { review: string; account: string; remove: boolean }) => { saved: boolean }
+  chat: (input: { review: string; prompt: string; run?: string }) => Suggestion
+  remove: (input: { review: string }) => { removed: boolean }
+}
+export type Method = keyof Api
+export type Input<K extends Method> = Parameters<Api[K]>[0]
+export type Output<K extends Method> = ReturnType<Api[K]>
+export type Envelope<T> = { ok: true; data: T } | { ok: false; message: string; code: string }
+export type Bridge = { [K in Method]: (input: Input<K>) => Envelope<Output<K>> }
+export type Evidence = {
+  snapshot: Snapshot
+  settings: Configuration
+  review: string
+  expires: number
+}

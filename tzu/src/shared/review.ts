@@ -1,0 +1,93 @@
+import type { Snapshot, Terms } from '@/engine/types'
+
+export type Passage = {
+  id: string
+  text: string
+  location: string
+  state: 'candidate' | 'clarify' | 'unsupported'
+  minutes?: number
+  target?: number
+}
+export type Source = {
+  id: string
+  title: string
+  version: number
+  space: string
+  digest: string
+  passages: Passage[]
+}
+export type Scope = {
+  project: string
+  customerField: string
+  customer: string
+  serviceField: string
+  support: string[]
+  bots: string[]
+  from: string
+  through: string
+  zone: string
+}
+export type RecordRef = {
+  id: string
+  page: string
+  version: number
+  digest: string
+  expires: number
+}
+export type Review = RecordRef & { owner: string; created: number; viewers: string[] }
+export type Configuration = { scope: Scope; passage: string; assumption: string; single?: string }
+export type Analysis = {
+  id: string
+  created: number
+  review: string
+  source: RecordRef
+  settings: Configuration
+  snapshot: Snapshot
+  scenarios: Terms[]
+  engine: string
+}
+export type Decision = {
+  id: string
+  run: string
+  selected: number
+  reason: string
+  status: 'revise' | 'defer' | 'approve' | 'active'
+  created: number
+  revision: number
+}
+export type ReportSettings = {
+  audience: 'Negotiation' | 'Executive' | 'Operations'
+  charts: boolean
+  evidence: boolean
+  detailed: boolean
+}
+export type Report = {
+  id: string
+  run: string
+  settings: ReportSettings
+  created: number
+  revision: number
+}
+export type ReviewData = {
+  source: Source
+  review: RecordRef
+  canEdit: boolean
+  changed: boolean
+  runs: string[]
+  reports: Report[]
+  decisions: Decision[]
+}
+export type Progress = {
+  collection: string
+  done: number
+  total: number
+  gaps: string[]
+  snapshot?: Snapshot
+}
+export type Discovery = { id: string; title: string; version: number }
+export type Suggestion = {
+  tool: 'read_contract' | 'gather_context' | 'simulate' | 'optimize' | 'generate_report'
+  view: 'summary' | 'changes' | 'table' | 'chart' | 'timeline'
+  minutes?: number
+  ticket?: string
+}
