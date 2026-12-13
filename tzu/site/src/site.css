@@ -1,0 +1,334 @@
+@font-face {
+  font-family: Epilogue;
+  src: url("@fontsource-variable/epilogue/files/epilogue-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2")
+    format("woff2");
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+}
+#preview {
+  container: preview / inline-size;
+  background: #20251b;
+  color: #f5f7ea;
+  display: flex;
+  align-items: stretch;
+}
+.demo-board {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: clamp(20px, 6cqw, 42px);
+  gap: clamp(16px, 5cqw, 34px);
+  justify-content: space-between;
+}
+.demo-brand,
+.demo-facts,
+.demo-key,
+.demo-key span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.demo-brand {
+  font-size: clamp(16px, 3.8cqw, 25px);
+  letter-spacing: -0.04em;
+}
+.demo-brand small,
+.demo-foot,
+.demo-key {
+  font: 400 clamp(12px, 2.4cqw, 15px) / 1.4 var(--font-mono);
+  color: #c6ccb9;
+  letter-spacing: -0.04em;
+}
+.demo-brand small {
+  margin-left: auto;
+}
+.demo-pick {
+  display: flex;
+  gap: 3px;
+  border: 1px solid #49513e;
+  border-radius: 12px;
+  padding: 4px;
+}
+.demo-pick button {
+  font: 500 clamp(13px, 2.6cqw, 16px) / 1.3 var(--font-text);
+  color: #d5dbcb;
+  min-height: 44px;
+  background: transparent;
+  cursor: pointer;
+  flex: auto;
+  padding: 5px;
+  border-radius: 8px;
+  letter-spacing: -0.035em;
+}
+.demo-pick button:hover {
+  background: #38432d;
+}
+.demo-pick button[aria-pressed="true"] {
+  color: #1d2710;
+  background: #dafa9c;
+}
+.demo-facts {
+  line-height: 1.55;
+  font-size: clamp(14px, 2.6cqw, 18px);
+  gap: 4cqw;
+}
+.demo-rate {
+  font-size: clamp(43px, 13cqw, 87px);
+  letter-spacing: -0.074em;
+  line-height: 1;
+  padding-top: 0.12em;
+}
+.demo-facts span {
+  color: #c6ccb9;
+}
+.demo-matrix {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  gap: clamp(3px, 0.85cqw, 7px);
+  flex: 1;
+  min-height: 90px;
+  max-height: 42cqw;
+}
+.demo-matrix i,
+.demo-key i {
+  display: block;
+  border-radius: clamp(2px, 0.58cqw, 5px);
+  transition: background 0.25s ease;
+}
+.demo-key i {
+  width: 12px;
+  height: 12px;
+}
+.demo-board .met {
+  background: #dafa9c;
+}
+.demo-board .missed {
+  background: #ffa87a;
+}
+.demo-board .excluded {
+  background: repeating-linear-gradient(135deg, #76816a 0 2px, #3a4231 2px 6px);
+}
+.demo-key {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.demo-key span {
+  gap: 7px;
+}
+.demo-foot {
+  padding-top: 20px;
+  border-top: 1px solid #47513e;
+}
+.app.ui {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  margin-top: var(--s-7);
+  background: #191919;
+  border: 1px solid #393939;
+  border-radius: var(--u-r);
+  overflow: hidden;
+  color: #f7f7f7;
+  font-family: var(--font-text);
+  font-size: 16px;
+}
+.app > .app__pane {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.app > .app__pane + .app__pane {
+  border-left: 1px solid #393939;
+}
+.rq-head {
+  display: flex;
+  align-items: center;
+  height: 62px;
+  padding: 0 6%;
+  border-bottom: 1px solid #393939;
+  letter-spacing: -0.03em;
+}
+.rq-list {
+  height: calc(100% - 62px);
+  overflow: auto;
+  scrollbar-color: #555 transparent;
+}
+.app .rq-list button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1fr 1.5fr 1fr;
+  gap: 12px;
+  text-align: left;
+  background: none;
+  color: inherit;
+  padding: 20px 6%;
+  cursor: pointer;
+  font: 400 15px / 1.45 var(--font-text);
+  border-bottom: 1px solid #303030;
+}
+.rq-list button:hover {
+  background: #262626;
+}
+.rq-list button[aria-pressed="true"] {
+  background: #dafa9c;
+  color: #0f0f0f;
+}
+.rq-list span:first-child,
+.rq-detail time {
+  font: 400 14px / 1.45 var(--font-mono);
+}
+.rq-list span:last-child {
+  text-align: right;
+}
+.rq-detail {
+  padding: clamp(16px, 3vw, 34px) 6%;
+  overflow: auto;
+  height: calc(100% - 62px);
+}
+.rq-detail h3 {
+  font-size: clamp(23px, 2.4vw, 36px);
+  color: inherit;
+}
+.rq-detail p {
+  color: #c8c8c8;
+  margin-top: 8px;
+  font-size: 16px;
+}
+.rq-detail ol {
+  margin: 18px 0;
+}
+.rq-detail li {
+  display: flex;
+  align-items: center;
+  gap: 8%;
+  padding: 12px 0;
+  border-bottom: 1px solid #343434;
+}
+.rq-detail li[data-due="true"] {
+  color: #ffa87a;
+}
+@container preview (width < 480px) {
+  .demo-foot {
+    display: none;
+  }
+  .demo-brand {
+    gap: 7px;
+  }
+  .demo-brand img {
+    width: 20px;
+    height: 20px;
+  }
+  .demo-key span {
+    gap: 4px;
+  }
+  .demo-key i {
+    width: 8px;
+    height: 8px;
+  }
+  .demo-key {
+    gap: 4px;
+  }
+  .demo-facts {
+    font-size: 13px;
+  }
+  .demo-pick button {
+    min-height: 36px;
+  }
+}
+@media (max-width: 1023px) {
+  #preview {
+    flex-basis: 340px;
+  }
+  .demo-board {
+    gap: 14px;
+    padding: 22px;
+  }
+  .demo-matrix {
+    max-height: 180px;
+  }
+  .demo-foot {
+    display: none;
+  }
+  .demo-rate {
+    font-size: clamp(42px, 11cqw, 62px);
+  }
+  .app.ui {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .rq-list {
+    display: flex;
+    overflow: auto;
+    height: auto;
+  }
+  .app .rq-list button {
+    display: flex;
+    width: auto;
+    padding: 14px 18px;
+    font-size: 14px;
+  }
+  .rq-list span {
+    white-space: nowrap;
+  }
+  .rq-list span:nth-child(2) {
+    display: none;
+  }
+  .rq-head {
+    height: 48px;
+  }
+  .rq-detail {
+    height: calc(100% - 48px);
+  }
+  .app__pane--list .rq-head {
+    display: none;
+  }
+}
+@media (max-width: 639px) {
+  .demo-board {
+    padding: 16px;
+    gap: 12px;
+  }
+  #preview {
+    flex-basis: 290px;
+  }
+  .demo-matrix {
+    min-height: 65px;
+    max-height: 150px;
+  }
+  .demo-key {
+    font-size: 11px;
+  }
+  .demo-pick button {
+    font-size: 12px;
+  }
+  .demo-pick {
+    padding: 3px;
+  }
+  .demo-brand {
+    font-size: 15px;
+  }
+  .rq-detail li {
+    font-size: 14px;
+    padding: 9px 0;
+  }
+  .rq-detail p {
+    font-size: 14px;
+  }
+  .app.ui {
+    margin-top: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .demo-board i {
+    transition: none;
+  }
+}

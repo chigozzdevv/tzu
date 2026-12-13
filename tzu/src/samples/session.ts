@@ -37,7 +37,7 @@ export function example(scenarios: Terms[] = [current, draft]): Session {
         },
         passage: 'Sample clause 4.2',
         assumption:
-          'One hundred fictional requests. The draft shortens Core replies to two hours and removes Integrations from coverage.',
+          'The same 90 Core and 10 Integrations requests are used for every scenario. All events are fictional.',
       },
       scenarios,
       snapshot: sample,
