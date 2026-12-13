@@ -43,11 +43,42 @@ export function Preview() {
           <span>{captions[index]}</span>
         </div>
       </div>
-      <div className="demo-matrix" aria-hidden="true">
-        {run.rows.map((v) => (
-          <i key={v.id} className={v.status} />
+      <svg
+        className="demo-matrix"
+        role="img"
+        aria-label="One block for each of the 100 fictional requests"
+        viewBox="0 0 496 220"
+        preserveAspectRatio="none"
+      >
+        <title>First reply results for {run.terms.label}</title>
+        <defs>
+          <pattern
+            id="diagonal"
+            width="6"
+            height="6"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(45)"
+          >
+            <rect width="6" height="6" fill="#3a4231" />
+            <rect width="2" height="6" fill="#879573" />
+          </pattern>
+        </defs>
+        {run.rows.map((v, i) => (
+          <rect
+            key={v.id}
+            x={(i % 20) * 25}
+            y={Math.floor(i / 20) * 45}
+            width="21"
+            height="40"
+            rx="3"
+            fill={
+              v.status === 'met' ? '#dafa9c' : v.status === 'missed' ? '#ffa87a' : 'url(#diagonal)'
+            }
+          >
+            <title>{'Request ' + v.id + ' · ' + statuses[v.status]}</title>
+          </rect>
         ))}
-      </div>
+      </svg>
       <div className="demo-key">
         {(['met', 'missed', 'excluded'] as const).map((s) => (
           <span key={s}>
@@ -80,17 +111,36 @@ export function Requests() {
     <>
       <div className="app__pane app__pane--list">
         <div className="rq-head">Northwind · Fictional requests</div>
+        <select
+          className="rq-choose"
+          aria-label="Request"
+          value={ticket.id}
+          onChange={(e) => pick(tickets.find((t) => t.id === e.target.value))}
+        >
+          {tickets.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.key} · {t.service}
+            </option>
+          ))}
+        </select>
         <div className="rq-list">
-          {tickets.map((t) => {
-            const v = runs[1]?.rows.find((r) => r.id === t.id)
-            return (
-              <button type="button" key={t.id} onClick={() => pick(t)} aria-pressed={ticket === t}>
-                <span>{t.key}</span>
-                <span>{t.service}</span>
-                <span>{v ? statuses[v.status] : ''}</span>
-              </button>
-            )
-          })}
+          {tickets
+            .filter((_, i) => [0, 1, 2, 6, 9, 12].includes(i))
+            .map((t) => {
+              const v = runs[1]?.rows.find((r) => r.id === t.id)
+              return (
+                <button
+                  type="button"
+                  key={t.id}
+                  onClick={() => pick(t)}
+                  aria-pressed={ticket === t}
+                >
+                  <span>{t.key}</span>
+                  <span>{t.service}</span>
+                  <span>{v ? statuses[v.status] : ''}</span>
+                </button>
+              )
+            })}
         </div>
       </div>
       <div className="app__pane app__pane--open" aria-live="polite">
@@ -98,11 +148,11 @@ export function Requests() {
           {ticket.key} · {ticket.service}
         </div>
         <div className="rq-detail">
-          <h3>
+          <strong className="rq-status">
             {row.status === 'missed' && row.deadline && row.reply
               ? 'Late by ' + elapsed(row.reply.at - row.deadline)
               : statuses[row.status]}
-          </h3>
+          </strong>
           <p>{row.reason}</p>
           <ol>
             {events.map((e) => (

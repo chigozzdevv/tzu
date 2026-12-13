@@ -58,6 +58,7 @@
   padding: 4px;
 }
 .demo-pick button {
+  border: 0;
   font: 500 clamp(13px, 2.6cqw, 16px) / 1.3 var(--font-text);
   color: #d5dbcb;
   min-height: 44px;
@@ -81,7 +82,7 @@
   gap: 4cqw;
 }
 .demo-rate {
-  font-size: clamp(43px, 13cqw, 87px);
+  font-size: clamp(36px, 9.5cqw, 61px);
   letter-spacing: -0.074em;
   line-height: 1;
   padding-top: 0.12em;
@@ -90,14 +91,14 @@
   color: #c6ccb9;
 }
 .demo-matrix {
-  display: grid;
-  grid-template-columns: repeat(20, minmax(0, 1fr));
-  gap: clamp(3px, 0.85cqw, 7px);
+  display: block;
+  width: 100%;
+  height: 100%;
   flex: 1;
   min-height: 90px;
   max-height: 42cqw;
 }
-.demo-matrix i,
+
 .demo-key i {
   display: block;
   border-radius: clamp(2px, 0.58cqw, 5px);
@@ -157,7 +158,12 @@
   border-bottom: 1px solid #393939;
   letter-spacing: -0.03em;
 }
+.rq-choose {
+  display: none;
+}
 .rq-list {
+  display: grid;
+  grid-template-rows: repeat(6, minmax(45px, 1fr));
   height: calc(100% - 62px);
   overflow: auto;
   scrollbar-color: #555 transparent;
@@ -170,7 +176,9 @@
   text-align: left;
   background: none;
   color: inherit;
-  padding: 20px 6%;
+  padding: 14px 6%;
+  border: 0;
+  align-items: center;
   cursor: pointer;
   font: 400 15px / 1.45 var(--font-text);
   border-bottom: 1px solid #303030;
@@ -194,7 +202,7 @@
   overflow: auto;
   height: calc(100% - 62px);
 }
-.rq-detail h3 {
+.rq-status {
   font-size: clamp(23px, 2.4vw, 36px);
   color: inherit;
 }
@@ -259,28 +267,24 @@
     display: none;
   }
   .demo-rate {
-    font-size: clamp(42px, 11cqw, 62px);
+    font-size: clamp(31px, 9cqw, 48px);
   }
   .app.ui {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
   }
-  .rq-list {
-    display: flex;
-    overflow: auto;
-    height: auto;
-  }
-  .app .rq-list button {
-    display: flex;
-    width: auto;
-    padding: 14px 18px;
-    font-size: 14px;
-  }
-  .rq-list span {
-    white-space: nowrap;
-  }
-  .rq-list span:nth-child(2) {
+  .app .rq-list {
     display: none;
+  }
+  .rq-choose {
+    display: block;
+    width: 100%;
+    height: 52px;
+    padding: 0 6%;
+    font: 500 16px var(--font-text);
+    border: none;
+    background: #dafa9c;
+    color: #0f0f0f;
   }
   .rq-head {
     height: 48px;
@@ -325,6 +329,25 @@
   }
   .app.ui {
     margin-top: 20px;
+  }
+}
+.nav__actions .action-name {
+  margin-left: -0.4em;
+}
+@media (max-width: 575px) {
+  .nav:not(.is-open) .action-name {
+    display: none;
+  }
+  .nav:not(.is-open) .nav__actions .btn {
+    font-size: 14px;
+  }
+  .demo-pick button {
+    min-height: 44px;
+  }
+}
+@media (max-width: 355px) {
+  .nav:not(.is-open) .nav__actions {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
