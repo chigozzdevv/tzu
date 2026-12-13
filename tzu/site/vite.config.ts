@@ -3,7 +3,24 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: 'isolate-public-demo',
+      generateBundle() {
+        for (const path of this.getModuleIds()) {
+          const id = path.replaceAll('\\', '/')
+          if (
+            id.includes('/@forge/') ||
+            /\/src\/(app|web|storage|server|integrations|privacy|results|jobs|evidence)\//.test(id)
+          )
+            this.error(
+              'The fictional public demo cannot include protected application code: ' + path,
+            )
+        }
+      },
+    },
+  ],
   build: {
     rollupOptions: {
       input: {
