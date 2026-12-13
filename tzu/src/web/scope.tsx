@@ -217,8 +217,9 @@ export function ScopeForm({
           </label>
         </div>
         <small>
-          Use “project” only for a project dedicated to one customer. “requestType” uses the current
-          JSM type ID. Use a single Jira custom field for the value at creation if types can change.
+          Use “project” only for a project dedicated to one customer. “requestType” uses the JSM
+          type ID and flags changes found in history. Use a single Jira custom field for the value
+          at creation if types can change.
         </small>
         <div className="tc-fields">
           <label>

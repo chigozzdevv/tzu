@@ -7,6 +7,7 @@ import { ReviewError } from '@/server/errors'
 const item = z
   .object({
     fieldId: z.string().optional(),
+    field: z.string().optional(),
     from: z.string().nullish(),
     fromString: z.string().nullish(),
     to: z.string().nullish(),

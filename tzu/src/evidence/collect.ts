@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { monthAt } from '@/engine/clock'
 import type { Ticket } from '@/engine/types'
-import { atCreation } from '@/evidence/history'
+import { atCreation, changedField } from '@/evidence/history'
 import { timeline } from '@/evidence/timeline'
 import { changes } from '@/integrations/jira/history'
 import { type Issue, search, verifyIssues } from '@/integrations/jira/search'
@@ -28,13 +28,12 @@ type Batch = {
 async function collectOne(issue: Issue, state: Batch): Promise<Ticket | null> {
   const { scope } = state.settings
   const { id, key, fields } = issue
-  const history =
-    scope.customerField === 'project' && scope.serviceField === 'requestType'
-      ? []
-      : await changes(id)
+  const history = await changes(id)
   const customer =
     scope.customerField === 'project'
-      ? scope.customer
+      ? changedField(history, ['project'])
+        ? null
+        : scope.customer
       : atCreation(scope.customerField, fields[scope.customerField], history)
   if (customer !== null && customer !== scope.customer) return null
   const item = await request(id)
@@ -42,7 +41,9 @@ async function collectOne(issue: Issue, state: Batch): Promise<Ticket | null> {
     throw new ReviewError('A request changed during import. Restart collection.', 'changed')
   const service =
     scope.serviceField === 'requestType'
-      ? item.requestTypeId
+      ? changedField(history, ['requestType', 'Request Type', 'Customer Request Type'])
+        ? null
+        : item.requestTypeId
       : atCreation(scope.serviceField, fields[scope.serviceField], history)
   const raw = await comments(id)
   const { events, complete } = timeline(raw, scope, item.reporter?.accountId, state.cutoff)

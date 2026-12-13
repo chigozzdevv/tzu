@@ -7,7 +7,13 @@ import type { Configuration } from '@/shared/review'
 import { getBlob, keyFor, putBlob } from '@/storage/records'
 
 const db = vi.hoisted(() => new Map<string, unknown>())
-const flags = vi.hoisted(() => ({ denied: false, version: 1, empty: false, closed: false }))
+const flags = vi.hoisted(() => ({
+  denied: false,
+  version: 1,
+  empty: false,
+  closed: false,
+  moved: false,
+}))
 const epoch = Date.UTC(2026, 10, 5, 10)
 vi.mock('@forge/kvs', () => ({
   WhereConditions: { beginsWith: (s: string) => s },
@@ -64,6 +70,20 @@ vi.mock('@forge/api', () => {
             },
           ],
           isLast: true,
+        })
+      if (url.includes('/changelog'))
+        return response({
+          startAt: 0,
+          isLast: true,
+          values: flags.moved
+            ? [
+                {
+                  id: '4',
+                  created: '2026',
+                  items: [{ field: 'Customer Request Type', fieldId: 'customfield_10' }],
+                },
+              ]
+            : [],
         })
       if (url.includes('/comment'))
         return response({
@@ -134,7 +154,7 @@ async function fixture() {
 }
 beforeEach(() => {
   db.clear()
-  Object.assign(flags, { version: 1, denied: false, empty: false, closed: false })
+  Object.assign(flags, { version: 1, denied: false, empty: false, closed: false, moved: false })
 })
 it('requires a backend principal even when the browser supplies an account', async () => {
   expect(
@@ -211,6 +231,13 @@ it('validates five native tool results and rejects a forged actor or nested sett
     status: 'invalid',
   })
   expect(await simulate({ ...args, context: who }, {})).toMatchObject({ status: 'forbidden' })
+})
+it('withholds the service when the Jira request type changed after creation', async () => {
+  flags.moved = true
+  const { review, run } = await fixture()
+  const state = await ok('result', { review, run })
+  expect(state?.results[0]?.rows[0]?.status).toBe('scope')
+  expect(state?.results[0]?.monthly[0]?.passed).toBeNull()
 })
 it('returns unknown for empty comments and locks changed sources', async () => {
   flags.empty = true

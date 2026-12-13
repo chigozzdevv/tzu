@@ -3,6 +3,7 @@ export type Change = {
   created: string
   items: {
     fieldId?: string
+    field?: string
     from?: string | null
     fromString?: string | null
     to?: string | null
@@ -17,6 +18,12 @@ export function fieldValue(field: unknown): string | null {
     return fieldValue(value.id ?? value.accountId ?? value.value)
   }
   return null
+}
+export function changedField(history: Change[], names: string[]) {
+  const ids = new Set(names.map((s) => s.toLowerCase()))
+  return history.some((h) =>
+    h.items.some((item) => [item.fieldId, item.field].some((v) => v && ids.has(v.toLowerCase()))),
+  )
 }
 export function atCreation(field: string, current: unknown, changes: Change[]): string | null {
   let value = fieldValue(current)
