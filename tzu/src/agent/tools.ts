@@ -31,10 +31,17 @@ export function interpret(prompt: string): Suggestion {
     return { tool: 'read_contract', view: 'summary' }
   if (/scope|context|gaps|history/i.test(prompt)) return { tool: 'gather_context', view: 'summary' }
   const ticket = prompt.match(/\b[A-Z][A-Z0-9_]*-\d+\b/i)?.[0].toUpperCase()
-  const duration = prompt.match(/\b(\d+)\s*(min(?:ute)?s?|hours?|hrs?|h)\b/i)
+  const durations = [
+    ...prompt.matchAll(/([+-]?\d+(?:[.,]\d+)?)\s*(min(?:ute)?s?|hours?|hrs?|h)\b/gi),
+  ]
+  const duration = durations[0]
+  if (durations.length > 1 || (duration && !/^[1-9]\d*$/.test(duration[1] ?? '')))
+    throw Error('Choose one positive, whole number of hours or minutes.')
   const minutes = duration
     ? Number(duration[1]) * (duration[2]?.toLowerCase().startsWith('h') ? 60 : 1)
     : undefined
+  if (minutes !== undefined && minutes > 525600)
+    throw Error('Choose a deadline of at most 525600 minutes.')
   return action.parse({
     tool: 'simulate',
     view: ticket

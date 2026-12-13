@@ -11,6 +11,13 @@ it('converts reviewed prompts to bounded actions', () => {
   expect(interpret('Generate a brief').tool).toBe('generate_report')
   expect(interpret('show the gaps').tool).toBe('gather_context')
   expect(() => interpret('Calculate resolution penalties')).toThrow()
+  for (const prompt of [
+    'Try 1.5 hours',
+    'Make it 0 minutes',
+    'Try 1 hour or 2 hours',
+    'Try -3 hours',
+  ])
+    expect(() => interpret(prompt)).toThrow()
 })
 it('rejects invented fields, identities and links', () => {
   expect(schemas.open.safeParse({ review: 'bad', accountId: 'me' }).success).toBe(false)

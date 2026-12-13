@@ -7,8 +7,10 @@ export async function plan(prompt: string): Promise<Suggestion> {
   let fallback: Suggestion
   try {
     fallback = interpret(prompt)
-  } catch {
-    throw new ReviewError('Only first public support replies under a 24/7 rule are supported.')
+  } catch (error) {
+    throw new ReviewError(
+      error instanceof Error ? error.message : 'Check the first reply deadline.',
+    )
   }
   const model = process.env.TZU_CHAT_MODEL
   if (!model) return fallback
