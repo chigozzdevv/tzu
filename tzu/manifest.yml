@@ -1,5 +1,4 @@
 app:
-  # Forge register assigns this project's real app ID before deployment.
   runtime:
     name: nodejs24.x
   compatibility:
@@ -7,6 +6,7 @@ app:
       required: true
     jira:
       required: false
+  id: ari:cloud:ecosystem::app/c9a9806c-01dd-4f04-826e-0e56fbf10015
 modules:
   global:ui:
     - key: tzu-shell
@@ -51,13 +51,13 @@ modules:
       handler: bundle.generateReport
   llm:
     - key: workspace-llm
-      model: [claude]
+      model: [ claude ]
   rovo:agent:
     - key: tzu-negotiator
       name: Tzu Contracts
       description: Explain first-reply coverage and prepare a private negotiation brief.
       prompt: resource:agent-files;prompt.txt
-      actions: [read_contract, gather_context, simulate, optimize, generate_report]
+      actions: [ read_contract, gather_context, simulate, optimize, generate_report ]
   action:
     - key: read_contract
       name: Read contract
