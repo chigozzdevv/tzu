@@ -332,6 +332,40 @@ it('allows exactly one successor, blocks expired data and enforces ownership', a
   await ok('remove', { review })
   expect(await invoke('open', { review })).toMatchObject({ ok: false, code: 'forbidden' })
 })
+it('resolves simultaneous report retries and assigns separate numbers to different operations', async () => {
+  const { review, run } = await fixture()
+  const input = {
+    review,
+    run,
+    operation: 'a'.repeat(32),
+    settings: { audience: 'Negotiation' as const, charts: true, detailed: false, evidence: false },
+  }
+  const [a, b, c] = await Promise.all([
+    ok('report', input),
+    ok('report', { ...input, operation: 'b'.repeat(32) }),
+    ok('report', input),
+  ])
+  expect(a).toEqual(c)
+  expect([a.revision, b.revision].sort()).toEqual([1, 2])
+  expect((await ok('result', { review, run }))?.reports).toHaveLength(2)
+  expect(
+    (await invoke('report', { ...input, settings: { ...input.settings, evidence: true } })).ok,
+  ).toBe(false)
+})
+it('handles identical concurrent decision requests as one operation', async () => {
+  const { review, run } = await fixture()
+  const input = {
+    review,
+    run,
+    revision: 0,
+    selected: 0,
+    reason: 'Verified',
+    status: 'approve' as const,
+  }
+  const [a, b] = await Promise.all([ok('decide', input), ok('decide', input)])
+  expect(a).toEqual(b)
+  expect((await ok('result', { review, run }))?.decisions).toEqual([a])
+})
 it('preserves confirmed terms for a scoped refresh without retaining old evidence', async () => {
   const { review, run } = await fixture()
   const decision = {

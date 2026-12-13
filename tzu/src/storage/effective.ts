@@ -3,7 +3,7 @@ import type { Terms } from '@/engine/types'
 import { ReviewError } from '@/server/errors'
 import type { Analysis, Configuration, Decision, Effective } from '@/shared/review'
 import { digest } from '@/storage/digest'
-import { createOnce, keyFor, list } from '@/storage/records'
+import { claim, keyFor, list } from '@/storage/records'
 
 type Entry = Effective & { binding: string; expires: number }
 function binding({ scope, passage }: Configuration) {
@@ -26,7 +26,9 @@ export async function activate(analysis: Analysis, decision: Decision) {
     binding: binding(analysis.settings),
     expires: analysis.source.expires,
   }
-  await createOnce(key, entry, entry.expires)
+  const saved = await claim(key, entry, entry.expires)
+  if (digest(saved.value) !== digest(entry))
+    throw new ReviewError('The confirmed terms have changed. Reopen this review.', 'changed')
 }
 export async function activeRules(review: string): Promise<Effective[]> {
   return (await list<Entry>(keyFor(review, 'effective:')))

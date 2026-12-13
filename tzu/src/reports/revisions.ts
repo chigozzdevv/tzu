@@ -1,11 +1,12 @@
 import { kvs } from '@forge/kvs'
+import { reserveRevision } from '@/reports/sequence'
 import { requireRun } from '@/results/runs'
 import { denied, expired, ReviewError } from '@/server/errors'
 import type { Input } from '@/shared/invoke'
 import type { Decision, Report } from '@/shared/review'
 import { digest } from '@/storage/digest'
 import { activate } from '@/storage/effective'
-import { createOnce, keyFor, list } from '@/storage/records'
+import { claim, keyFor, list } from '@/storage/records'
 
 type Stored<T> = T & { expires: number; actor: string }
 
@@ -46,9 +47,11 @@ export async function decide(actor: string, input: Input<'decide'>) {
     expires: data.expires,
     actor,
   }
-  await createOnce(key, next, data.expires)
-  await activate(data.analysis, next)
-  return strip(next)
+  const saved = await claim(key, next, data.expires)
+  if (saved.value.id !== id)
+    throw new ReviewError('This revision already exists. Reopen the review.', 'changed')
+  await activate(data.analysis, saved.value)
+  return strip(saved.value)
 }
 function strip<T extends { actor: string; expires: number }>(row: T) {
   const { actor: _, expires: __, ...result } = row
@@ -59,14 +62,16 @@ export async function report(actor: string, input: Input<'report'>): Promise<Rep
   const ready = await requireRun(actor, input, true)
   const id = digest({ review, operation, actor })
   const key = keyFor(review, `report:${id}`)
-  const existing = await kvs.get<Stored<Report>>(key)
-  if (existing) {
+  function check(existing: Stored<Report>) {
+    if (existing.actor !== actor || existing.id !== id) denied()
     if (existing.run !== run || digest(existing.settings) !== digest(settings))
       throw new ReviewError('Report settings changed. Start a new revision.')
     if (existing.expires <= Date.now()) expired()
     return strip(existing)
   }
-  const previous = await list<Stored<Report>>(keyFor(review, 'report:'))
+  const existing = await kvs.get<Stored<Report>>(key)
+  if (existing) return check(existing)
+  const revision = await reserveRevision(review, id, ready.analysis.source.expires)
   const record: Stored<Report> = {
     id,
     run,
@@ -74,10 +79,9 @@ export async function report(actor: string, input: Input<'report'>): Promise<Rep
     actor,
     expires: ready.expires,
     created: Date.now(),
-    revision: previous.reduce((max, r) => Math.max(max, r.revision), 0) + 1,
+    revision,
   }
-  await createOnce(key, record, record.expires)
-  return strip(record)
+  return check((await claim(key, record, record.expires)).value)
 }
 
 export async function exportReport(actor: string, input: Input<'export'>) {

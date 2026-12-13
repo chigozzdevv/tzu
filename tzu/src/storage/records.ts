@@ -54,12 +54,19 @@ export async function getBlob<T>(key: string): Promise<T> {
     throw new ReviewError('The evidence is incomplete. Collect it again.')
   return result
 }
-export async function createOnce<T>(key: string, value: T, expires: number) {
+// Direct reads resolve a losing conditional write, including a retry after a lost response.
+export async function claim<T>(key: string, value: T, expires: number) {
   try {
     await kvs.set(key, value, { ttl: ttl(expires), keyPolicy: 'FAIL_IF_EXISTS' })
+    return { created: true, value }
   } catch (error) {
-    if (await kvs.get(key))
-      throw new ReviewError('This revision already exists. Reopen the review.', 'changed')
-    throw error
+    const current = await kvs.get<T>(key)
+    if (current === undefined) throw error
+    return { created: false, value: current }
   }
+}
+
+export async function createOnce<T>(key: string, value: T, expires: number) {
+  if (!(await claim(key, value, expires)).created)
+    throw new ReviewError('This revision already exists. Reopen the review.', 'changed')
 }
