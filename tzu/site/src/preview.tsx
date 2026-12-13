@@ -19,7 +19,7 @@ export function Preview() {
   return (
     <div className="demo-board">
       <div className="demo-brand">
-        <img src="/mark.svg" alt="" width="25" height="25" />
+        <img loading="lazy" src="/mark.svg" alt="" width="25" height="25" />
         <span>Northwind renewal</span>
         <small>Fictional</small>
       </div>
@@ -102,6 +102,9 @@ export function Requests() {
   const [ticket, pick] = useState(tickets[0])
   const row = runs[1]?.rows.find((r) => r.id === ticket?.id)
   if (!ticket || !row) return null
+  const response = ticket.events.find((e) => e.kind === 'support')
+  const minutes = response ? (response.at - ticket.created) / 60000 : 0
+  const stop = (minutes / 240) * 285
   const events = [
     { id: 'created', at: ticket.created, label: 'Request opened' },
     ...ticket.events.map((e) => ({ id: e.id, at: e.at, label: roles[e.kind] })),
@@ -154,6 +157,29 @@ export function Requests() {
               : statuses[row.status]}
           </strong>
           <p>{row.reason}</p>
+          <svg
+            className="demo-reply"
+            viewBox="0 0 360 46"
+            preserveAspectRatio="xMinYMid meet"
+            role="img"
+            aria-label={'First support reply after ' + minutes + ' minutes'}
+          >
+            <title>Elapsed minutes from opening</title>
+            <rect x={0} y={5} width={285} height={9} rx={3} fill="#444" />
+            <rect x={0} y={5} width={stop} height={9} rx={3} fill="#dafa9c" />
+            {row.deadline && <path d="M142.5 0v19" stroke="#ffa87a" strokeWidth={4} />}
+            <text x="0" y="37" fill="#dbdbdb" fontSize="13">
+              Opened
+            </text>
+            {row.deadline && (
+              <text x="142.5" y="37" textAnchor="middle" fill="#ffa87a" fontSize="13">
+                2 hr due
+              </text>
+            )}
+            <text x="285" y="37" textAnchor="end" fill="#dafa9c" fontSize="13">
+              {minutes} min to reply
+            </text>
+          </svg>
           <ol>
             {events.map((e) => (
               <li key={e.id} data-due={e.id === 'due'}>
