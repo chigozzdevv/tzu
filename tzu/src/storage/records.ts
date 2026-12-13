@@ -10,12 +10,19 @@ export function ttl(expires: number) {
   return { unit: 'SECONDS' as const, value: Math.max(1, Math.ceil((expires - Date.now()) / 1000)) }
 }
 export async function list<T>(prefix: string) {
-  const rows = await kvs
-    .query()
-    .where('key', WhereConditions.beginsWith(prefix))
-    .limit(50)
-    .getMany<T>()
-  return rows.results.map((r) => r.value)
+  const values = new Map<string, T>()
+  const seen = new Set<string>()
+  let cursor: string | undefined
+  do {
+    const query = kvs.query().where('key', WhereConditions.beginsWith(prefix)).limit(50)
+    const page = await (cursor ? query.cursor(cursor) : query).getMany<T>()
+    for (const { key, value } of page.results) values.set(key, value)
+    cursor = page.nextCursor
+    if (cursor && seen.has(cursor))
+      throw new ReviewError('Incomplete storage query. Retry the request.', 'retry')
+    if (cursor) seen.add(cursor)
+  } while (cursor)
+  return [...values.values()]
 }
 
 type Manifest = { version: string; parts: number; hash: string; expires: number }

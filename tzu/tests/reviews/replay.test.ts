@@ -5,7 +5,7 @@ import { gatherContext, generateReport, optimize, readContract, simulate } from 
 import { current, draft } from '@/samples/renewal'
 import type { Envelope, Input, Method, Output } from '@/shared/invoke'
 import type { Configuration } from '@/shared/review'
-import { getBlob, keyFor, putBlob } from '@/storage/records'
+import { getBlob, keyFor, list, putBlob } from '@/storage/records'
 
 const db = vi.hoisted(() => new Map<string, unknown>())
 const flags = vi.hoisted(() => ({
@@ -30,13 +30,20 @@ vi.mock('@forge/kvs', () => ({
     delete: async (k: string) => db.delete(k),
     query: () => ({
       where: (_: string, s: string) => ({
-        limit: () => ({
-          getMany: async () => ({
-            results: [...db]
-              .filter(([k]) => k.startsWith(s))
-              .map(([key, value]) => ({ key, value })),
-          }),
-        }),
+        limit: (size: number) => {
+          const page = (offset: number) => ({
+            cursor: (value: string) => page(Number(value)),
+            getMany: async () => {
+              const rows = [...db].filter(([key]) => key.startsWith(s))
+              const end = offset + size
+              return {
+                results: rows.slice(offset, end).map(([key, value]) => ({ key, value })),
+                nextCursor: end < rows.length ? String(end) : undefined,
+              }
+            },
+          })
+          return page(0)
+        },
       }),
     }),
   },
@@ -359,6 +366,13 @@ it('preserves confirmed terms for a scoped refresh without retaining old evidenc
   expect(
     (await ok('save', { review, snapshot: snapshot.id, scenarios: [rules[0].terms, draft] })).ready,
   ).toBe(true)
+})
+it('follows storage cursors without mixing unrelated review records', async () => {
+  for (let i = 0; i < 105; i++) {
+    db.set('first:' + i, i)
+    db.set('second:' + i, -i)
+  }
+  expect(await list<number>('first:')).toEqual(Array.from({ length: 105 }, (_, i) => i))
 })
 it('detects missing chunks and preserves multibyte data', async () => {
   const data = '☀'.repeat(65000)
