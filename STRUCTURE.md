@@ -1,10 +1,12 @@
 # Tzu Contracts | Project structure
 
-**Proposed layout · 13 December 2026**
+**Original layout proposal · 13 December 2026**
+
+For the implemented layout, build commands and pending live checks, see the [README](README.md) and [installation instructions](tzu/docs/install.md). The tree below is the original plan.
 
 Start with a published Confluence page and one Jira Service Management (JSM) request. Verify the first public human support reply, change the deadline and explain both results from the same timeline.
 
-The existing [product specification](./tzu.md) stays in `Tzu/`. Forge creates the child directory `tzu/`. Run application commands there, beside `manifest.yml`. Only the planning documents exist today. The paths below describe the proposed build.
+The existing [product specification](./tzu.md) stays in `Tzu/`. Forge creates the child directory `tzu/`. Run application commands there, beside `manifest.yml`. The implementation uses a generated backend bundle for alias resolution.
 
 ## 1. First working version
 
