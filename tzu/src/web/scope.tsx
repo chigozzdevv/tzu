@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { monthAt } from '@/engine/clock'
+import type { Output } from '@/shared/invoke'
 import type { Configuration, Effective, Progress, ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import type { Session } from '@/ui/types'
 import type { Client } from '@/web/client'
+import { RequestCheck } from '@/web/request-check'
 import { Rules } from '@/web/rules'
 
 const parseIds = (csv: string) => [...new Set(csv.split(/[\s,]+/).filter(Boolean))]
@@ -46,6 +49,25 @@ export function ScopeForm({
   const [service, setService] = useState(prev?.scope.serviceField ?? 'requestType')
   const { busy, task, error } = useActivity()
   const stop = useRef(false)
+  const formRef = useRef<HTMLFormElement>(null)
+  function selectRequest(item: Output<'probe'>) {
+    const field = (name: string) => {
+      const input = formRef.current?.elements.namedItem(name)
+      if (!(input instanceof HTMLInputElement)) throw Error('Reopen this mapping to continue.')
+      return input
+    }
+    const zone = field('zone').value.trim()
+    let month: string
+    try {
+      month = monthAt(item.created, zone)
+    } catch {
+      throw Error('Set a valid customer time zone before selecting a request.')
+    }
+    field('project').value = item.key.split('-')[0] ?? ''
+    field('single').value = item.key
+    field('from').value = month
+    field('through').value = month
+  }
   useEffect(
     () => () => {
       stop.current = true
@@ -160,7 +182,11 @@ export function ScopeForm({
           )}
         </div>
       )}
+      {!rule && !cursor && !busy && (
+        <RequestCheck review={review} client={client} choose={selectRequest} />
+      )}
       <form
+        ref={formRef}
         hidden={!!cursor}
         onSubmit={(e) => {
           e.preventDefault()

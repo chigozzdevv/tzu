@@ -53,6 +53,19 @@ test('embedded review pins a passage, collects one request and locks the screen 
           jira: true,
           runs: saved ? [run] : [],
         }
+      case 'examples':
+        return [{ key: 'HELP-89', created: snapshot.tickets[0]?.created }]
+      case 'probe':
+        return {
+          key: 'HELP-89',
+          service: 'Core',
+          created: snapshot.tickets[0]?.created,
+          customer: 1,
+          internal: 1,
+          publicReplies: 1,
+          unidentified: 0,
+          authors: ['agent'],
+        }
       case 'start':
         settings = input.settings
         return { collection: 'batch', done: 1, total: 1, gaps: [], settings, snapshot }
@@ -106,11 +119,18 @@ test('embedded review pins a passage, collects one request and locks the screen 
   await app.getByRole('button', { name: 'Start private review' }).click()
   await expect(app.getByText('Published page 42 · pinned v7')).toBeVisible()
   await app.getByLabel('Confirmed source').selectOption('p1')
-  await app.getByLabel('Service project key').fill('HELP')
+  await app.getByText('Check access to a service request').click()
+  await app.getByRole('button', { name: 'Find recent requests' }).click()
+  await app.getByRole('button', { name: /HELP-89 · 2026/ }).click()
+  await expect(app.getByText(/1 reporter comments/)).toBeVisible()
+  await app.getByRole('button', { name: 'Use for single request' }).click()
+  await expect(app.getByLabel('Service project key')).toHaveValue('HELP')
+  await expect(app.getByLabel('Support account IDs')).toHaveValue('')
+  await expect(app.getByLabel('From', { exact: true })).toHaveValue('2026-11')
   await app.getByLabel('Customer field').fill('project')
   await app.getByLabel('Customer name').fill('Northwind')
   await app.getByLabel('Support account IDs').fill('agent')
-  await app.getByLabel('Single request preview').fill('HELP-89')
+  await expect(app.getByLabel('Single request preview')).toHaveValue('HELP-89')
   await app.getByLabel('Assumptions').fill('Dedicated service project')
   await app.getByRole('button', { name: 'Preview matching requests' }).click()
   await app.getByLabel('I verified').check()
