@@ -5,6 +5,8 @@
       "**/*.tsx",
       "**/*.css",
       "!**/dist",
+      "!**/public/assets",
+      "!!**/.taste-skill",
       "!**/node_modules",
       "!**/static/workspace",
       "**/*.mjs"

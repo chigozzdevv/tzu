@@ -6,7 +6,7 @@
   "allowSyntheticDefaultImports": true, "esModuleInterop": true, "skipLibCheck": true,
   "noUncheckedIndexedAccess": true, "noUnusedLocals": true, "noUnusedParameters": true,
   "forceConsistentCasingInFileNames": true, "resolveJsonModule": true,
-  "paths": { "@/*": ["./src/*"] }
+  "paths": { "@/site/*": ["./site/src/*"], "@/*": ["./src/*"] }
  },
  "include": ["src", "tests", "site/src", "*.ts", "site/vite.config.ts"]
 }
