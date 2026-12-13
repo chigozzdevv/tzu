@@ -189,7 +189,9 @@ it('resumes 5 + 2, queues only identifiers and handles repeated replay delivery'
   await calculate(job)
   const firstResult = await ok('result', ids)
   expect(firstResult?.results[1]?.monthly[0]?.missed).toBe(7)
+  const records = db.size
   await calculate(job)
+  expect(db.size).toBe(records)
   expect(await ok('result', ids)).toEqual(firstResult)
   expect((await ok('open', { review })).runs).toEqual([saved.id])
 })

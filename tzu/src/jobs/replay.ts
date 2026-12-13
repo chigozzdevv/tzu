@@ -8,6 +8,7 @@ export type Job = { review: string; id: string }
 export async function calculate({ review, id }: Job) {
   const ref = await kvs.get<Review>(keyFor(review, 'info'))
   if (!ref || ref.expires <= Date.now()) return
+  if (await kvs.get(keyFor(review, `run:${id}`))) return
   const task = await getBlob<{ analysis: Analysis; expires: number }>(keyFor(review, `task:${id}`))
   const { analysis, expires } = task
   if (
