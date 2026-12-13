@@ -8,12 +8,14 @@ import { denied, expired } from '@/server/errors'
 import type { Evidence, Input, Ready } from '@/shared/invoke'
 import type { Analysis } from '@/shared/review'
 import { digest } from '@/storage/digest'
+import { verifyRule } from '@/storage/effective'
 import { getBlob, keyFor, putBlob } from '@/storage/records'
 
 export async function save(actor: string, { review, snapshot, scenarios }: Input<'save'>) {
   const { review: ref } = await access(review, actor, true)
   const evidence = await getBlob<Evidence>(keyFor(review, `evidence:${snapshot}`))
   if (evidence.review !== review || evidence.snapshot.id !== snapshot) denied()
+  await verifyRule(review, evidence.settings, scenarios[0])
   await verifyTickets(evidence.snapshot.tickets)
   const expires = Math.min(evidence.expires, ref.expires)
   if (expires <= Date.now()) expired()

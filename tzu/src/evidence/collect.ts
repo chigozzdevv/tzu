@@ -11,6 +11,7 @@ import { access, installation } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
 import type { Evidence } from '@/shared/invoke'
 import type { Configuration, Progress } from '@/shared/review'
+import { verifyRule } from '@/storage/effective'
 import { day, getBlob, keyFor, putBlob } from '@/storage/records'
 
 type Batch = {
@@ -64,6 +65,7 @@ export async function collect(
 ): Promise<Progress> {
   const { source } = await access(review, actor, true)
   if (!installation().jira) throw new ReviewError('Connect Jira on this site to collect requests.')
+  if ('settings' in options) await verifyRule(review, options.settings)
   const collection = 'collection' in options ? options.collection : randomUUID()
   const key = keyFor(review, `batch:${collection}`)
   const cutoff = Date.now()

@@ -35,7 +35,14 @@ export type RecordRef = {
   expires: number
 }
 export type Review = RecordRef & { owner: string; created: number; viewers: string[] }
-export type Configuration = { scope: Scope; passage: string; assumption: string; single?: string }
+export type Effective = { id: string; terms: Terms; created: number; run: string; passage: string }
+export type Configuration = {
+  scope: Scope
+  passage: string
+  assumption: string
+  single?: string
+  effective?: string
+}
 export type Analysis = {
   id: string
   created: number
@@ -75,6 +82,7 @@ export type ReviewData = {
   jira: boolean
   installation: string
   changed: boolean
+  rules: Effective[]
   runs: string[]
   reports: Report[]
   decisions: Decision[]

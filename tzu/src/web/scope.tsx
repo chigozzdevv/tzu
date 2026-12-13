@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Configuration, Progress, ReviewData } from '@/shared/review'
+import type { Configuration, Effective, Progress, ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import type { Session } from '@/ui/types'
 import type { Client } from '@/web/client'
@@ -26,20 +26,22 @@ export function ScopeForm({
   data,
   client,
   prior,
+  rule,
 }: {
   data: ReviewData
   client: Client
   prior?: Session
+  rule?: Effective
 }) {
   const {
     source,
     review: { id: review },
   } = data
   const prev = prior?.analysis.settings
-  const key = 'tzu.cursor.' + review
+  const key = 'tzu.cursor.' + review + (rule?.id ?? '')
   const [cursor, save] = useState(() => position(key))
   const [progress, setProgress] = useState<Progress>()
-  const [passage, select] = useState(prev?.passage ?? '')
+  const [passage, select] = useState(rule?.passage ?? prev?.passage ?? '')
   const [field, setField] = useState(prev?.scope.customerField ?? '')
   const [service, setService] = useState(prev?.scope.serviceField ?? 'requestType')
   const { busy, task, error } = useActivity()
@@ -80,6 +82,7 @@ export function ScopeForm({
     const assumption = val('assumption')
     collect({
       passage,
+      ...(rule ? { effective: rule.id } : {}),
       assumption,
       ...(single ? { single } : {}),
       scope: {
@@ -103,13 +106,22 @@ export function ScopeForm({
         source={source}
         settings={progress.settings}
         snapshot={progress.snapshot}
-        previous={effective ? prior?.results[effective.selected]?.terms : prior?.results[0]?.terms}
+        previous={
+          data.rules?.find((r) => r.id === progress.settings?.effective)?.terms ??
+          (effective ? prior?.results[effective.selected]?.terms : prior?.results[0]?.terms)
+        }
         reset={reset}
       />
     )
   return (
     <section className="tc-card">
-      <h2>{prior ? 'Refresh from saved mapping' : 'Collect historical requests'}</h2>
+      <h2>
+        {rule
+          ? 'Refresh against effective terms'
+          : prior
+            ? 'Refresh from saved mapping'
+            : 'Collect historical requests'}
+      </h2>
       <p>
         Use one Jira Service Management project. The window can contain up to 100 visible project
         requests before customer filtering.
@@ -157,7 +169,12 @@ export function ScopeForm({
       >
         <label>
           Confirmed source
-          <select value={passage} onChange={(e) => select(e.target.value)} required>
+          <select
+            disabled={!!rule}
+            value={passage}
+            onChange={(e) => select(e.target.value)}
+            required
+          >
             <option value="">Select a passage or choose manual entry</option>
             {source.passages
               .filter((p) => p.state === 'candidate')

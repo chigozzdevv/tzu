@@ -27,7 +27,11 @@ export function Rules({ client, review, snapshot, source, settings, previous, re
     limits: services.map((service) => ({ service, minutes: clause?.minutes ?? 120 })),
   }))
   const [baseline, setBaseline] = useState<Terms>(() =>
-    previous ? { ...previous, label: 'Previous terms' } : { ...proposal, label: 'Manual baseline' },
+    settings.effective && previous
+      ? previous
+      : previous
+        ? { ...previous, label: 'Previous terms' }
+        : { ...proposal, label: 'Manual baseline' },
   )
   const { task, error, busy } = useActivity()
   const unknown = snapshot.tickets.filter((t) => !t.service || t.uncertainCustomer).length
@@ -75,7 +79,12 @@ export function Rules({ client, review, snapshot, source, settings, previous, re
             }}
           >
             <label className="tc-check">
-              <input type="checkbox" checked={using} onChange={(e) => enable(e.target.checked)} />
+              <input
+                type="checkbox"
+                disabled={!!settings.effective}
+                checked={using}
+                onChange={(e) => enable(e.target.checked)}
+              />
               {previous ? 'Compare with saved terms' : 'Enter a manual baseline to compare'}
             </label>
             {using && !previous && (
@@ -85,7 +94,9 @@ export function Rules({ client, review, snapshot, source, settings, previous, re
               </p>
             )}
             <div className="tc-two">
-              {using && <TermCard value={baseline} onEdit={setBaseline} />}
+              {using && (
+                <TermCard value={baseline} onEdit={settings.effective ? undefined : setBaseline} />
+              )}
               <TermCard value={proposal} onEdit={setProposal} />
             </div>
             <label className="tc-check">

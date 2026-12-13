@@ -35,6 +35,7 @@ const scope = z
   })
 const settings = z.strictObject({
   scope,
+  effective: id.optional(),
   passage: label,
   assumption: z.string().trim().min(1).max(1200),
   single: z

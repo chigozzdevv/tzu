@@ -4,6 +4,7 @@ import { denied, expired, ReviewError } from '@/server/errors'
 import type { Input } from '@/shared/invoke'
 import type { Decision, Report } from '@/shared/review'
 import { digest } from '@/storage/digest'
+import { activate } from '@/storage/effective'
 import { createOnce, keyFor, list } from '@/storage/records'
 
 type Stored<T> = T & { expires: number; actor: string }
@@ -30,7 +31,10 @@ export async function decide(actor: string, input: Input<'decide'>) {
   const id = digest({ input, actor })
   const key = keyFor(review, `decision:${run}:${revision + 1}`)
   const existing = await kvs.get<Stored<Decision>>(key)
-  if (existing?.id === id) return strip(existing)
+  if (existing?.id === id) {
+    await activate(data.analysis, existing)
+    return strip(existing)
+  }
   const next: Stored<Decision> = {
     id,
     run,
@@ -43,6 +47,7 @@ export async function decide(actor: string, input: Input<'decide'>) {
     actor,
   }
   await createOnce(key, next, data.expires)
+  await activate(data.analysis, next)
   return strip(next)
 }
 function strip<T extends { actor: string; expires: number }>(row: T) {

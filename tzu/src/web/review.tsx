@@ -1,7 +1,8 @@
 import { ExternalLink } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { ReviewData } from '@/shared/review'
+import type { Effective, ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
+import { wording } from '@/ui/format'
 import { Sandbox } from '@/ui/sandbox'
 import type { Session } from '@/ui/types'
 import { Access } from '@/web/access'
@@ -12,6 +13,7 @@ type Props = { client: Client; review: string; run?: string; report?: string }
 export function Review({ client, review, run, report }: Props) {
   const [data, load] = useState<ReviewData>()
   const [ready, setReady] = useState<Session>()
+  const [rule, selectRule] = useState<Effective>()
   const [prior, refresh] = useState<Session>()
   const [message, setMessage] = useState('Checking source access…')
   const [blocked, lock] = useState('')
@@ -161,6 +163,49 @@ export function Review({ client, review, run, report }: Props) {
           )
         })}
       </section>
+      {canEdit && !!data.rules?.length && !changed && (
+        <section className="tc-card">
+          <h2>Confirmed terms</h2>
+          {data.rules.map((entry, i) => (
+            <div key={entry.id} className="tc-record">
+              <strong>
+                {i ? 'Earlier version' : 'Latest version'} ·{' '}
+                {new Date(entry.created).toLocaleDateString()}
+              </strong>
+              <p>{wording(entry.terms)}</p>
+              {data.jira && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    task(async () => {
+                      const saved = data.runs.includes(entry.run)
+                        ? await collectResult(client, review, entry.run)
+                        : undefined
+                      selectRule(entry)
+                      refresh(saved)
+                    })
+                  }
+                >
+                  Refresh against these terms
+                </button>
+              )}
+            </div>
+          ))}
+          {rule && (
+            <button
+              type="button"
+              className="tc-link"
+              onClick={() => {
+                selectRule(undefined)
+                refresh(undefined)
+              }}
+            >
+              Cancel refresh
+            </button>
+          )}
+        </section>
+      )}
       {data.runs.length > 0 && (
         <section className="tc-card">
           <h2>Saved runs</h2>
@@ -177,7 +222,12 @@ export function Review({ client, review, run, report }: Props) {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => task(async () => refresh(await collectResult(client, review, id)))}
+                  onClick={() =>
+                    task(async () => {
+                      selectRule(undefined)
+                      refresh(await collectResult(client, review, id))
+                    })
+                  }
                 >
                   Reuse mapping
                 </button>
@@ -190,7 +240,13 @@ export function Review({ client, review, run, report }: Props) {
       {!changed &&
         canEdit &&
         (data.jira ? (
-          <ScopeForm data={data} client={client} prior={prior} key={prior?.analysis.id ?? 'new'} />
+          <ScopeForm
+            data={data}
+            client={client}
+            prior={prior}
+            rule={rule}
+            key={rule?.id ?? prior?.analysis.id ?? 'new'}
+          />
         ) : (
           <p className="tc-warn">
             Connect Jira on this site to collect requests. The sample is available in the sidebar.

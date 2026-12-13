@@ -249,6 +249,41 @@ it('allows exactly one successor, blocks expired data and enforces ownership', a
   await ok('remove', { review })
   expect(await invoke('open', { review })).toMatchObject({ ok: false, code: 'forbidden' })
 })
+it('preserves confirmed terms for a scoped refresh without retaining old evidence', async () => {
+  const { review, run } = await fixture()
+  const decision = {
+    review,
+    run,
+    revision: 0,
+    selected: 0,
+    status: 'approve' as const,
+    reason: 'Reviewed',
+  }
+  expect((await invoke('decide', { ...decision, status: 'active' })).ok).toBe(false)
+  await ok('decide', decision)
+  const activated = await ok('decide', { ...decision, status: 'active', revision: 1 })
+  await ok('decide', { ...decision, status: 'active', revision: 1 })
+  db.delete(keyFor(review, 'run:' + run))
+  const { rules } = await ok('open', { review })
+  expect(rules).toHaveLength(1)
+  const refresh = { ...settings, effective: activated.id }
+  expect(
+    (
+      await invoke('start', {
+        review,
+        settings: { ...refresh, scope: { ...settings.scope, customer: 'Other' } },
+      })
+    ).ok,
+  ).toBe(false)
+  const { snapshot } = await ok('start', { review, settings: refresh })
+  if (!snapshot || !rules[0]) throw Error('Missing evidence')
+  expect((await invoke('save', { review, snapshot: snapshot.id, scenarios: [draft] })).ok).toBe(
+    false,
+  )
+  expect(
+    (await ok('save', { review, snapshot: snapshot.id, scenarios: [rules[0].terms, draft] })).ready,
+  ).toBe(true)
+})
 it('detects missing chunks and preserves multibyte data', async () => {
   const data = '☀'.repeat(65000)
   await putBlob('example', data, Date.now() + 60000)

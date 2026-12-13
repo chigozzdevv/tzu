@@ -7,6 +7,7 @@ import { ReviewError } from '@/server/errors'
 import type { IndexItem } from '@/shared/invoke'
 import type { Review, ReviewData } from '@/shared/review'
 import { digest } from '@/storage/digest'
+import { activeRules } from '@/storage/effective'
 import { createOnce, day, keyFor, list, ttl } from '@/storage/records'
 
 export const actorKey = (actor: string) => `actor:${digest(actor)}:`
@@ -69,6 +70,7 @@ export async function open(id: string, actor: string): Promise<ReviewData> {
     review: ref,
     canEdit: owner === actor,
     changed,
+    rules: !changed && owner === actor ? await activeRules(id) : [],
     runs: records
       .filter((r) => r.expires > Date.now())
       .sort((a, b) => b.created - a.created)
