@@ -42,6 +42,9 @@ export function rovo(tool: Suggestion['tool']) {
       if (!run) return { status: 'needs_input', next_step: 'Choose a saved run in Tzu.', url }
       const ready = await requireRun(actor, { review, run })
       const { snapshot, scenarios } = ready.analysis
+      const baseline = ready.results[0]
+      const terms = scenarios[0]
+      if (!baseline || !terms) denied()
       const link = `${url}/runs/${run}`
       const base = {
         url: link,
@@ -63,7 +66,7 @@ export function rovo(tool: Suggestion['tool']) {
           ...base,
           monthly: ready.results.map((r) => ({ name: r.terms.label, months: r.monthly })),
           changes: ready.results.slice(1).map((r) => {
-            const c = compare(ready.results[0]!, r)
+            const c = compare(baseline, r)
             return { entered: c.entered.length, left: c.left.length, common: c.common }
           }),
         }
@@ -74,12 +77,7 @@ export function rovo(tool: Suggestion['tool']) {
             status: 'needs_input',
             next_step: 'Select a service from the baseline.',
           }
-        const result = optimize(
-          snapshot,
-          scenarios[0]!,
-          args.service,
-          [60, 90, 120, 150, 180, 210, 240],
-        )
+        const result = optimize(snapshot, terms, args.service, [60, 90, 120, 150, 180, 210, 240])
         return {
           ...base,
           best: result.best,

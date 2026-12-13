@@ -102,7 +102,7 @@
     color 0.16s ease,
     border-color 0.16s ease;
 }
-.tc-app button:enabled:hover,
+.tc-app button:where(:enabled):hover,
 .tc-app button[aria-pressed="true"] {
   background: var(--mint);
   border-color: #9bbcac;
@@ -311,7 +311,7 @@
   color: var(--green);
   font-weight: 650;
 }
-.tc-app .tc-tabs button:hover:enabled {
+.tc-app .tc-tabs button:hover:where(:enabled) {
   color: var(--green);
   background: none;
 }

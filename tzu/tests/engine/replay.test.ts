@@ -6,7 +6,12 @@ import { compare, replay, score } from '@/engine/replay'
 import type { Ticket, Verdict } from '@/engine/types'
 import { counter, current, draft, retained, sample, terms } from '@/samples/renewal'
 
-const original = sample.tickets[0]!
+function ticketAt(i: number) {
+  const ticket = sample.tickets[i]
+  if (!ticket) throw Error('Missing fixture')
+  return ticket
+}
+const original = ticketAt(0)
 const at = (ms: number): Ticket => ({
   ...original,
   events: [...original.events.slice(0, 3), { id: '4', at: original.created + ms, kind: 'support' }],
@@ -39,9 +44,7 @@ describe('First verified reply', () => {
   it('distinguishes unknown coverage from an explicit exclusion', () => {
     expect(run({ ...original, service: null }).status).toBe('scope')
     expect(run({ ...original, uncertainCustomer: true }).status).toBe('scope')
-    expect(firstReply(sample.tickets[91]!, draft, sample.cutoff, sample.zone).status).toBe(
-      'excluded',
-    )
+    expect(firstReply(ticketAt(91), draft, sample.cutoff, sample.zone).status).toBe('excluded')
   })
 })
 describe('Renewal', () => {
@@ -70,7 +73,7 @@ describe('Renewal', () => {
       replay(sample, draft),
     )
     expect(() => replay({ ...sample, tickets: [original, original] }, draft)).toThrow()
-    expect(() => replay(sample, { ...draft, limits: [draft.limits[1]!] })).toThrow()
+    expect(() => replay(sample, { ...draft, limits: draft.limits.slice(1) })).toThrow()
   })
   it('finds the shortest qualifying option with no margin and a fallback', () => {
     const result = optimize(sample, retained, 'Core', [240, 120, 180], 100)

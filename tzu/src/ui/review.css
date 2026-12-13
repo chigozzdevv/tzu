@@ -128,7 +128,7 @@
   letter-spacing: 0.02em;
   transition: filter 0.15s ease;
 }
-.tc-app .tc-mark:enabled:hover {
+.tc-app .tc-mark:where(:enabled):hover {
   background: var(--bar);
   filter: brightness(0.88);
 }
