@@ -762,6 +762,7 @@ it('presents supported AI terms, maps actual services and saves a reviewed repor
   expect(await ok('interpret', { review, offset: 0 })).toMatchObject({ reading })
   expect(await ok('interpret', { review, offset: 0 })).toMatchObject({ reading })
   expect(chat).toHaveBeenCalledTimes(1)
+  expect(vi.mocked(chat).mock.calls[0]?.[0].model).toBe('claude-haiku-5-5')
   const row = { service: 'Core', minutes: 120, passage: 'p1', reason: 'All requests.' }
   mockTool('match_services', { matches: [row] })
   expect(await ok('match', { review, snapshot: input.snapshot })).toMatchObject({

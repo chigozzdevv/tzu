@@ -5,11 +5,7 @@ import { z } from 'zod'
 import { digest } from '@/storage/digest'
 import { claim, keyFor, ttl } from '@/storage/records'
 
-function selectModel(tool: string) {
-  return ['read_contract', 'match_services', 'investigate_delays'].includes(tool)
-    ? 'claude-haiku-5-5'
-    : 'claude-sonnet-5-5'
-}
+const model = 'claude-haiku-5-5'
 export function enabled() {
   return process.env.TZU_AI === 'development' && getAppContext().environmentType === 'DEVELOPMENT'
 }
@@ -47,7 +43,7 @@ export async function reason<T extends z.ZodType>(opts: {
   const { review, expires, tool, task, facts, schema } = opts
   const { $schema: _, ...parameters } = z.toJSONSchema(schema, { target: 'draft-7' })
   const prompt = {
-    model: selectModel(tool),
+    model,
     max_completion_tokens: 1600,
     messages: [
       { role: 'system' as const, content: instructions + ' ' + task },
@@ -67,6 +63,14 @@ export async function reason<T extends z.ZodType>(opts: {
   try {
     await reserve()
     const response = await chat(prompt)
+    if (response.usage)
+      console.info(
+        'Tzu model usage',
+        model,
+        tool,
+        response.usage.input_tokens,
+        response.usage.output_tokens,
+      )
     const calls = response.choices[0]?.message.tool_calls
     const call = calls?.[0]
     if (!call || calls?.length !== 1 || call.function.name !== tool)
@@ -83,7 +87,11 @@ export async function reason<T extends z.ZodType>(opts: {
 export function problem(error: unknown) {
   if (error instanceof Unavailable) return error.message
   // No raw provider errors, document text or ticket contents in logs.
-  console.warn('Tzu analysis unavailable', error instanceof Error ? error.name : 'unknown')
+  const status =
+    error && typeof error === 'object' && 'status' in error && typeof error.status === 'number'
+      ? error.status
+      : 0
+  console.warn('Tzu analysis unavailable', error instanceof Error ? error.name : 'unknown', status)
   return 'AI is unavailable. You can still review the evidence.'
 }
 export const sentence = z

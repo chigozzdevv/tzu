@@ -173,7 +173,34 @@ export async function investigate(review: string, live: LiveResult, expires: num
 export async function reportNote(ready: Ready, audience: string) {
   const { review, id, scenarios } = ready.analysis
   const brief = await savedBrief(review, id)
-  if (audience === 'Negotiation') return brief?.negotiation
+  // External reports only use public, reviewer-confirmed term attributes.
+  if (audience === 'Negotiation') {
+    if (!enabled()) return
+    const { proposal, offer } = scenariosFor(scenarios)
+    const disclose = (t: Terms) => ({
+      metric: t.metric ?? 'reply',
+      targetPercent: t.target / 100,
+      minutes: t.limits.map((l) => l.minutes),
+      businessHours: !!t.calendar,
+    })
+    try {
+      const note = await reason({
+        review,
+        expires: ready.expires,
+        tool: 'write_negotiation',
+        schema: z.strictObject({ summary: sentence }),
+        task: 'Ask the other party one concise clarification about the proposed deadlines or coverage. No figures, percentages, internal details or claims about performance.',
+        facts: {
+          proposal: disclose(proposal),
+          ...(offer ? { counteroffer: disclose(offer) } : {}),
+        },
+      })
+      if (!/[\d%$£€₦]/.test(note.summary) && note.summary.endsWith('?')) return note.summary
+    } catch {
+      // A negotiation document must never fall back to the internal analysis.
+    }
+    return
+  }
   if (!enabled()) return brief?.[audience === 'Operations' ? 'operations' : 'executive']
   try {
     const note = await reason({
