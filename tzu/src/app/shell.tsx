@@ -5,9 +5,9 @@ function Shell() {
   return (
     <Global>
       <Sidebar>
-        <LinkMenuItem label="Contracts" href="/contracts" />
-        <LinkMenuItem label="Sample contract" href="/sample" />
-        <LinkMenuItem label="Settings" href="/settings" />
+        <LinkMenuItem label="Dashboard" href="/contracts" />
+        <LinkMenuItem label="Inbox" href="/inbox" />
+        <LinkMenuItem label="New review" href="/new" />
       </Sidebar>
       <Main>
         <Frame resource="workspace" />

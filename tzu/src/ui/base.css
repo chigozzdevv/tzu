@@ -2,8 +2,8 @@
 
 .tc-app {
   --ink: #17171a;
-  --accent: #781c38;
-  --accent-soft: #faf4f6;
+  --accent: #6e245a;
+  --accent-soft: #faf5f9;
   --sub: #5f5f66;
   --line: #dedee1;
   --paper: #fff;
@@ -119,7 +119,8 @@
   padding-inline: 16px;
 }
 .tc-app .tc-primary:enabled:hover {
-  background: #65182f;
+  background: #5c1e4b;
+  color: white;
 }
 .tc-app .tc-link {
   padding: 0;
@@ -250,7 +251,6 @@
 }
 .tc-app .tc-bar-top {
   background: white;
-  border-bottom: 1px solid var(--line);
   padding: 14px max(5%, calc((100% - 1080px) / 2));
   display: flex;
   align-items: center;

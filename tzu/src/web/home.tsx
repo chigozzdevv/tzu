@@ -1,125 +1,173 @@
-import { useEffect, useState } from 'react'
-import type { Output } from '@/shared/invoke'
-import { type Client, reviewPath } from '@/web/client'
-import { Picker } from '@/web/picker'
+import { Plus, Search } from 'lucide-react'
+import { useState } from 'react'
+import { dateLabel, type Entry } from '@/shared/portfolio'
+import { reviewPath } from '@/web/client'
+import { useDesk } from '@/web/desk'
 
-export function Home({ path, client }: { path: string; client: Client }) {
-  const [site, load] = useState<Output<'welcome'>>()
-  const [error, warn] = useState('')
-  const [query, search] = useState('')
-  const [stage, filter] = useState('all')
-  const [retry, check] = useState(0)
-  useEffect(() => {
-    let live = true
-    client
-      .call('welcome', {})
-      .then((value) => {
-        if (live) load(value)
-      })
-      .catch(() => {
-        if (live) warn('Unable to verify this installation.')
-      })
-    return () => {
-      live = false
-    }
-  }, [client, retry])
-  const settings = path === '/settings'
-  const contracts = path === '/contracts'
-  const recent = site?.recent.filter(
-    (item) =>
-      item.title.toLowerCase().includes(query.toLowerCase()) &&
-      (stage === 'all' || item.changed === (stage === 'changed')),
+export function entryPath(item: Entry) {
+  if (item.changed) return reviewPath(item.id)
+  if (item.watch) return reviewPath(item.id) + '/active'
+  if (item.plan) return reviewPath(item.id) + '/schedule'
+  return reviewPath(item.id, item.latest)
+}
+function update(row: Entry) {
+  if (row.changed) return 'Source changed'
+  if (row.watch?.issue) return 'Check monitoring access'
+  if (row.watch) {
+    const notice = row.notices?.find((n) => !n.read)
+    if (notice) return notice.message
+    if (!row.watch.policy.enabled) return 'Terms confirmed'
+    return row.watch.checked
+      ? 'Checked ' +
+          new Date(row.watch.checked).toLocaleDateString('en-GB', {
+            day: 'numeric',
+            month: 'short',
+          })
+      : 'Awaiting first check'
+  }
+  if (row.decision)
+    return {
+      approve: 'Proposal accepted',
+      defer: 'Decision deferred',
+      revise: 'Counteroffer recorded',
+    }[row.decision]
+  return row.latest || row.plan ? 'Decision pending' : 'Review started'
+}
+const attention = (r: Entry) => r.changed || r.watch?.issue || r.notices?.some((n) => !n.read)
+const groups = [
+  { label: 'All contracts', test: () => true },
+  { label: 'Active', test: (r: Entry) => !!r.watch },
+  { label: 'In review', test: (r: Entry) => !r.watch },
+  { label: 'Needs attention', test: attention },
+]
+
+export function Home() {
+  const { client, items, tabs } = useDesk()
+  const [query, write] = useState(tabs.get('query') ?? '')
+  const [stage, filter] = useState(Number(tabs.get('stage') ?? 0))
+  const result = items.filter(
+    (r) => groups[stage]?.test(r) && r.title.toLowerCase().includes(query.toLowerCase().trim()),
   )
-  return (
-    <div className="tc-board">
-      <div className="tc-row">
-        <h1>{settings ? 'Settings' : contracts ? 'Contracts' : 'For you'}</h1>
-        <button type="button" onClick={() => client.navigate('/sample')}>
-          Try sample contract
+  if (!items.length)
+    return (
+      <section className="start">
+        <div className="papers" aria-hidden="true">
+          <div className="sheet">
+            <b />
+            <span />
+            <span />
+            <span />
+            <span />
+          </div>
+        </div>
+        <h1>No contracts yet</h1>
+        <p>Check what your team can deliver before you sign.</p>
+        <button type="button" className="tc-primary" onClick={() => client.navigate('/new')}>
+          <Plus size={16} />
+          New review
         </button>
+      </section>
+    )
+  return (
+    <section aria-label="Contract dashboard">
+      <div className="library-tools">
+        <div className="stages">
+          {groups.map(({ label, test }, i) => (
+            <button
+              type="button"
+              className="bare"
+              key={label}
+              aria-pressed={i === stage}
+              onClick={() => {
+                tabs.set('stage', String(i))
+                filter(i)
+              }}
+            >
+              <strong>{items.filter(test).length}</strong>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="search">
+          <Search size={16} />
+          <input
+            type="search"
+            placeholder="Find a contract"
+            aria-label="Find a contract"
+            value={query}
+            onChange={(e) => {
+              tabs.set('query', e.target.value)
+              write(e.target.value)
+            }}
+          />
+        </div>
       </div>
-      {error && <p role="alert">{error}</p>}
-      {!site && !error && <p role="status">Checking this site…</p>}
-      {site && !site.jira && (
-        <p className="tc-warn">
-          Jira is disconnected. You can review clauses and try the example. Connect Jira on this
-          site for request replay.
-        </p>
-      )}
-      {settings ? (
-        <section className="tc-card">
-          <h2>Connections and access</h2>
-          <p>
-            Confluence is required.{' '}
-            {site?.jira ? 'Jira is connected.' : 'Check Jira in Manage apps.'} Each page, project
-            and service request still requires your own access.
-          </p>
-          <p>
-            Check a published page below. Start a review and enter one request key to test JSM
-            visibility, the support roster and the customer mapping.
-          </p>
-          <p>
-            Review metadata is retained for up to 30 days. Evidence, decisions, reports and saved
-            mappings expire after at most seven days. Incomplete collections expire after one hour.
-            Owners can remove their reviews sooner.
-          </p>
+      <table className="contracts">
+        <thead>
+          <tr>
+            {['Contract', 'Status', 'Latest update', 'Renewal', 'Alerts'].map((s) => (
+              <th key={s}>{s}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {result.map((row) => (
+            <tr key={row.id}>
+              <td>
+                <button
+                  className="bare open-contract"
+                  type="button"
+                  onClick={() => client.navigate(entryPath(row))}
+                >
+                  {row.title}
+                </button>
+                <small>You</small>
+              </td>
+              <td>
+                <span className={'stage' + (row.watch ? ' active' : '')}>
+                  {row.watch ? 'Active' : 'In review'}
+                </span>
+              </td>
+              <td className={attention(row) ? 'attention' : ''}>{update(row)}</td>
+              <td>{row.watch?.policy.renewal ? dateLabel(row.watch.policy.renewal) : '—'}</td>
+              <td>
+                {row.watch ? (
+                  <button
+                    type="button"
+                    className="tc-link"
+                    aria-label={
+                      (row.watch.policy.enabled ? 'Manage' : 'Set up') + ' alerts for ' + row.title
+                    }
+                    onClick={() => client.navigate(reviewPath(row.id) + '/alerts')}
+                  >
+                    {row.watch.policy.enabled ? 'Manage' : 'Set up'}
+                    <span className="mobile"> alerts</span>
+                  </button>
+                ) : (
+                  '—'
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!result.length && (
+        <div className="blank">
+          <p>No matching contracts.</p>
           <button
             type="button"
+            className="tc-link"
             onClick={() => {
-              load(undefined)
-              warn('')
-              check(retry + 1)
+              write('')
+              filter(0)
+              tabs.delete('query')
+              tabs.delete('stage')
             }}
           >
-            Verify connections
+            Clear filters
           </button>
-        </section>
-      ) : (
-        <section className="tc-card">
-          <div className="tc-row">
-            <h2>Recent reviews</h2>
-            {contracts && (
-              <div className="tc-actions">
-                <input
-                  type="search"
-                  aria-label="Filter contracts"
-                  value={query}
-                  placeholder="Filter by title"
-                  onChange={(e) => search(e.target.value)}
-                />
-                <select
-                  aria-label="Source status"
-                  value={stage}
-                  onChange={(e) => filter(e.target.value)}
-                >
-                  <option value="all">All sources</option>
-                  <option value="current">Current</option>
-                  <option value="changed">Source changed</option>
-                </select>
-              </div>
-            )}
-          </div>
-          {recent && !recent.length && (
-            <p>No matching reviews. Choose a page or explore the fictional Northwind renewal.</p>
-          )}
-          {recent?.map((item) => (
-            <div key={item.id} className="tc-record tc-row">
-              <button
-                type="button"
-                className="tc-link"
-                onClick={() => client.navigate(reviewPath(item.id))}
-              >
-                {item.title} · v{item.version}
-              </button>
-              <span>
-                {item.changed ? 'Source changed' : 'Pinned'} ·{' '}
-                {new Date(item.created).toLocaleDateString()}
-              </span>
-            </div>
-          ))}
-        </section>
+        </div>
       )}
-      <Picker client={client} />
-    </div>
+    </section>
   )
 }

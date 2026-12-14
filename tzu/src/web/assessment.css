@@ -1,0 +1,44 @@
+.desk .rail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 22px;
+}
+.desk .rail [role="tablist"] {
+  display: flex;
+  gap: clamp(15px, 3.5cqw, 32px);
+}
+.desk .rail button.bare {
+  position: relative;
+  color: var(--sub);
+  font-weight: 475;
+  font-size: 14px;
+  min-height: 44px;
+}
+.desk .rail button[aria-selected="true"] {
+  font-weight: 610;
+  color: var(--accent);
+}
+.desk .rail small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+@container (max-width: 720px) {
+  .desk .rail small {
+    display: none;
+  }
+  .desk .rail [role="tablist"] {
+    width: 100%;
+    gap: 3px;
+    justify-content: space-between;
+  }
+  .desk .rail button.bare {
+    font-size: clamp(10.5px, 3.4cqw, 14px);
+  }
+  .desk .rail {
+    margin-bottom: 15px;
+  }
+}

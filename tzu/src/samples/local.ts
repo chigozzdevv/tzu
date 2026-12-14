@@ -1,0 +1,378 @@
+import { textPassages } from '@/clauses/parse'
+import { replay } from '@/engine/replay'
+import type { Snapshot, Terms } from '@/engine/types'
+import { evaluate } from '@/monitor/rules'
+import { counter, current, draft, retained, sample } from '@/samples/renewal'
+import { example } from '@/samples/session'
+import type { Input, Method, Output } from '@/shared/invoke'
+import {
+  defaultPolicy,
+  type Entry,
+  type LiveResult,
+  type PlanRecord,
+  type Watch,
+} from '@/shared/portfolio'
+import type { Decision, Report, ReviewData, Source } from '@/shared/review'
+import type { Session } from '@/ui/types'
+import type { Client } from '@/web/client'
+
+const uuid = () => crypto.randomUUID()
+const pages = [
+  [
+    '1041',
+    'Northwind renewal',
+    'Each month, 95% of Core requests must receive a first public support reply within 2 hours. Integrations are excluded.',
+  ],
+  [
+    '1042',
+    'Northwind support addendum',
+    'Each month, 95% of requests must receive a first public support reply within 2 hours for Core and 4 hours for Integrations.',
+  ],
+  [
+    '1043',
+    'Harbor office lease',
+    'For 24 months, rent is $7,400 per month plus a fixed monthly service charge of $600. All amounts are in USD.',
+  ],
+].map(
+  ([id = '', title = '', text = '']): Source => ({
+    id,
+    title,
+    digest: 'example',
+    space: 'Agreements',
+    version: 1,
+    passages: textPassages(text, title),
+  }),
+)
+type Local = { entry: Entry; detail: ReviewData; runs: Map<string, Session>; live?: LiveResult }
+type Param<K extends Method> = Input<K>
+function sourceFor(id: string) {
+  const source = pages.find((p) => p.id === id)
+  if (!source) throw Error('No matching page.')
+  return source
+}
+function staffing(terms: Terms, hours: number): Terms {
+  return { ...terms, staffing: { base: 12000, hourly: 30, hours, currency: 'USD' } }
+}
+function dateAfter(days: number) {
+  return new Date(Date.now() + days * 86400000).toISOString().slice(0, 10)
+}
+
+// This adapter only runs in the standalone browser. No Forge identity or network calls.
+export function localClient(move: (path: string) => void, seed: boolean): Client {
+  const reviews = new Map<string, Local>()
+  function get(id: string) {
+    const found = reviews.get(id)
+    if (!found) throw Error('Open the dashboard to start a new local review.')
+    return found
+  }
+  function run(row: Local, id: string) {
+    const result = row.runs.get(id)
+    if (!result) throw Error('Reopen the review.')
+    return result
+  }
+  function save(row: Local, scenarios: Terms[], snapshot: Snapshot = sample) {
+    const result = example(scenarios)
+    const id = uuid()
+    result.analysis = {
+      ...result.analysis,
+      id,
+      snapshot,
+      source: row.detail.review,
+      review: row.entry.id,
+    }
+    result.results = scenarios.map((t) => replay(snapshot, t))
+    result.expires = row.detail.review.expires
+    row.runs.set(id, result)
+    row.entry.latest = id
+    row.detail.runs.unshift(id)
+    return id
+  }
+  function create(source: Source, preset = false) {
+    const id = uuid(),
+      created = Date.now()
+    const row: Local = {
+      entry: {
+        id,
+        page: source.id,
+        title: source.title,
+        created,
+        version: source.version,
+        changed: false,
+        notices: [],
+      },
+      detail: {
+        review: {
+          id,
+          page: source.id,
+          digest: source.digest,
+          expires: created + 86400000,
+          version: source.version,
+        },
+        jira: false,
+        source,
+        installation: 'local',
+        changed: false,
+        canEdit: true,
+        rules: [],
+        runs: [],
+        reports: [],
+        decisions: [],
+      },
+      runs: new Map(),
+    }
+    reviews.set(id, row)
+    if (preset && source.id !== '1043') {
+      const proposal = source.id === '1041' ? draft : retained
+      save(row, [
+        staffing(current, 0),
+        staffing({ ...proposal, label: 'Proposal' }, 40),
+        staffing(counter, 0),
+      ])
+    }
+    return row
+  }
+  function enroll(row: Local, watch: Watch) {
+    row.entry.watch = watch
+    row.detail.watch = watch
+    row.entry.notices = evaluate(watch, Date.now()).map((note) => ({
+      ...note,
+      read: false,
+      created: Date.now(),
+      id: uuid(),
+      review: row.entry.id,
+    }))
+    return watch
+  }
+  if (seed) {
+    const active = create(sourceFor('1042'), true)
+    const now = Date.now()
+    const watch = {
+      started: now - 86400000 * 45,
+      zone: sample.zone,
+      id: uuid(),
+      run: active.entry.latest,
+      terms: retained,
+      policy: { ...defaultPolicy(true), renewal: dateAfter(160) },
+      until: dateAfter(365),
+      checked: now,
+    }
+    active.live = { snapshot: sample, result: replay(sample, retained) }
+    enroll(active, watch)
+    active.entry.notices = evaluate(watch, now, active.live).map((note) => ({
+      ...note,
+      read: false,
+      created: now,
+      id: uuid(),
+      review: active.entry.id,
+    }))
+    const lease = create(sourceFor('1043'))
+    const cost = { amount: 7400, charge: 600, due: dateAfter(18) }
+    const record: PlanRecord = {
+      id: uuid(),
+      revision: 1,
+      reason: '',
+      choice: 'approve',
+      notify: true,
+      created: now,
+      plan: {
+        kind: 'lease',
+        currency: 'USD',
+        months: 24,
+        passage: 'p1',
+        zone: 'UTC',
+        current: { ...cost, amount: 8000 },
+        proposal: cost,
+        offer: { ...cost, amount: 7200 },
+        dates: [{ name: 'Renewal notice', date: dateAfter(14) }],
+      },
+    }
+    lease.detail.plan = record
+    enroll(lease, {
+      id: record.id,
+      started: now,
+      zone: 'UTC',
+      plan: record,
+      policy: { ...defaultPolicy(true), lead: 14, renewal: dateAfter(100) },
+      until: dateAfter(365),
+    })
+    create(sourceFor('1041'), true)
+    const title = 'Meridian rollout',
+      text = 'Go-live and client acceptance.'
+    const delivery = create({
+      ...sourceFor('1043'),
+      id: '1044',
+      title,
+      passages: textPassages(text, title),
+    })
+    const price = { amount: 0, charge: 0, due: dateAfter(16) }
+    const record2: PlanRecord = {
+      ...record,
+      id: uuid(),
+      plan: {
+        ...record.plan,
+        kind: 'delivery',
+        months: 1,
+        current: undefined,
+        proposal: price,
+        offer: price,
+        dates: [{ name: 'Client acceptance', date: dateAfter(23) }],
+      },
+    }
+    delivery.detail.plan = record2
+    enroll(delivery, {
+      id: record2.id,
+      started: now,
+      zone: 'UTC',
+      plan: record2,
+      policy: { ...defaultPolicy(true), lead: 7 },
+      until: dateAfter(365),
+    })
+  }
+  function respond(method: Method, p: Input<Method>): unknown {
+    if (method === 'welcome')
+      return {
+        jira: false,
+        installation: 'local',
+        recent: [...reviews.values()].map((row) => row.entry),
+      }
+    if (method === 'find')
+      return pages.filter((s) =>
+        s.title.toLowerCase().includes((p as Param<'find'>).query.toLowerCase()),
+      )
+    if (method === 'preview') return sourceFor((p as Param<'preview'>).page)
+    if (method === 'create') {
+      const row = create(sourceFor((p as Param<'create'>).page), true)
+      return { review: row.entry.id, installation: 'local' }
+    }
+    if (method === 'intake') {
+      const { documents, page } = p as Param<'intake'>
+      const source = page ? sourceFor(page.id) : undefined
+      const passages = [...(source?.passages ?? [])]
+      for (const doc of documents)
+        passages.push(...textPassages(doc.text, doc.title, passages.length))
+      const row = create({
+        id: source?.id ?? 'direct',
+        title: source?.title ?? documents[0]?.title ?? 'Contract',
+        version: 1,
+        digest: 'local',
+        kind: source ? 'combined' : documents[0]?.kind,
+        space: '',
+        passages,
+      })
+      return { review: row.entry.id, installation: 'local' }
+    }
+    const { review, run: id } = p as Param<'result'>
+    const row = get(review)
+    switch (method) {
+      case 'open':
+        return row.detail
+      case 'result':
+        return run(row, id)
+      case 'save': {
+        const input = p as Param<'save'>
+        const saved = Array.from(row.runs.values()).find(
+          (r) => r.analysis.snapshot.id === input.snapshot,
+        )
+        if (!saved) throw Error('No local evidence.')
+        return { id: save(row, input.scenarios, saved.analysis.snapshot), ready: true }
+      }
+      case 'decide': {
+        const { status, reason, revision, selected, notify, enrollment } = p as Param<'decide'>
+        const state = run(row, id)
+        const decision: Decision = {
+          id: uuid(),
+          created: Date.now(),
+          run: id,
+          selected,
+          status,
+          reason,
+          revision: revision + 1,
+          notify,
+        }
+        state.decisions.push(decision)
+        if (status === 'active' && enrollment)
+          enroll(row, {
+            id: decision.id,
+            started: decision.created,
+            run: id,
+            zone: state.analysis.snapshot.zone,
+            terms: state.analysis.scenarios[selected],
+            ...enrollment,
+          })
+        else if (status !== 'active') row.entry.decision = status
+        return decision
+      }
+      case 'report': {
+        const data = run(row, id)
+        const input = p as Param<'report'>
+        const record: Report = {
+          id: input.operation,
+          created: Date.now(),
+          run: id,
+          settings: input.settings,
+          revision: data.reports.length + 1,
+        }
+        data.reports.push(record)
+        return record
+      }
+      case 'export': {
+        const input = p as Param<'export'>
+        const ready = Array.from(row.runs.values()).find((r) =>
+          r.reports.some((x) => x.id === input.report),
+        )
+        return { ready, report: ready?.reports.find((r) => r.id === input.report) }
+      }
+      case 'plan': {
+        const { plan, choice, notify, reason, revision } = p as Param<'plan'>
+        row.detail.plan = {
+          id: uuid(),
+          created: Date.now(),
+          plan,
+          choice,
+          notify,
+          reason,
+          revision: revision + 1,
+        }
+        row.entry.plan = true
+        row.entry.decision = choice
+        return row.detail.plan
+      }
+      case 'confirmPlan':
+        return enroll(row, {
+          ...(p as Param<'confirmPlan'>).enrollment,
+          started: Date.now(),
+          plan: row.detail.plan,
+          zone: row.detail.plan?.plan.zone ?? 'UTC',
+          id: uuid(),
+        })
+      case 'alerts': {
+        const watch = row.entry.watch
+        if (!watch) throw Error('Open an active agreement.')
+        watch.policy = (p as Param<'alerts'>).policy
+        return watch
+      }
+      case 'readAlerts': {
+        const touched =
+          row.entry.notices?.filter((n) => (p as Param<'readAlerts'>).ids.includes(n.id)) ?? []
+        for (const item of touched) item.read = true
+        return touched
+      }
+      case 'live':
+        return row.live ?? null
+      case 'remove':
+        reviews.delete(review)
+        return { removed: true }
+      default:
+        throw Error('Open Tzu in Atlassian to use this action.')
+    }
+  }
+  return {
+    local: true,
+    origin: window.location.origin,
+    open: () => {},
+    navigate: move,
+    async call<K extends Method>(name: K, payload: Input<K>): Promise<Output<K>> {
+      return structuredClone(respond(name, payload)) as Output<K>
+    },
+  }
+}

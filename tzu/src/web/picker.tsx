@@ -1,84 +1,103 @@
-import { Search } from 'lucide-react'
-import { useState } from 'react'
+import { FileText, Search } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import type { Discovery, Source } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
-import { type Client, reviewPath } from '@/web/client'
+import { Heading, useDesk } from '@/web/desk'
 
-export function Picker({ client }: { client: Client }) {
+function pageId(value: string, origin: string) {
+  if (/^\d+$/.test(value)) return value
+  if (!/^https?:/i.test(value)) return
+  const url = new URL(value)
+  if (url.origin !== origin) throw Error('Use a page from this Confluence site.')
+  const id = url.searchParams.get('pageId') ?? url.pathname.match(/\/pages\/(\d+)(?:\/|$)/)?.[1]
+  if (!id || !/^\d+$/.test(id)) throw Error('Use the published page URL or search by title.')
+  return id
+}
+export function Picker({ cancel, choose }: { cancel: () => void; choose: (s: Source) => void }) {
+  const { client } = useDesk()
   const [query, write] = useState('')
-  const [page, preview] = useState<Source>()
   const [matches, setMatches] = useState<Discovery[]>()
-  const { task, error, busy } = useActivity()
-  const select = (id: string) =>
-    task(async () => {
-      preview(undefined)
-      preview(await client.call('preview', { page: id }))
-    })
-  function search() {
-    preview(undefined)
+  const [warning, warn] = useState('')
+  const { busy, task, error } = useActivity()
+  useEffect(() => {
+    let live = true
     setMatches(undefined)
-    if (/^\d+$/.test(query.trim())) select(query.trim())
-    else task(async () => setMatches(await client.call('find', { query: query.trim() })))
-  }
-  function start() {
-    if (!page) return
-    task(async () => {
-      const saved = await client.call('create', { page: page.id, version: page.version })
-      client.navigate(reviewPath(saved.review))
-    })
-  }
+    warn('')
+    const timer = setTimeout(async () => {
+      try {
+        const value = query.trim()
+        const id = pageId(value, client.origin)
+        const result = id
+          ? [await client.call('preview', { page: id })]
+          : await client.call('find', { query: value })
+        if (live) setMatches(result)
+      } catch (e) {
+        if (live) warn(e instanceof Error ? e.message : 'Unable to search pages.')
+      }
+    }, 200)
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [query, client])
+  const select = (page: string) => task(async () => choose(await client.call('preview', { page })))
   return (
-    <section className="tc-card">
-      <h2>Choose Confluence page</h2>
-      <p>Search published page titles or enter a page ID. Only pages you can read are available.</p>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          search()
-        }}
-      >
-        <div className="tc-search">
-          <input
-            type="search"
-            aria-label="Page title or ID"
-            placeholder="Page title or ID"
-            value={query}
-            onChange={(e) => {
-              write(e.target.value)
-              preview(undefined)
-              setMatches(undefined)
-            }}
-            required
-            maxLength={100}
-          />
-          <button type="submit" disabled={busy || !query.trim()}>
-            <Search size={16} />
-            Search
-          </button>
-        </div>
-      </form>
-      {matches?.map((m) => (
-        <div key={m.id} className="tc-record">
-          <button type="button" className="tc-link" disabled={busy} onClick={() => select(m.id)}>
-            {m.title} · v{m.version} · {m.id}
-          </button>
-        </div>
+    <div className="picker">
+      <Heading title="Choose a Confluence page" onBack={cancel} />
+      <div className="search">
+        <Search size={16} />
+        <input
+          aria-label="Page title or link"
+          placeholder="Page title or link"
+          type="search"
+          value={query}
+          onChange={(e) => write(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') cancel()
+            if (e.key === 'Enter' && matches?.[0]) select(matches[0].id)
+          }}
+        />
+      </div>
+      {(error || warning) && <p role="alert">{error || warning}</p>}
+      <p aria-live="polite">
+        {!matches
+          ? warning
+            ? ''
+            : 'Searching…'
+          : matches.length
+            ? query
+              ? 'Results'
+              : 'Recently updated'
+            : 'No matching pages.'}
+      </p>
+      {matches?.map((row) => (
+        <button
+          type="button"
+          className="bare page-option"
+          disabled={busy}
+          key={row.id}
+          onClick={() => select(row.id)}
+        >
+          <FileText size={18} />
+          <span>
+            {row.title}
+            <small>
+              {[
+                row.space,
+                row.updated
+                  ? 'Updated ' +
+                    new Date(row.updated).toLocaleDateString('en-GB', {
+                      day: 'numeric',
+                      month: 'short',
+                    })
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </small>
+          </span>
+        </button>
       ))}
-      {matches && !matches.length && <p>No readable pages matched. Try the numeric page ID.</p>}
-      {page && (
-        <div className="tc-record">
-          <h3>{page.title}</h3>
-          <p>
-            Published version {page.version} · {page.passages.length} passages ·{' '}
-            {page.passages.filter((p) => p.state === 'candidate').length} possible response clauses
-          </p>
-          <button type="button" className="tc-primary" disabled={busy} onClick={start}>
-            Start private review
-          </button>
-        </div>
-      )}
-      {busy && <p role="status">Checking Confluence…</p>}
-      {error && <p role="alert">{error}</p>}
-    </section>
+    </div>
   )
 }

@@ -9,7 +9,7 @@ import { Access } from '@/web/access'
 import { actionsFor, type Client, collectResult, reviewPath } from '@/web/client'
 import { ScopeForm } from '@/web/scope'
 
-type Props = { client: Client; review: string; run?: string; report?: string }
+type Props = { client: Client; review: string; run?: string; report?: string; mode?: string }
 export function Review({ client, review, run, report }: Props) {
   const [data, load] = useState<ReviewData>()
   const [ready, setReady] = useState<Session>()
