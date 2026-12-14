@@ -31,12 +31,29 @@ export async function welcome(actor: string) {
     try {
       current = await reviewSource(review)
     } catch {
-      return // Do not return an ID or title when source access cannot be verified.
+      const state = await statusFor(item.id)
+      if (!state.watch) return
+      return {
+        id: item.id,
+        created: item.created,
+        page: '',
+        version: 0,
+        title: 'Restricted contract',
+        changed: true,
+        unavailable: true,
+        active: true,
+        notices: state.notices.filter((n) => n.event === 'health'),
+      }
     }
     const changed = review.digest !== current.digest || review.version !== current.version
     const row = { ...item, title: current.title, changed }
-    if (changed) return row
     const state = await statusFor(item.id)
+    if (changed)
+      return {
+        ...row,
+        active: !!state.watch,
+        notices: state.notices.filter((n) => n.event === 'health'),
+      }
     if (!state.watch && !state.latest && !state.plan) {
       // Runs saved before dashboard activity records were introduced.
       const [latest] = await visibleRuns(item.id)

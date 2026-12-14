@@ -45,10 +45,10 @@ export function score(
   }
 }
 
-export function replay(snapshot: Snapshot, terms: Terms): Run {
+export function replay(snapshot: Snapshot, terms: Terms, maximum = 24): Run {
   checkTerms(terms)
   const { from, through, cutoff, zone, tickets, gaps } = snapshot
-  const window = months(from, through)
+  const window = months(from, through, maximum)
   const rows = tickets
     .slice()
     .sort((a, b) => a.created - b.created || a.id.localeCompare(b.id))

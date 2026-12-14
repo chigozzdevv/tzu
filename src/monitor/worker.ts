@@ -7,6 +7,7 @@ import { replay } from '@/engine/replay'
 import { advanceBatch, type Batch, begin } from '@/evidence/collect'
 import { compareActual, type Ledger, roll } from '@/forecast/tracking'
 import { asOwner } from '@/integrations/identity'
+import { healthFor, missingPending, publish, recordCheck } from '@/monitor/health'
 import { evaluate, todayAt } from '@/monitor/rules'
 import { tracking } from '@/monitor/store'
 import { access } from '@/server/access'
@@ -14,7 +15,7 @@ import { ReviewError } from '@/server/errors'
 import type { LiveResult } from '@/shared/portfolio'
 import type { Review, Scope } from '@/shared/review'
 import { digest } from '@/storage/digest'
-import { claim, day, getBlob, keyFor, list, putBlob, ttl } from '@/storage/records'
+import { day, getBlob, keyFor, list, putBlob, ttl } from '@/storage/records'
 
 type Job = { id: string; cursor?: string }
 const enqueue = async (id: string, cursor?: string) =>
@@ -23,14 +24,20 @@ const enqueue = async (id: string, cursor?: string) =>
     concurrency: { key: 'watch-' + id, limit: 1 },
   })
 export async function schedule() {
+  let failures = 0
   for (const { id } of await list<Job>('watch:')) {
-    const state = await tracking(id)
-    if (!state || state.expires <= Date.now()) {
-      await kvs.delete('watch:' + id)
-      continue
+    try {
+      const state = await tracking(id)
+      if (!state || state.expires <= Date.now()) {
+        await kvs.delete('watch:' + id)
+        continue
+      }
+      if (state.watch.policy.enabled) await enqueue(id)
+    } catch {
+      failures++
     }
-    if (state.watch.policy.enabled) await enqueue(id)
   }
+  if (failures) throw new ReviewError('Monitoring jobs need to be retried.', 'retry')
 }
 export async function refresh(actor: string, { review }: { review: string }) {
   await access(review, actor, true)
@@ -39,15 +46,16 @@ export async function refresh(actor: string, { review }: { review: string }) {
   await enqueue(review)
   return { queued: true }
 }
-function observation(scope: Scope, now: number, started: number) {
+function observation(scope: Scope, now: number, started: number, resume: string) {
   const { zone } = scope
   const month = todayAt(now, zone).with({ day: 1 })
   const through = month.toString().slice(0, 7)
-  const from = (
+  const recent = (
     started >= month.toZonedDateTime(zone).epochMilliseconds ? month : month.subtract({ months: 1 })
   )
     .toString()
     .slice(0, 7)
+  const from = resume < recent ? resume : recent
   const settings = {
     scope: { ...scope, from, through },
     passage: 'manual',
@@ -74,6 +82,8 @@ export async function checkContract(id: string, cursor?: string) {
   await asOwner(review.owner, async () => {
     let live: LiveResult | undefined
     let issue = false
+    const last = await healthFor(id)
+    const resume = last?.openFrom ?? monthAt(last?.lastComplete ?? watch.started, watch.zone)
     let learned: Ledger | undefined
     const historyKey = keyFor(id, 'forecast-history:' + watch.id)
     try {
@@ -85,10 +95,10 @@ export async function checkContract(id: string, cursor?: string) {
           : undefined
         if (pending && pending.binding !== binding) return
         const batch =
-          pending?.batch ?? begin(id, review.owner, observation(scope, now, watch.started), now)
+          pending?.batch ??
+          begin(id, review.owner, observation(scope, now, watch.started, resume), now)
         if (batch.actor !== review.owner || batch.review !== id) return
-        const latest = await kvs.get<{ checked: number }>(keyFor(id, 'health'))
-        if (cursor && latest && latest.checked >= batch.cutoff) return
+        if (cursor && last && last.checked >= batch.cutoff) return
         const prior = state.seed ? ((await kvs.get<Ledger>(historyKey)) ?? state.seed) : undefined
         const { from, through, zone } = batch.settings.scope
         // Explicit opt-in permits the full activation month for training only.
@@ -114,6 +124,8 @@ export async function checkContract(id: string, cursor?: string) {
         }
         now = batch.cutoff
         const tickets = batch.tickets.filter((t) => t.created >= watch.started)
+        if (await missingPending(id, last, tickets))
+          throw new ReviewError('A pending request disappeared from the verified scope.')
         if (tickets.length || prior) {
           const snapshot = {
             id: randomUUID(),
@@ -124,7 +136,7 @@ export async function checkContract(id: string, cursor?: string) {
             tickets,
             gaps: batch.gaps,
           }
-          live = { snapshot, result: replay(snapshot, watch.terms) }
+          live = { snapshot, result: replay(snapshot, watch.terms, 38) }
           if (prior) {
             if (through > prior.asOf && from < through) {
               const boundary = monthStart(through, zone)
@@ -132,7 +144,9 @@ export async function checkContract(id: string, cursor?: string) {
                 prior,
                 through,
                 zone,
-                batch.tickets.filter((t) => t.created < boundary),
+                batch.tickets.filter(
+                  (t) => t.created >= monthStart(through, zone, -1) && t.created < boundary,
+                ),
                 batch.gaps,
               )
             }
@@ -149,7 +163,7 @@ export async function checkContract(id: string, cursor?: string) {
       const end = Math.min(expires, now + day)
       const notices = evaluate(watch, now, live)
       if (notices.some((n) => ['risk', 'breach', 'miss'].includes(n.event))) {
-        const investigation = await investigate(id, live, end)
+        const investigation = await investigate(id, live, end).catch(() => undefined)
         if (investigation) live.investigation = investigation
       }
       if (!(await valid())) return
@@ -157,18 +171,10 @@ export async function checkContract(id: string, cursor?: string) {
       await putBlob(keyFor(id, 'live'), live, end)
       await kvs.set(keyFor(id, 'observed'), { watch: watch.id, expires: end }, { ttl: ttl(end) })
     } else await kvs.delete(keyFor(id, 'observed'))
+    if (!(await valid())) return
     const facts = issue ? [] : evaluate(watch, now, live)
-    for (const event of facts) {
-      const uuid = digest({ id, watch: watch.id, event: event.event, key: event.key })
-      const end = Math.min(expires, now + 30 * day)
-      await claim(
-        keyFor(id, 'notice:' + uuid),
-        { ...event, id: uuid, review: id, created: now, read: false, expires: end },
-        end,
-      )
-    }
-    if (await valid())
-      await kvs.set(keyFor(id, 'health'), { checked: now, issue }, { ttl: ttl(expires) })
+    for (const event of facts) await publish(id, watch, event, now, expires)
+    if (await valid()) await recordCheck(id, watch, expires, now, last, live, issue)
   })
 }
 export async function monitor(event: AsyncEvent<Job>) {

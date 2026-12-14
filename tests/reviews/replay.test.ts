@@ -673,7 +673,7 @@ it('checks new requests only after activation, deduplicates alerts and stops on 
     vi.setSystemTime(now + 6 * 3600000)
     await checkContract(review)
     expect((await ok('live', { review }))?.result.monthly[0]?.unknown).toBe(3)
-    expect((await ok('welcome', {})).recent[0]?.notices).toHaveLength(0)
+    expect((await ok('welcome', {})).recent[0]?.notices?.map((n) => n.event)).toEqual(['health'])
     flags.empty = false
     flags.delay = 300
     await checkContract(review)
@@ -681,7 +681,7 @@ it('checks new requests only after activation, deduplicates alerts and stops on 
     const live = await ok('live', { review })
     expect(live?.result.monthly[0]).toMatchObject({ missed: 3, open: true, passed: null })
     const alerts = (await ok('welcome', {})).recent[0]?.notices
-    expect(alerts?.map((a) => a.event).sort()).toEqual(['miss', 'risk'])
+    expect(alerts?.map((a) => a.event).sort()).toEqual(['health', 'miss', 'risk'])
     vi.setSystemTime(Date.UTC(2027, 0, 1))
     await checkContract(review)
     expect((await ok('welcome', {})).recent[0]?.notices?.some((a) => a.event === 'breach')).toBe(
@@ -1323,4 +1323,54 @@ it('retains signed decisions and exportable reports after the short replay lifet
     expect((await ok('export', { review, report: doc.id })).report.id).toBe(doc.id)
     flags.denied = true
     expect((await invoke('export', { review, report: doc.id })).ok).toBe(false)
+  }))
+
+it('follows a pending December request through a February deadline and publishes exactly one breach', () =>
+  fixedDate(async (change) => {
+    const { review, args } = await savedTerms(settings.scope, {
+      ...confirmed,
+      limits: [{ service: 'Core', minutes: 45 * 24 * 60 }],
+    })
+    await ok('decide', args)
+    await activateTerms(args)
+    flags.created = Date.parse('2026-12-30T12:00Z')
+    flags.delay = 60 * 24 * 60
+    change('2027-01-31T01:00Z')
+    await checkContract(review)
+    expect((await ok('live', { review }))?.result.rows[0]?.status).toBe('pending')
+    flags.count = 0
+    change('2027-02-02T01:00Z')
+    await checkContract(review)
+    expect((await ok('welcome', {})).recent[0]?.watch?.issue).toBe(true)
+    flags.count = 1
+    change('2027-02-16T01:00Z')
+    await checkContract(review)
+    await checkContract(review)
+    expect((await ok('live', { review }))?.result.rows[0]?.status).toBe('missed')
+    expect(
+      (await ok('welcome', {})).recent[0]?.notices?.filter((n) => n.event === 'breach'),
+    ).toHaveLength(1)
+  }))
+it('keeps a private health alert visible when the source changes or access is lost', () =>
+  fixedDate(async (change) => {
+    const { review, args } = await savedTerms()
+    await ok('decide', args)
+    await activateTerms(args)
+    flags.version++
+    change('2026-12-15T10:00Z')
+    await checkContract(review)
+    await checkContract(review)
+    expect((await ok('welcome', {})).recent[0]).toMatchObject({
+      changed: true,
+      active: true,
+      notices: [{ event: 'health' }],
+    })
+    flags.closed = true
+    const restricted = (await ok('welcome', {})).recent[0]
+    expect(restricted?.notices).toHaveLength(1)
+    expect(JSON.stringify(restricted)).not.toMatch(/Private title|Core|9000|Desk/)
+    const id = restricted?.notices?.[0]?.id
+    if (!id) throw Error('No health alert')
+    await ok('readAlerts', { review, ids: [id] })
+    expect((await ok('welcome', {})).recent[0]?.notices?.[0]?.read).toBe(true)
   }))

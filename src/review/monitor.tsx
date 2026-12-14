@@ -161,18 +161,26 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           Alerts
         </button>
       </Heading>
+      {watch.issue && (
+        <p role="alert">
+          Monitoring needs attention. Check access and unresolved requests before relying on these
+          results.
+        </p>
+      )}
       {watch.terms && latest ? (
         <div className="monitor-lead">
           <h2>
-            {latest.passed === false
-              ? 'Below target'
-              : latest.passed
-                ? 'Target met'
-                : latest.open
-                  ? 'Month in progress'
-                  : latest.provisional
-                    ? 'Incomplete evidence'
-                    : 'No covered requests'}
+            {latest.unknown || latest.scope || live?.snapshot.gaps.length
+              ? 'Incomplete evidence'
+              : latest.passed === false
+                ? 'Below target'
+                : latest.passed
+                  ? 'Target met'
+                  : latest.open
+                    ? 'Month in progress'
+                    : latest.provisional
+                      ? 'Incomplete evidence'
+                      : 'No covered requests'}
           </h2>
           <p>
             {period(latest.month)} ·{' '}

@@ -1,8 +1,9 @@
 import { kvs } from '@forge/kvs'
 import type { Ledger } from '@/forecast/tracking'
+import { healthFor } from '@/monitor/health'
 import { keepUntil } from '@/monitor/rules'
 import { registerPeople } from '@/privacy/cleanup'
-import { access, verifyTickets } from '@/server/access'
+import { access, checkMember, verifyTickets } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
 import type { Input } from '@/shared/invoke'
 import type { Choice, Enrollment, LiveResult, Notice, PlanRecord, Watch } from '@/shared/portfolio'
@@ -23,10 +24,16 @@ export async function notices(id: string) {
     .slice(0, 100)
 }
 export async function readAlerts(actor: string, { review, ids }: Input<'readAlerts'>) {
-  await access(review, actor, true)
+  checkMember(await kvs.get<Review>(keyFor(review, 'info')), actor, true)
+  let limited = false
+  try {
+    await access(review, actor, true)
+  } catch {
+    limited = true
+  }
   const changed = []
   for (const notice of await notices(review)) {
-    if (ids.includes(notice.id)) {
+    if (ids.includes(notice.id) && (!limited || notice.event === 'health')) {
       const read = { ...notice, read: true }
       await kvs.set(keyFor(review, 'notice:' + notice.id), read, { ttl: ttl(notice.expires) })
       changed.push(read)
@@ -41,9 +48,19 @@ export async function statusFor(id: string) {
       keyFor(id, 'activity'),
     ),
     notices(id),
-    kvs.get<{ checked: number; issue: boolean }>(keyFor(id, 'health')),
+    healthFor(id),
   ])
-  const active = state && state.expires > Date.now() ? { ...state.watch, ...health } : undefined
+  const late =
+    state?.watch.policy.enabled &&
+    Date.now() - (health?.checked ?? state.watch.started) > 3 * 3600000
+  const active =
+    state && state.expires > Date.now()
+      ? {
+          ...state.watch,
+          checked: health?.checked,
+          issue: !!(state.watch.policy.enabled && (health?.issue || late)),
+        }
+      : undefined
   const visible = activity && activity.expires > Date.now() ? activity : undefined
   return {
     ...(visible?.latest ? { latest: visible.latest } : {}),

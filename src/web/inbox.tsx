@@ -22,7 +22,8 @@ export function Inbox() {
         })
       }
       reload()
-      if (open && rows[0]) client.navigate(reviewPath(rows[0].review) + '/active')
+      if (open && rows[0] && !items.find((i) => i.id === rows[0]?.review)?.unavailable)
+        client.navigate(reviewPath(rows[0].review) + '/active')
     })
   }
   return (

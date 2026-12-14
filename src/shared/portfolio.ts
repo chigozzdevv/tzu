@@ -31,7 +31,7 @@ export type Enrollment = { policy: Policy; until: string }
 export type Notice = {
   id: string
   review: string
-  event: EventKind
+  event: EventKind | 'health' | 'overdue' | 'forecast'
   created: number
   read: boolean
   message: string
@@ -57,6 +57,8 @@ export type LiveResult = {
 export type Entry = IndexItem & {
   title: string
   changed: boolean
+  unavailable?: boolean
+  active?: boolean
   watch?: Watch
   notices?: Notice[]
   latest?: string

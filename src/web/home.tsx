@@ -11,8 +11,9 @@ export function entryPath(item: Entry) {
   return reviewPath(item.id, item.latest)
 }
 function update(row: Entry) {
+  if (row.unavailable) return 'Source access lost'
   if (row.changed) return 'Source changed'
-  if (row.watch?.issue) return 'Check monitoring access'
+  if (row.watch?.issue) return 'Check monitoring'
   if (row.watch) {
     const notice = row.notices?.find((n) => !n.read)
     if (notice) return notice.message
@@ -36,8 +37,8 @@ function update(row: Entry) {
 const attention = (r: Entry) => r.changed || r.watch?.issue || r.notices?.some((n) => !n.read)
 const groups = [
   { label: 'All contracts', test: () => true },
-  { label: 'Active', test: (r: Entry) => !!r.watch },
-  { label: 'In review', test: (r: Entry) => !r.watch },
+  { label: 'Active', test: (r: Entry) => !!(r.watch || r.active) },
+  { label: 'In review', test: (r: Entry) => !(r.watch || r.active) },
   { label: 'Needs attention', test: attention },
 ]
 
@@ -117,6 +118,7 @@ export function Home() {
                 <button
                   className="bare open-contract"
                   type="button"
+                  disabled={row.unavailable}
                   onClick={() => client.navigate(entryPath(row))}
                 >
                   {row.title}
@@ -124,8 +126,8 @@ export function Home() {
                 <small>You</small>
               </td>
               <td>
-                <span className={'stage' + (row.watch ? ' active' : '')}>
-                  {row.watch ? 'Active' : 'In review'}
+                <span className={'stage' + (row.watch || row.active ? ' active' : '')}>
+                  {row.watch || row.active ? 'Active' : 'In review'}
                 </span>
               </td>
               <td className={attention(row) ? 'attention' : ''}>{update(row)}</td>

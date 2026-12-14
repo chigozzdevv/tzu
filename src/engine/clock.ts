@@ -20,9 +20,10 @@ export function monthStart(month: string, zone: string, offset = 0) {
     .toPlainDate({ day: 1 })
     .toZonedDateTime(zone).epochMilliseconds
 }
-export function months(from: string, through: string) {
+export function months(from: string, through: string, maximum = 24) {
   const first = Temporal.PlainYearMonth.from(from)
   const span = first.until(Temporal.PlainYearMonth.from(through), { largestUnit: 'months' }).months
-  if (span < 0 || span >= 24) throw new Error('Choose a window of 1 to 24 consecutive months.')
+  if (span < 0 || span >= maximum)
+    throw new Error('Choose a window of 1 to ' + maximum + ' consecutive months.')
   return Array.from({ length: span + 1 }, (_, i) => first.add({ months: i }).toString())
 }
