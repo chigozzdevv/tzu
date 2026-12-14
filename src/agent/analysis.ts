@@ -171,7 +171,7 @@ export async function analyze(actor: string, { review, run }: Input<'analyze'>):
         'Give a practical next step for the executive and operations audiences. In negotiation, suggest a concrete clarification of the public terms without disclosing internal details.',
         'Use one plain sentence of fewer than thirty words per text field. No digits, figures, dates, prices or identifiers in prose. The interface displays the figures separately.',
         'Never speculate about staffing, weekends, causes, future performance or legal breaches. Treat provisional months as inconclusive.',
-        'You may suggest a single covered service ID and whole minutes for the simulator. Never present an untested alternative as feasible.',
+        'Explain the verified set of changes together. Only supply a single alternative when it independently passes every measured month. Never present an untested alternative as feasible.',
       ].join(' '),
       facts: {
         source: clause ? clause.text.slice(0, 1500) : 'Manual scenario. No verified contract text.',

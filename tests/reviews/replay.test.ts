@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { adviceKey, validateMeasure } from '@/agent/analysis'
 import { reserve } from '@/agent/budget'
 import { decode } from '@/agent/provider'
+import { grounded } from '@/agent/read'
 import { handler } from '@/index'
 import { type ForecastJob, runForecast } from '@/jobs/forecast'
 import { calculate, type Job } from '@/jobs/replay'
@@ -1412,3 +1413,23 @@ it('reserves shared hours exactly once across owners regardless of document visi
     await ok('remove', { review: winner.review }, owner)
     expect((await ok('capacity', { review: doc.review, pool: 'Desk' }, other)).committed).toBe(0)
   }))
+
+it('binds the quoted target and clock to the correct obligation and holds conflicting terms', () => {
+  const quote = 'Reply to 95% of requests within 2 hours and resolve 90% within 24 hours.'
+  const bind = (kind: 'reply' | 'resolution', minutes: number, target: number, text = quote) =>
+    grounded(
+      {
+        terms: [{ passage: 'p', kind, subject: 'Requests', quote, minutes, target }],
+        summary: 'Reviewed',
+      },
+      [{ id: 'p', text, state: 'candidate', location: 'terms' }],
+      [],
+    ).terms[0]
+  expect(bind('reply', 1440, 9000)?.minutes).toBeUndefined()
+  expect(bind('resolution', 120, 9500)?.target).toBeUndefined()
+  expect(bind('reply', 120, 9500)).toMatchObject({ minutes: 120, target: 9500 })
+  expect(bind('resolution', 1440, 9000)).toMatchObject({ minutes: 1440, target: 9000 })
+  expect(bind('reply', 120, 9500, quote + ' Except on Sundays.')).toMatchObject({
+    question: expect.any(String),
+  })
+})

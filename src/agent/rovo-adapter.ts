@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { optimize } from '@/engine/optimize'
-import { monthlyCost, restoreCoverage, scenariosFor } from '@/engine/options'
+import { monthlyCost, restoreCoverage, scenariosFor, suggest } from '@/engine/options'
 import { compare } from '@/engine/replay'
 import { report } from '@/reports/revisions'
 import { requireRun } from '@/results/runs'
@@ -106,6 +106,7 @@ export function rovo(tool: Suggestion['tool']) {
           metric: terms.metric ?? 'first-reply',
           coverageRestored: terms !== proposal,
           best: result.best,
+          combined: result.best ? undefined : suggest(snapshot, terms)?.limits,
           options: result.tested.map((t) => ({ minutes: t.minutes, failed: t.violations })),
         }
       }

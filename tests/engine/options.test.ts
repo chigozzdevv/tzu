@@ -89,3 +89,21 @@ it('compares like currencies and counts additional hours only in the same team',
     ])?.remaining,
   ).toBe(-20)
 })
+
+it('combines service deadlines while preserving coverage and clearing stale pricing', () => {
+  const tickets = sample.tickets.slice(0, 2).map((row, i) => ({
+    ...row,
+    service: i ? 'Integrations' : 'Core',
+    events: [{ id: 'r', kind: 'support' as const, at: row.created + 90 * 60000 }],
+  }))
+  const proposal = {
+    ...current,
+    limits: tickets.map((t) => ({ service: t.service, minutes: 60 })),
+    staffing: { currency: 'USD', base: 1, hourly: 2, hours: 3 },
+  }
+  const snapshot = { ...sample, tickets }
+  const best = suggest(snapshot, proposal)
+  expect(best?.limits.map((l) => l.minutes)).toEqual([90, 90])
+  expect(best?.staffing).toBeUndefined()
+  expect(best && replay(snapshot, best).monthly[0]).toMatchObject({ covered: 2, passed: true })
+})

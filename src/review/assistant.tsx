@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { reconcile } from '@/clauses/bind'
 import { time } from '@/review/summary'
 import type { Brief, Finding, Obligation, PageReading } from '@/shared/insights'
 import type { ReviewData } from '@/shared/review'
@@ -34,6 +35,7 @@ export function useReading(client: Client, id: string, enabled: boolean) {
         if (!part.next || part.next <= offset) break
         offset = part.next
       }
+      if (merged.reading) merged.reading.terms = reconcile(merged.reading.terms)
       show(merged)
     }
     void read().catch(() => {

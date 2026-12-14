@@ -130,7 +130,18 @@ export function ScopeForm({
         if (item.snapshot && data.ai && item.settings?.passage !== 'manual' && !stop.current) {
           check(true)
           try {
-            match(await client.call('match', { review, snapshot: item.snapshot.id }))
+            if (active?.question) match({ problem: active.question })
+            else
+              match(
+                await client.call('match', {
+                  review,
+                  snapshot: item.snapshot.id,
+                  ...(active && {
+                    metric:
+                      active.kind === 'resolution' ? ('resolution' as const) : ('reply' as const),
+                  }),
+                }),
+              )
           } catch {
             match({ problem: 'Check the service deadlines manually.' })
           } finally {

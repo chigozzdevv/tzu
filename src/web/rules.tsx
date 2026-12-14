@@ -33,13 +33,14 @@ export function Rules({
   reset,
 }: Props) {
   const clause = source.passages.find((p) => p.id === settings.passage)
-  const mapped = context?.mapping?.matches
+  const mapped =
+    !term?.question && !context?.mapping?.question ? context?.mapping?.matches : undefined
   const services = servicesIn(snapshot)
   const added = previous ? missingServices(services, previous) : []
   const [using, enable] = useState(!!previous)
   const [proposal, setProposal] = useState<Terms>(() => ({
     label: clause ? 'Proposed terms' : 'Manual scenario',
-    target: (term ? term.target : clause?.target) ?? -1,
+    target: term?.question ? -1 : ((term ? term.target : clause?.target) ?? -1),
     ...(term
       ? term.kind === 'resolution'
         ? { metric: 'resolution' as const }
@@ -52,11 +53,14 @@ export function Rules({
       : {}),
     limits: services.map((service) => ({
       service,
-      minutes: mapped
-        ? (mapped.find((m) => m.service === service)?.minutes ?? 0)
-        : term
-          ? (term.minutes ?? 0)
-          : (clause?.minutes ?? 0),
+      minutes:
+        term?.question || context?.mapping?.question
+          ? 0
+          : mapped
+            ? (mapped.find((m) => m.service === service)?.minutes ?? 0)
+            : term
+              ? (term.minutes ?? 0)
+              : (clause?.minutes ?? 0),
     })),
   }))
   const [baseline, setBaseline] = useState<Terms>(() =>

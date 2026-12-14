@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { enabled, problem, reason, sentence, Unavailable } from '@/agent/model'
+import { bindTime, reconcile } from '@/clauses/bind'
 import { serviceProjects } from '@/integrations/jira/projects'
 import { access, installation, verifyTickets } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
@@ -50,36 +51,6 @@ export function grounded(value: Reading, passages: Passage[], projects: Project[
     const quote = text(t.quote).replace(/(\d),(?=\d{3})/g, '$1')
     const nums = Array.from(quote.matchAll(/\d+(?:\.\d+)?/g), (m) => Number(m[0]))
     const verified = { ...t }
-    if (
-      t.target !== undefined &&
-      !Array.from(quote.matchAll(/(\d+(?:\.\d+)?)\s*%/g)).some(
-        (m) => Math.round(Number(m[1]) * 100) === t.target,
-      )
-    )
-      delete verified.target
-    if (
-      t.minutes &&
-      !Array.from(
-        quote.matchAll(
-          /(\d+(?:\.\d+)?|one|two|three|four|five|six|eight|twelve|twenty-four)\s*[- ]?\s*(?:business |working )?(hours?|hrs?|h\b|minutes?|mins?)\b/g,
-        ),
-      ).some((m) => {
-        const units: Record<string, number> = {
-          one: 1,
-          two: 2,
-          three: 3,
-          four: 4,
-          five: 5,
-          six: 6,
-          eight: 8,
-          twelve: 12,
-          'twenty-four': 24,
-        }
-        const n = units[m[1] ?? ''] ?? Number(m[1])
-        return n * (m[2]?.startsWith('h') ? 60 : 1) === t.minutes
-      })
-    )
-      delete verified.minutes
     for (const key of ['amount', 'charge', 'months'] as const)
       if (t[key] !== undefined && !nums.includes(t[key])) delete verified[key]
     if (t.due && !quote.includes(t.due)) {
@@ -97,9 +68,26 @@ export function grounded(value: Reading, passages: Passage[], projects: Project[
         delete verified.due
     }
     if (t.currency && !quote.includes(t.currency.toLowerCase())) delete verified.currency
-    if ((t.kind === 'reply' || t.kind === 'resolution') && !verified.minutes && !t.question)
-      verified.question = 'Confirm the deadline before testing this clause.'
-    return verified
+    if (t.kind === 'lease' || t.kind === 'delivery') {
+      const figures = [
+        ...quote.matchAll(/(?:usd|gbp|eur|ngn|cad|aud|inr|zar|[$£€₦])\s*([\d.]+)/gi),
+      ].map((m) => Number(m[1]))
+      if (t.amount !== undefined && (!figures.includes(t.amount) || figures.length !== 1)) {
+        delete verified.amount
+        verified.question = 'Confirm the amount and any separate charges.'
+      }
+      if (
+        t.charge !== undefined &&
+        !new RegExp(
+          '(?:charge|fee)[^0-9]{0,20}' + String(t.charge).replace('.', '\\.') + '(?![.0-9])',
+          'i',
+        ).test(quote)
+      )
+        delete verified.charge
+      if (t.months !== undefined && !new RegExp('\\b' + t.months + '\\s+months?\\b').test(quote))
+        delete verified.months
+    }
+    return bindTime(verified, p.text)
   })
   // A model can guess a plausible project unrelated to the agreement. Only
   // preselect an unambiguous key the owner can access and the text actually names.
@@ -107,7 +95,7 @@ export function grounded(value: Reading, passages: Passage[], projects: Project[
   const named = projects.filter((p) => keys.has(p.key))
   return {
     summary: value.summary,
-    terms,
+    terms: reconcile(terms),
     ...(value.customer && source.includes(text(value.customer))
       ? { customer: value.customer }
       : {}),
@@ -138,7 +126,7 @@ export async function interpretSource(
       review,
       expires: ref.expires,
       tool: 'read_contract',
-      task: 'Identify explicit commitments in this section. Return an empty terms list for a status page or unrelated material. Separate service deadlines, resolutions, payment schedules, delivery and other obligations. Quote each exactly, including conditions and exclusions. Include the passage ID. Minutes are whole minutes; target is monthly percentage in basis points. Use working only for business hours. Never invent amounts, dates, coverage or current terms. Flag exceptions, incomplete clocks or conflicts in question. Only suggest a project when its exact uppercase key appears in the text. Summarize scope in one sentence.',
+      task: 'Quote one measurable obligation at a time. Bind each target and clock to exactly the same service and metric. Identify explicit commitments in this section. Return an empty terms list for a status page or unrelated material. Separate service deadlines, resolutions, payment schedules, delivery and other obligations. Quote each exactly, including conditions and exclusions. Include the passage ID. Minutes are whole minutes; target is monthly percentage in basis points. Use working only for business hours. Never invent amounts, dates, coverage or current terms. Flag exceptions, incomplete clocks or conflicts in question. Only suggest a project when its exact uppercase key appears in the text. Summarize scope in one sentence.',
       facts: {
         projects: projects.map((p) => [p.key, p.name.slice(0, 60)]),
         passages: passages.map((p) => [p.id, p.text]),
@@ -168,7 +156,7 @@ const mapping = z.strictObject({
 
 export async function matchServices(
   actor: string,
-  { review, snapshot }: Input<'match'>,
+  { review, snapshot, metric }: Input<'match'>,
 ): Promise<{ mapping?: Mapping; problem?: string }> {
   const { source } = await access(review, actor, true)
   const data = await getBlob<Evidence>(keyFor(review, 'evidence:' + snapshot))
@@ -179,6 +167,7 @@ export async function matchServices(
   const services = [
     ...new Set(data.snapshot.tickets.flatMap((t) => (t.service ? [t.service] : []))),
   ]
+  const kind = metric ?? (passage.metric === 'resolution' ? 'resolution' : 'reply')
   try {
     const response = await reason({
       review,
@@ -189,6 +178,7 @@ export async function matchServices(
       facts: {
         passage: passage.id,
         text: passage.text,
+        metric: kind,
         services: services.map((id) => ({ id, name: serviceName(id, data.snapshot) })),
       },
       validate: (candidate) => {
@@ -204,7 +194,7 @@ export async function matchServices(
           const test = grounded(
             {
               summary: 'Mapping',
-              terms: [{ ...row, kind: 'reply', subject: row.service, quote: passage.text }],
+              terms: [{ ...row, kind, subject: row.service, quote: passage.text }],
             },
             [passage],
             [],

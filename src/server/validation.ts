@@ -117,7 +117,11 @@ export const reportSettings = z.strictObject({
 })
 export const schemas = {
   interpret: z.strictObject({ ...ref, offset: z.int().min(0).max(1000) }),
-  match: z.strictObject({ ...ref, snapshot: id }),
+  match: z.strictObject({
+    ...ref,
+    snapshot: id,
+    metric: z.enum(['reply', 'resolution']).optional(),
+  }),
   forecast: z.strictObject({ ...run, plan: roster, offer: scenario.optional() }),
   projection: z.strictObject({ ...run, id }),
   analyze: z.strictObject(run),
