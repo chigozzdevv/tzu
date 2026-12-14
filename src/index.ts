@@ -1,3 +1,4 @@
+export { ingest } from '@/integrations/operations/feed'
 export { monitor, schedule } from '@/monitor/worker'
 export { cleanup as privacy } from '@/privacy/cleanup'
 export { gatherContext, generateReport, optimize, readContract, simulate } from '@/rovo'

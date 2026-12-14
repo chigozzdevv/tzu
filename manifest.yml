@@ -30,6 +30,21 @@ modules:
     - key: replay-consumer
       queue: replay
       function: worker
+  webtrigger:
+    - key: operations-feed
+      function: operations
+      urlFormat: v2
+      response:
+        type: static
+        outputs:
+          - key: accepted
+            statusCode: 200
+            contentType: application/json
+            body: '{"accepted":true}'
+          - key: rejected
+            statusCode: 403
+            contentType: application/json
+            body: '{"accepted":false}'
   scheduledTrigger:
     - key: privacy-cleanup
       function: privacy
@@ -38,6 +53,8 @@ modules:
       function: schedule
       interval: hour
   function:
+    - key: operations
+      handler: bundle.ingest
     - key: schedule
       handler: bundle.schedule
       timeoutSeconds: 240

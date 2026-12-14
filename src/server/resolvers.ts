@@ -7,6 +7,7 @@ import { collect } from '@/evidence/collect'
 import { authors, examples, probe } from '@/evidence/probe'
 import { getPage } from '@/integrations/confluence/page'
 import { discover } from '@/integrations/confluence/search'
+import { changeFeed, readFeed } from '@/integrations/operations/feed'
 import { forecast, projection, savedRoster } from '@/jobs/forecast'
 import { actuals, recordActuals } from '@/monitor/actuals'
 import { confirmPlan, getLive, readAlerts, savePlan, updatePolicy } from '@/monitor/store'
@@ -52,7 +53,7 @@ function route<K extends Method>(
           const execute = () => handler(actor, parsed.data as Input<K>)
           const input = parsed.data
           if (
-            ['plan', 'invite', 'alerts', 'remove', 'recordActuals'].includes(name) &&
+            ['plan', 'invite', 'alerts', 'remove', 'recordActuals', 'changeFeed'].includes(name) &&
             'review' in input &&
             typeof input.review === 'string'
           )
@@ -79,6 +80,8 @@ export const handler = makeResolver<Bridge>({
   capacity: route('capacity', capacity),
   welcome: route('welcome', (actor) => welcome(actor)),
   alerts: route('alerts', updatePolicy),
+  readFeed: route('readFeed', readFeed),
+  changeFeed: route('changeFeed', changeFeed),
   actuals: route('actuals', actuals),
   recordActuals: route('recordActuals', recordActuals),
   readAlerts: route('readAlerts', readAlerts),

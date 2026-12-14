@@ -2,6 +2,7 @@ import type { Run, Snapshot, Terms } from '@/engine/types'
 import type { Schedule } from '@/forecast/roster'
 import type { Prediction } from '@/forecast/simulate'
 import type { Brief, Finding, Mapping, PageReading } from '@/shared/insights'
+import type { Feed } from '@/shared/operations'
 import type {
   Actual,
   Choice,
@@ -64,6 +65,12 @@ export type Api = {
     recent: Entry[]
   }
   alerts: (input: { review: string; watch: string; policy: Policy }) => Watch
+  readFeed: (input: { review: string }) => Feed | null
+  changeFeed: (input: {
+    review: string
+    previous: string | null
+    connect?: { team: string; publicKey: string }
+  }) => Feed | null
   actuals: (input: { review: string; watch: string; revision?: number }) => Journal
   recordActuals: (input: {
     review: string

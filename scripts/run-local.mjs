@@ -1,7 +1,9 @@
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
 
-const entry = { forecast: 'src/cli/forecast.ts' }[process.argv[2]]
+const entry = { forecast: 'src/cli/forecast.ts', operations: 'src/cli/operations.ts' }[
+  process.argv[2]
+]
 if (!entry) throw Error('Choose a local command.')
 const output = await build({
   entryPoints: [entry],

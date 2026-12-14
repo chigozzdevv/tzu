@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { generateKeyPairSync, randomBytes } from 'node:crypto'
 import { gunzipSync } from 'node:zlib'
 import { kvs } from '@forge/kvs'
 import { chat } from '@forge/llm'
@@ -7,7 +7,8 @@ import { adviceKey, validateMeasure } from '@/agent/analysis'
 import { reserve } from '@/agent/budget'
 import { decode } from '@/agent/provider'
 import { grounded } from '@/agent/read'
-import { handler } from '@/index'
+import { send, signed } from '@/cli/operations'
+import { handler, ingest } from '@/index'
 import { type ForecastJob, runForecast } from '@/jobs/forecast'
 import { calculate, type Job } from '@/jobs/replay'
 import { publish } from '@/monitor/health'
@@ -17,6 +18,7 @@ import { gatherContext, generateReport, optimize, readContract, simulate } from 
 import { current, draft } from '@/samples/renewal'
 import { transfer } from '@/server/transfer'
 import type { Envelope, Input, Method, Output } from '@/shared/invoke'
+import { pairing } from '@/shared/operations'
 import { defaultPolicy } from '@/shared/portfolio'
 import type { Configuration } from '@/shared/review'
 import { getBlob, keyFor, list, putBlob } from '@/storage/records'
@@ -223,6 +225,10 @@ vi.mock('@forge/api', () => {
     },
   }
   return {
+    webTrigger: {
+      getUrl: async () =>
+        'https://986b0802-920f-4256-89c0-7eb20d6d1a34.webtrigger.atlassian.app/public/fixture',
+    },
     getAppContext: () => ({
       environmentType: 'DEVELOPMENT',
       installationAri: { installationId: '123' },
@@ -1802,3 +1808,51 @@ it('does not recreate an old alert after the private inbox copy has expired', ()
     await publish(review, state.watch, event, Date.now(), state.review.expires)
     expect((await ok('welcome', {})).recent[0]?.notices).toEqual([])
   }))
+
+it('accepts signed aggregate receipts only from the active connection and limits access to the owner', async () => {
+  const { review } = await fixture()
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519')
+  const connect = { team: 'Service', publicKey: publicKey.export({ format: 'jwk' }).x as string }
+  const setup = { review, connect, previous: null }
+  expect(await invoke('changeFeed', setup, 'viewer')).toMatchObject({ ok: false })
+  const feed = await ok('changeFeed', setup)
+  if (!feed) throw Error('Connection missing')
+  expect(await invoke('readFeed', { review }, 'viewer')).toMatchObject({ ok: false })
+  expect(await invoke('changeFeed', setup)).toMatchObject({ ok: false, code: 'changed' })
+  const target = pairing.parse(JSON.parse(Buffer.from(feed.pairing, 'base64url').toString()))
+  const data = { source: 'gusto' as const, month: '2026-10', count: 2, gross: 121202, taxes: 204 }
+  const issued = Date.now()
+  const post = (body: string) => ingest({ method: 'POST', body })
+  const body = signed(data, target, privateKey, issued)
+  const rejected = { outputKey: 'rejected' }
+  expect(await post(body.replace('121202', '131202'))).toEqual(rejected)
+  expect(await post(signed(data, target, privateKey, issued - 360000))).toEqual(rejected)
+  expect(await post('x'.repeat(2049))).toEqual(rejected)
+  expect(await ingest({ method: 'GET', body })).toEqual(rejected)
+  const extra = { ...data, employee: 'hidden' }
+  expect(() => signed(extra, target, privateKey)).toThrow()
+  expect(() => signed(data, target, generateKeyPairSync('ed25519').privateKey)).toThrow()
+  expect(await post(body)).toMatchObject({ outputKey: 'accepted' })
+  expect(await post(body)).toMatchObject({ outputKey: 'accepted' })
+  expect(await post(signed(data, target, privateKey, issued - 1))).toEqual(rejected)
+  expect(await post(signed({ ...data, gross: 1 }, target, privateKey, issued))).toEqual(rejected)
+  expect((await ok('readFeed', { review }))?.receipts).toEqual([{ issued, data }])
+  await send(
+    { source: 'timesheet', month: data.month, count: 2, hours: 12.5 },
+    target,
+    privateKey,
+    async (url, req) => {
+      expect(url).toBe(target.endpoint)
+      expect(req?.redirect).toBe('error')
+      expect(await post(String(req?.body))).toMatchObject({ outputKey: 'accepted' })
+      return Response.json({ accepted: true })
+    },
+  )
+  expect((await ok('readFeed', { review }))?.receipts).toHaveLength(2)
+  const rotated = await ok('changeFeed', { ...setup, previous: feed.connection })
+  expect(rotated?.receipts).toHaveLength(0)
+  expect(await post(body)).toEqual(rejected)
+  await ok('changeFeed', { review, previous: rotated?.connection ?? null })
+  expect(await ok('readFeed', { review })).toBeNull()
+  expect(await post(body)).toEqual(rejected)
+})

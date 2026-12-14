@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { monthStart, months } from '@/engine/clock'
 import { enrollment, plan, policy, shift } from '@/server/portfolio'
 import type { Input, Method } from '@/shared/invoke'
+import { publicKey } from '@/shared/operations'
 
 export const id = z.string().regex(/^[a-f0-9-]{24,64}$/)
 const ref = { review: id }
@@ -132,6 +133,12 @@ export const schemas = {
   capacity: z.strictObject({ ...ref, pool: label }),
   welcome: z.strictObject({}),
   alerts: z.strictObject({ ...ref, watch: id, policy }),
+  readFeed: z.strictObject(ref),
+  changeFeed: z.strictObject({
+    ...ref,
+    previous: z.uuid().nullable(),
+    connect: z.strictObject({ team: z.string().trim().min(1).max(100), publicKey }).optional(),
+  }),
   actuals: z.strictObject({ ...ref, watch: id, revision: z.int().positive().optional() }),
   recordActuals: z.strictObject({
     ...ref,
