@@ -417,6 +417,7 @@ export function Service({
       )}
       {tab === 'Decision' && (
         <Decision
+          canFollow={!!forecast.input && !('problem' in forecast.input)}
           noOffer={noOffer}
           review={review}
           initial={initialChoice}
@@ -427,7 +428,7 @@ export function Service({
             (choice === 'approve' ? proposal : offer).monthly.some((m) => m.passed === null)
           }
           record={record}
-          activate={async (enrollment) => {
+          activate={async (enrollment, follow) => {
             if (!recorded) throw Error('Record a decision first.')
             await client.call('decide', {
               review,
@@ -437,6 +438,7 @@ export function Service({
               reason: recorded.reason,
               status: 'active',
               enrollment,
+              ...(follow && { follow: forecast.result ? { id: forecast.id } : {} }),
             })
           }}
           report={() => go('Report')}

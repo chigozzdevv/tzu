@@ -6,7 +6,7 @@ import type { Prediction } from '@/forecast/simulate'
 import type { Client } from '@/ui/client'
 import type { Session } from '@/ui/types'
 
-type Result = { key: string; output?: Prediction; error?: string }
+type Result = { key: string; id?: string; output?: Prediction; error?: string }
 export function useForecast(
   client: Client,
   session: Session,
@@ -44,12 +44,12 @@ export function useForecast(
       try {
         const first = await client.call('forecast', args)
         if (stopped) return
-        if (first.output) return show({ key, output: first.output })
+        if (first.output) return show({ key, id: first.id, output: first.output })
         const poll = async (attempt: number) => {
           try {
             const reading = await client.call('projection', { review, run, id: first.id })
             if (stopped) return
-            if (reading.output) return show({ key, output: reading.output })
+            if (reading.output) return show({ key, id: first.id, output: reading.output })
             if (attempt >= 55) throw Error('Still processing. Check again in a moment.')
             timer = window.setTimeout(() => poll(attempt + 1), Math.min(4000, 750 + attempt * 500))
           } catch (error) {
@@ -75,6 +75,7 @@ export function useForecast(
   const output = current?.output
   return {
     input,
+    id: current?.id,
     plan,
     setPlan: (next: Schedule) => {
       setPlan(next)

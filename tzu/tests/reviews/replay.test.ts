@@ -885,12 +885,64 @@ it('queues once, verifies the owner, rechecks Jira, and binds projections to dea
     flags.denied = true
     await expect(continued('projection', poll)).rejects.toThrow()
     flags.denied = false
+    const decision = {
+      review,
+      run,
+      revision: 0,
+      selected: 0,
+      status: 'approve' as const,
+      reason: 'Confirmed terms',
+      notify: true,
+    }
+    await continued('decide', decision)
+    const activation = {
+      ...decision,
+      status: 'active' as const,
+      revision: 1,
+      follow: { id },
+      enrollment: { policy: defaultPolicy(true), until: '2027-12-01' },
+    }
+    await expect(
+      continued('decide', { ...activation, follow: { id: '0'.repeat(64) } }),
+    ).rejects.toThrow('Refresh the staffing')
+    await continued('decide', activation)
+    flags.count = 31
+    flags.created = Date.parse('2026-12-01T09:00Z')
+    clock.mockReturnValue(Date.parse('2027-01-01T12:00Z'))
+    await checkContract(review)
+    const first = await continued('live', { review })
+    expect(first?.snapshot.tickets).toHaveLength(17)
+    expect(first?.forecast?.previous).toBeUndefined()
+    expect(first?.forecast?.next).toMatchObject({ month: '2027-02', volume: { median: 28 } })
+    expect(JSON.stringify(first?.forecast)).not.toContain('HELP-')
+    flags.created = Date.parse('2027-01-01T09:00Z')
+    clock.mockReturnValue(Date.parse('2027-02-01T12:00Z'))
+    await checkContract(review)
+    await checkContract(review)
+    const second = await continued('live', { review })
+    expect(second?.forecast).toMatchObject({
+      previous: {
+        month: '2027-01',
+        volume: { median: 31 },
+        actual: 31,
+        regular: { median: 0 },
+        rate: 0,
+      },
+      next: { month: '2027-03', volume: { median: 31 } },
+    })
+    flags.count = 0
+    clock.mockReturnValue(Date.parse('2027-03-01T12:00Z'))
+    await checkContract(review)
+    const third = await continued('live', { review })
+    expect(third?.forecast?.previous?.actual).toBe(0)
+    expect(third?.forecast?.problem).toContain('unpredictable')
+    expect(third?.forecast?.next).toBeUndefined()
     await ok('remove', { review })
     const pending = jobs[1] as ForecastJob
     await runForecast(pending)
     expect(db.has(keyFor(review, 'forecast:' + pending.id))).toBe(false)
     expect((await invoke('projection', poll)).ok).toBe(false)
-    for (let i = 0; i < 4 && db.has('erase:' + review); i++) await cleanup()
+    for (let i = 0; i < 12 && db.has('erase:' + review); i++) await cleanup()
     expect((await list(keyFor(review, ''))).length).toBe(0)
   } finally {
     clock.mockRestore()

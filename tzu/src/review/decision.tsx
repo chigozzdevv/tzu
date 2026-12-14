@@ -53,6 +53,7 @@ export function Decision({
   back,
   provisional: hasGaps,
   noOffer,
+  canFollow,
 }: {
   review: string
   initial?: Selection
@@ -60,10 +61,11 @@ export function Decision({
   editable: boolean
   description: (choice: Choice) => string
   record: (data: Selection) => Promise<void>
-  activate: (config: Enrollment) => Promise<void>
+  activate: (config: Enrollment, follow: boolean) => Promise<void>
   report: () => void
   back: () => void
   noOffer?: boolean
+  canFollow?: boolean
   provisional?: (choice: Choice) => boolean
 }) {
   const { client, reload } = useDesk()
@@ -71,6 +73,7 @@ export function Decision({
   const [draft, set] = useState(initial ?? defaults)
   const [editing, edit] = useState(!initial && !watch)
   const [confirm, show] = useState(false)
+  const [follow, track] = useState(false)
   const { task, error, busy } = useActivity()
   const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
   const [renewal, setRenewal] = useState('')
@@ -108,13 +111,16 @@ export function Decision({
         onSubmit={(e) => {
           e.preventDefault()
           task(async () => {
-            await activate({
-              until,
-              policy: {
-                ...defaultPolicy(initial?.notify ?? draft.notify),
-                ...(renewal ? { renewal } : {}),
+            await activate(
+              {
+                until,
+                policy: {
+                  ...defaultPolicy(initial?.notify ?? draft.notify),
+                  ...(renewal ? { renewal } : {}),
+                },
               },
-            })
+              follow && !!initial?.notify && !!canFollow,
+            )
             reload()
             client.navigate(reviewPath(review) + '/active')
           })
@@ -149,6 +155,15 @@ export function Decision({
             />
           </label>
         </div>
+        {canFollow && initial?.notify && (
+          <div>
+            <Switch label="Track forecast accuracy" checked={follow} onChange={track} />
+            <small>
+              Use the full activation month for demand and keep daily counts through the monitoring
+              period. Only requests after activation count toward performance.
+            </small>
+          </div>
+        )}
         <small>
           The source, terms and mapping stay available through{' '}
           {until ? dateLabel(until) : 'the selected date'}.{' '}

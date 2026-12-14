@@ -114,6 +114,8 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
   const checked = items.find((r) => r.id === id)?.watch?.checked
   const [detail, expand] = useState(false)
   const latest = live?.result.monthly.at(-1)
+  const next = live?.forecast?.next
+  const previous = live?.forecast?.previous
   const plan = watch.plan?.plan
   const price = watch.plan?.choice === 'revise' ? plan?.offer : plan?.proposal
   useEffect(() => {
@@ -210,7 +212,46 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           </b>
         </div>
       ))}
-      {live && (
+      {previous && (
+        <div className="obligation">
+          <span>
+            <strong>{period(previous.month)} forecast</strong>
+            <small>
+              {previous.volume.median} expected · {previous.actual} received
+            </small>
+            {previous.regular && previous.rate !== undefined && (
+              <small>
+                On time with regular shifts · {percent(previous.regular.median)} projected ·{' '}
+                {percent(previous.rate)} actual
+              </small>
+            )}
+          </span>
+          <b>
+            {previous.actual < previous.volume.low
+              ? 'Below range'
+              : previous.actual > previous.volume.high
+                ? 'Above range'
+                : 'Within range'}
+          </b>
+        </div>
+      )}
+      {next && (
+        <div className="obligation">
+          <strong>{period(next.month)} forecast</strong>
+          <span>
+            <b>{next.volume.median} requests</b>
+            {next.volume.low !== next.volume.high && (
+              <small>
+                Middle 80% · {next.volume.low}–{next.volume.high}
+              </small>
+            )}
+          </span>
+        </div>
+      )}
+      {live?.forecast?.problem && (
+        <small>Forecast paused · {live.forecast.problem.replace(/20\d\d-\d\d/g, period)}</small>
+      )}
+      {!!live?.snapshot.tickets.length && (
         <>
           <button type="button" className="tc-link" onClick={() => expand(!detail)}>
             {detail

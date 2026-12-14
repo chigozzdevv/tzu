@@ -1,4 +1,5 @@
 import type { Run, Snapshot, Terms } from '@/engine/types'
+import type { Progress } from '@/forecast/tracking'
 import type { IndexItem } from '@/shared/invoke'
 
 export type Price = { amount: number; charge: number; due: string }
@@ -47,7 +48,12 @@ export type Watch = Enrollment & {
   issue?: boolean
   summary?: string
 }
-export type LiveResult = { investigation?: string; result: Run; snapshot: Snapshot }
+export type LiveResult = {
+  forecast?: Progress
+  investigation?: string
+  result: Run
+  snapshot: Snapshot
+}
 export type Entry = IndexItem & {
   title: string
   changed: boolean

@@ -1,4 +1,5 @@
 import { kvs } from '@forge/kvs'
+import type { Ledger } from '@/forecast/tracking'
 import { keepUntil } from '@/monitor/rules'
 import { registerPeople } from '@/privacy/cleanup'
 import { access, verifyTickets } from '@/server/access'
@@ -9,7 +10,7 @@ import type { Analysis, Decision, Intake, Review, Scope } from '@/shared/review'
 import { digest } from '@/storage/digest'
 import { claim, day, getBlob, keyFor, list, putBlob, ttl } from '@/storage/records'
 
-export type Tracking = { watch: Watch; scope?: Scope; expires: number }
+export type Tracking = { seed?: Ledger; watch: Watch; scope?: Scope; expires: number }
 export const tracking = (id: string) => kvs.get<Tracking>(keyFor(id, 'tracking'))
 export async function planFor(id: string) {
   const rows = await list<PlanRecord>(keyFor(id, 'plan:'))
@@ -95,7 +96,7 @@ export function validateEnrollment(enrollment: Enrollment, zone: string) {
     )
   return expires
 }
-async function enroll(review: Review, watch: Watch, scope?: Scope) {
+async function enroll(review: Review, watch: Watch, scope?: Scope, seed?: Ledger) {
   const id = review.id
   const expires = validateEnrollment(watch, watch.zone)
   const existing = await tracking(id)
@@ -125,7 +126,7 @@ async function enroll(review: Review, watch: Watch, scope?: Scope) {
   )
   const saved = await claim<Tracking>(
     keyFor(id, 'tracking'),
-    { watch, expires, ...(scope ? { scope } : {}) },
+    { watch, expires, ...(scope ? { scope } : {}), ...(seed && { seed }) },
     expires,
   )
   if (saved.value.watch.id !== watch.id)
@@ -157,6 +158,7 @@ export async function enrollRun(
   analysis: Analysis,
   decision: Decision,
   enrollment: Enrollment,
+  seed?: Ledger,
 ) {
   const { review } = await access(analysis.review, actor, true)
   const terms = analysis.scenarios[decision.selected]
@@ -173,6 +175,7 @@ export async function enrollRun(
       run: analysis.id,
     },
     scope,
+    seed,
   )
 }
 export async function updatePolicy(actor: string, { review, watch, policy }: Input<'alerts'>) {
@@ -192,6 +195,6 @@ export async function getLive(actor: string, { review }: Input<'live'>) {
   if (!state || !marker || marker.watch !== state.watch.id || marker.expires <= Date.now())
     return null
   const data = await getBlob<LiveResult>(keyFor(review, 'live'))
-  await verifyTickets(data.snapshot.tickets)
+  if (data.snapshot.tickets.length) await verifyTickets(data.snapshot.tickets)
   return data
 }

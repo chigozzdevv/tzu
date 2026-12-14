@@ -1,8 +1,9 @@
 import { kvs } from '@forge/kvs'
 import { reportNote } from '@/agent/analysis'
+import { baseline } from '@/jobs/forecast'
 import { activity, enrollRun, tracking, validateEnrollment } from '@/monitor/store'
 import { reserveRevision } from '@/reports/sequence'
-import { requireRun } from '@/results/runs'
+import { loadRun, requireRun } from '@/results/runs'
 import { denied, expired, ReviewError } from '@/server/errors'
 import type { Input } from '@/shared/invoke'
 import type { Decision, Report } from '@/shared/review'
@@ -14,7 +15,12 @@ type Stored<T> = T & { expires: number; actor: string }
 
 export async function decide(actor: string, input: Input<'decide'>) {
   const { review, run, revision, selected, reason, status } = input
-  const data = await requireRun(actor, input, true)
+  if (input.follow && (!input.enrollment?.policy.enabled || status !== 'active')) denied()
+  const session = await loadRun(actor, input, true, !!input.follow)
+  if (!session) expired()
+  const { ready: data, staffing } = session
+  if (input.follow && (staffing?.changed || data.analysis.snapshot.tickets.some((t) => !t.updated)))
+    throw new ReviewError('Refresh Jira evidence before tracking the forecast.')
   const chosen = data.results[selected]
   if (!chosen) denied()
   if (input.enrollment) {
@@ -44,8 +50,11 @@ export async function decide(actor: string, input: Input<'decide'>) {
     if (enrolled && enrolled.watch.id !== id)
       throw new ReviewError('Active terms already exist for this review.')
   }
+  const seed = input.follow
+    ? await baseline(data, actor, staffing?.effort ?? [], selected, input.follow.id)
+    : undefined
   async function finish(row: Stored<Decision>) {
-    if (input.enrollment) await enrollRun(actor, data.analysis, row, input.enrollment)
+    if (input.enrollment) await enrollRun(actor, data.analysis, row, input.enrollment, seed)
     const expires = input.enrollment ? (await tracking(review))?.expires : undefined
     await activate(data.analysis, row, expires)
     await activity(review, data.expires, {

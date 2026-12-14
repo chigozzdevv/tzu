@@ -101,6 +101,7 @@ export type Api = {
     status: Decision['status']
     notify?: boolean
     enrollment?: Enrollment
+    follow?: { id?: string }
     revision: number
   }) => Decision
   report: (input: {

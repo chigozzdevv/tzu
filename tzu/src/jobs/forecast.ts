@@ -3,9 +3,10 @@ import { kvs } from '@forge/kvs'
 import { monthAt } from '@/engine/clock'
 import { scenariosFor } from '@/engine/options'
 import type { Terms } from '@/engine/types'
-import { prepare, version } from '@/forecast/demand'
+import { prepare, type Range, version } from '@/forecast/demand'
 import type { Schedule } from '@/forecast/roster'
 import { type Effort, type Prediction, simulate } from '@/forecast/simulate'
+import { initialize } from '@/forecast/tracking'
 import { loadRun } from '@/results/runs'
 import { access } from '@/server/access'
 import { denied, expired, ReviewError } from '@/server/errors'
@@ -180,4 +181,39 @@ export async function runForecast({ review, id }: ForecastJob) {
     { run, owner, version, month, effort: digest(effort), output, expires },
     expires,
   )
+}
+export async function baseline(
+  ready: Ready,
+  owner: string,
+  effort: Effort[],
+  selected: number,
+  id?: string,
+) {
+  const { review, snapshot, scenarios } = ready.analysis
+  let range: Range | undefined
+  if (id) {
+    const cached = await kvs.get<Cached>(resultKey(review, id))
+    if (
+      !cached ||
+      cached.run !== ready.analysis.id ||
+      cached.owner !== owner ||
+      cached.expires <= Date.now() ||
+      cached.version !== version ||
+      cached.month !== monthAt(Date.now(), snapshot.zone) ||
+      cached.effort !== digest(effort.slice().sort((a, b) => a.id.localeCompare(b.id))) ||
+      !('result' in cached.output)
+    )
+      throw new ReviewError('Refresh the staffing forecast before tracking it.')
+    const task = await getBlob<Task>(ticketKey(review, id))
+    const expected = options(ready, task.offer)[selected]
+    const actual = scenarios[selected]
+    const rules = (t: Terms) =>
+      digest({ target: t.target, calendar: t.calendar, metric: t.metric, limits: t.limits })
+    if (!actual || !expected || rules(actual) !== rules(expected))
+      throw new ReviewError('Check the saved terms before tracking the forecast.')
+    range = cached.output.result.rows[selected]?.options[0]?.rate
+  }
+  const seed = initialize(snapshot, Date.now(), range)
+  if (!seed) throw new ReviewError('Refresh the demand forecast before tracking it.')
+  return seed
 }

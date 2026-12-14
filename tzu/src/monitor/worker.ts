@@ -2,8 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { type AsyncEvent, Queue } from '@forge/events'
 import { kvs } from '@forge/kvs'
 import { investigate } from '@/agent/analysis'
+import { monthAt, monthStart } from '@/engine/clock'
 import { replay } from '@/engine/replay'
 import { advanceBatch, type Batch, begin } from '@/evidence/collect'
+import { compareActual, type Ledger, roll } from '@/forecast/tracking'
 import { asOwner } from '@/integrations/identity'
 import { evaluate, todayAt } from '@/monitor/rules'
 import { tracking } from '@/monitor/store'
@@ -72,6 +74,8 @@ export async function checkContract(id: string, cursor?: string) {
   await asOwner(review.owner, async () => {
     let live: LiveResult | undefined
     let issue = false
+    let learned: Ledger | undefined
+    const historyKey = keyFor(id, 'forecast-history:' + watch.id)
     try {
       await access(id, review.owner, true)
       if (scope && watch.terms) {
@@ -85,7 +89,18 @@ export async function checkContract(id: string, cursor?: string) {
         if (batch.actor !== review.owner || batch.review !== id) return
         const latest = await kvs.get<{ checked: number }>(keyFor(id, 'health'))
         if (cursor && latest && latest.checked >= batch.cutoff) return
-        if (!(await advanceBatch(batch, Date.now() + 450000, 180, watch.started))) {
+        const prior = state.seed ? ((await kvs.get<Ledger>(historyKey)) ?? state.seed) : undefined
+        const { from, through, zone } = batch.settings.scope
+        // Explicit opt-in permits the full activation month for training only.
+        const includeStart = prior && prior.asOf < through && from === monthAt(watch.started, zone)
+        if (
+          !(await advanceBatch(
+            batch,
+            Date.now() + 450000,
+            180,
+            includeStart ? monthStart(from, zone) : watch.started,
+          ))
+        ) {
           if (await valid()) {
             const next = randomUUID()
             await putBlob(
@@ -98,18 +113,31 @@ export async function checkContract(id: string, cursor?: string) {
           return
         }
         now = batch.cutoff
-        const { from, through, zone } = batch.settings.scope
-        if (batch.tickets.length) {
+        const tickets = batch.tickets.filter((t) => t.created >= watch.started)
+        if (tickets.length || prior) {
           const snapshot = {
             id: randomUUID(),
             zone,
             from,
             through,
             cutoff: now,
-            tickets: batch.tickets,
-            gaps: [],
+            tickets,
+            gaps: batch.gaps,
           }
           live = { snapshot, result: replay(snapshot, watch.terms) }
+          if (prior) {
+            if (through > prior.asOf && from < through) {
+              const boundary = monthStart(through, zone)
+              learned = roll(
+                prior,
+                through,
+                zone,
+                batch.tickets.filter((t) => t.created < boundary),
+                batch.gaps,
+              )
+            }
+            live.forecast = compareActual(learned ?? prior, snapshot, live.result, watch.started)
+          }
         }
       }
       await access(id, review.owner, true)
@@ -125,6 +153,7 @@ export async function checkContract(id: string, cursor?: string) {
         if (investigation) live.investigation = investigation
       }
       if (!(await valid())) return
+      if (learned) await kvs.set(historyKey, learned, { ttl: ttl(expires) })
       await putBlob(keyFor(id, 'live'), live, end)
       await kvs.set(keyFor(id, 'observed'), { watch: watch.id, expires: end }, { ttl: ttl(end) })
     } else await kvs.delete(keyFor(id, 'observed'))

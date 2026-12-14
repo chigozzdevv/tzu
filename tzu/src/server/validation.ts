@@ -173,6 +173,7 @@ export const schemas = {
     reason: z.string().trim().max(500),
     notify: z.boolean().optional(),
     enrollment: enrollment.optional(),
+    follow: z.strictObject({ id: id.optional() }).optional(),
     status: z.enum(['revise', 'defer', 'approve', 'active']),
     revision: z.int().nonnegative(),
   }),
