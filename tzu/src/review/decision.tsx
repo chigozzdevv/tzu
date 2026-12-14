@@ -52,6 +52,7 @@ export function Decision({
   report,
   back,
   provisional: hasGaps,
+  noOffer,
 }: {
   review: string
   initial?: Selection
@@ -62,10 +63,11 @@ export function Decision({
   activate: (config: Enrollment) => Promise<void>
   report: () => void
   back: () => void
+  noOffer?: boolean
   provisional?: (choice: Choice) => boolean
 }) {
   const { client, reload } = useDesk()
-  const defaults: Selection = { choice: 'revise', notify: false, reason: '' }
+  const defaults: Selection = { choice: noOffer ? 'defer' : 'revise', notify: false, reason: '' }
   const [draft, set] = useState(initial ?? defaults)
   const [editing, edit] = useState(!initial && !watch)
   const [confirm, show] = useState(false)
@@ -176,17 +178,19 @@ export function Decision({
       </h2>
       {editing && editable && (
         <div className="segmented">
-          {(Object.keys(choices) as Choice[]).map((choice) => (
-            <button
-              type="button"
-              className="bare"
-              key={choice}
-              aria-pressed={draft.choice === choice}
-              onClick={() => set({ ...draft, choice })}
-            >
-              {choices[choice]}
-            </button>
-          ))}
+          {(Object.keys(choices) as Choice[])
+            .filter((c) => !noOffer || c !== 'revise')
+            .map((choice) => (
+              <button
+                type="button"
+                className="bare"
+                key={choice}
+                aria-pressed={draft.choice === choice}
+                onClick={() => set({ ...draft, choice })}
+              >
+                {choices[choice]}
+              </button>
+            ))}
         </div>
       )}
       {(!editing || editable) && (

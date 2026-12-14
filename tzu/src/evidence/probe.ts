@@ -71,3 +71,26 @@ export async function probe(actor: string, { review, key }: Input<'probe'>) {
     authors: [...authors].slice(0, 50),
   }
 }
+export async function authors(actor: string, { review, project }: Input<'authors'>) {
+  await verifyOwner(actor, review)
+  const rows = await recentKeys(project)
+  const candidates = new Map<string, { id: string; name: string; automated: boolean }>()
+  for (let i = 0; i < rows.length; i += 3) {
+    await Promise.all(
+      rows.slice(i, i + 3).map(async (row) => {
+        const ticket = await available(row.id)
+        if (!ticket || ticket.issueKey !== row.key) return
+        for (const item of await comments(ticket.issueId)) {
+          const id = item.author?.accountId
+          if (!item.public || !id || id === ticket.reporter?.accountId) continue
+          candidates.set(id, {
+            id,
+            name: item.author?.displayName ?? id,
+            automated: item.author?.accountType === 'app',
+          })
+        }
+      }),
+    )
+  }
+  return [...candidates.values()].sort((a, b) => a.name.localeCompare(b.name))
+}

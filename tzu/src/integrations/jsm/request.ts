@@ -23,7 +23,13 @@ const list = z.object({
     z.object({
       id: z.string(),
       public: z.boolean(),
-      author: z.object({ accountId: z.string().optional() }).optional(),
+      author: z
+        .object({
+          accountId: z.string().optional(),
+          displayName: z.string().optional(),
+          accountType: z.string().optional(),
+        })
+        .optional(),
       created: z.object({ epochMillis: z.int() }),
     }),
   ),

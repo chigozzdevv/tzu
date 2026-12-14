@@ -92,7 +92,7 @@
 }
 .desk .timeline time {
   flex: none;
-  width: 66px;
+  width: 105px;
   color: var(--sub);
   font-size: 12px;
 }
@@ -105,8 +105,8 @@
   font-size: 12px;
 }
 .desk .paging .bare {
-  width: 36px;
-  height: 36px;
+  min-width: 54px;
+  min-height: 40px;
 }
 .desk .mail-actions {
   padding-bottom: 9px;

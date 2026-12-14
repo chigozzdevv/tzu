@@ -1,5 +1,6 @@
 import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
+import type { Obligation } from '@/shared/insights'
 import type { Plan, Price } from '@/shared/portfolio'
 import type { Source } from '@/shared/review'
 
@@ -9,7 +10,7 @@ export function PriceFields({
   lease,
 }: {
   title: string
-  price?: Price
+  price?: Partial<Price>
   lease: boolean
 }) {
   return (
@@ -55,12 +56,14 @@ export function readPrice(f: FormData, title: string): Price {
 }
 export function PlanForm({
   source,
+  term,
   initial,
   save,
   busy,
   cancel,
 }: {
   source: Source
+  term?: Obligation
   initial?: Plan
   save: (p: Plan) => void
   busy: boolean
@@ -69,10 +72,12 @@ export function PlanForm({
   const [lease, setLease] = useState(
     initial
       ? initial.kind === 'lease'
-      : /rent|lease/i.test(source.title + ' ' + source.passages[0]?.text),
+      : term
+        ? term.kind === 'lease'
+        : /rent|lease/i.test(source.title + ' ' + source.passages[0]?.text),
   )
   const [baseline, compare] = useState(!!initial?.current)
-  const [passage, select] = useState(initial?.passage ?? source.passages[0]?.id)
+  const [passage, select] = useState(initial?.passage ?? term?.passage ?? source.passages[0]?.id)
   const [dates, update] = useState(initial?.dates ?? [])
   const [error, warn] = useState('')
   function submit(form: HTMLFormElement) {
@@ -135,7 +140,7 @@ export function PlanForm({
             placeholder="USD"
             required
             maxLength={3}
-            defaultValue={initial?.currency}
+            defaultValue={initial?.currency ?? term?.currency}
           />
         </label>
         {lease && (
@@ -147,12 +152,12 @@ export function PlanForm({
               max={600}
               name="months"
               required
-              defaultValue={initial?.months}
+              defaultValue={initial?.months ?? term?.months}
             />
           </label>
         )}
       </div>
-      <PriceFields title="Proposal" price={initial?.proposal} lease={lease} />
+      <PriceFields title="Proposal" price={initial?.proposal ?? term} lease={lease} />
       <label className="tc-check">
         <input type="checkbox" checked={baseline} onChange={(e) => compare(e.target.checked)} />
         Compare with current terms

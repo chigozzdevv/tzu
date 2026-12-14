@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { changeLimit } from '@/engine/optimize'
 import type { Run, Snapshot, Terms } from '@/engine/types'
 import type { Inspect } from '@/review/impact'
-import { margin, percent, selectedMonth, time } from '@/review/summary'
+import { margin, percent, sameTerms, selectedMonth, time } from '@/review/summary'
 import { useActivity } from '@/ui/activity'
 import { metricName, serviceName, wording } from '@/ui/format'
 
@@ -141,6 +141,7 @@ export function Offer({
   const offer = runs.at(-1) as Run
   const proposal = runs.at(-2) as Run
   const t = offer.terms
+  const identical = sameTerms(t, proposal.terms)
   const m = selectedMonth(offer, month)
   const rows = offer.rows.filter((row) => row.month === month)
   const tickets = new Map(snapshot.tickets.map((ticket) => [ticket.id, ticket]))
@@ -149,6 +150,11 @@ export function Offer({
   const evidence = (group: 'met' | 'missed') => inspect(runs.length - 1, group)
   return (
     <>
+      {identical && (
+        <p>
+          These are the proposed terms. Change a deadline, target or service to test a counteroffer.
+        </p>
+      )}
       <div className="offer-top">
         <div aria-live="polite">
           <h2>
@@ -162,10 +168,18 @@ export function Offer({
           </h2>
           <p>{margin(m, t.target)}</p>
         </div>
-        <div className="distribution" aria-hidden="true">
-          {rows.map((row) => (
-            <span key={row.id} className={row.status} />
-          ))}
+        <div
+          className={rows.length > 100 ? 'distribution totals' : 'distribution'}
+          aria-hidden="true"
+        >
+          {rows.length <= 100
+            ? rows.map((row) => <span key={row.id} className={row.status} />)
+            : (['met', 'missed', 'excluded', 'unknown', 'pending', 'scope'] as const).map(
+                (status) =>
+                  m[status] > 0 && (
+                    <span key={status} className={status} style={{ flex: m[status] }} />
+                  ),
+              )}
         </div>
         <div className="legend">
           <button type="button" className="bare" disabled={!m.met} onClick={() => evidence('met')}>
@@ -274,14 +288,19 @@ export function Offer({
           </div>
         </details>
       )}
-      <RevisedClause text={wording(t, snapshot)} original={original} />
+      {!identical && <RevisedClause text={wording(t, snapshot)} original={original} />}
       <div className="actions">
         {!locked && suggestion && (
           <button className="tc-link" type="button" onClick={() => update(suggestion)}>
             Restore suggested terms
           </button>
         )}
-        <button type="button" className="tc-primary" disabled={busy} onClick={commit}>
+        <button
+          type="button"
+          className="tc-primary"
+          disabled={busy || (!locked && identical)}
+          onClick={commit}
+        >
           {locked ? 'View decision' : 'Save counteroffer'}
           <ArrowRight size={16} />
         </button>

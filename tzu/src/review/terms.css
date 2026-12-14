@@ -41,7 +41,7 @@
   font-size: 13px;
   font-weight: 450;
 }
-.desk .comparison thead th:last-child {
+.desk .comparison thead th:last-child:nth-child(n + 3) {
   font-weight: 620;
   color: var(--accent);
 }
@@ -137,4 +137,144 @@
   .desk .budget small {
     font-size: clamp(10.5px, 3cqw, 12px);
   }
+}
+.desk .wait {
+  display: grid;
+  min-height: clamp(250px, 54vh, 520px);
+  place-items: center;
+}
+.desk .wait span {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2.5px solid #e9dfe7;
+  border-top-color: var(--accent);
+  animation: turn 0.8s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk .wait span {
+    animation: none;
+  }
+}
+.desk .scenario-note {
+  color: var(--warn);
+  margin-bottom: 9px;
+  font-size: 13px;
+}
+.desk .service-set summary,
+.desk .passages summary,
+.desk details.tc-card > summary,
+.desk details.tc-record > summary {
+  list-style: none;
+  color: var(--accent);
+  font-weight: 540;
+  cursor: pointer;
+}
+.desk summary::-webkit-details-marker {
+  display: none;
+}
+.desk .service-set small {
+  line-height: 1.4;
+  margin: 9px 0;
+  font-size: 12px;
+}
+.desk .tc-link.details-link {
+  font-size: 13px;
+}
+.desk .page-head button.back {
+  width: auto;
+  margin-inline: 0 5px;
+  font-weight: 500;
+  min-width: 32px;
+}
+.desk .page-head button.back:hover {
+  background: none;
+  text-decoration: underline;
+}
+.desk .reading .obligation {
+  align-items: flex-start;
+}
+.desk .reading .obligation > button {
+  flex: none;
+}
+.desk .reading .obligation p {
+  margin: 6px 0;
+  color: var(--ink);
+  font-size: 13px;
+}
+.desk .attribution,
+.desk .passages {
+  margin-block: 16px;
+}
+.desk .ai-finding {
+  border-left: 2px solid var(--accent);
+  padding-inline-start: 14px;
+  margin: 8px 0 22px;
+}
+.desk .ai-finding > span {
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.tc-app.desk .ai-finding p {
+  margin: 4px 0 0;
+}
+.desk .ai-problem {
+  margin-bottom: 12px;
+}
+.desk .distribution.totals {
+  display: flex;
+  overflow: hidden;
+  border-radius: 6px;
+  height: 10px;
+  gap: 1px;
+}
+.desk .distribution.totals span {
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+.desk .monitor-lead {
+  margin-bottom: 10px;
+}
+@container (max-width: 540px) {
+  .desk .page-head .details-link {
+    font-size: 12px;
+    line-height: 1.2;
+    max-width: 80px;
+    text-align: right;
+    justify-content: flex-end;
+  }
+  .desk .reading .obligation {
+    flex-wrap: wrap;
+  }
+  .desk .page-head button.back {
+    min-height: 32px;
+    font-size: 12px;
+    margin-top: -4px;
+  }
+  .desk .assessment .tc-row:has([aria-label="Review month"]) {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}
+.desk .team h3 {
+  font-size: 14px;
+}
+.desk .team {
+  border-block: 1px solid var(--line);
+  padding-block: 9px;
+}
+.desk .team .adjust {
+  margin: 0;
+}
+.desk form[hidden] {
+  display: none;
+}
+.desk details.adjust > .tc-fields {
+  margin: 8px 0 16px;
 }

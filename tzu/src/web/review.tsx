@@ -1,13 +1,16 @@
 import { ExternalLink } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Reading, useReading } from '@/review/assistant'
 import { Active, Alerts } from '@/review/monitor'
 import { Schedule } from '@/review/schedule'
 import { Service } from '@/review/service'
+import type { Obligation } from '@/shared/insights'
 import type { Effective, ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { type Client, collectResult, reviewPath } from '@/ui/client'
 import { Heading, useDesk } from '@/ui/desk'
 import { wording } from '@/ui/format'
+import { Spinner } from '@/ui/spinner'
 import type { Session } from '@/ui/types'
 import { Access } from '@/web/access'
 import { ScopeForm } from '@/web/scope'
@@ -15,8 +18,15 @@ import { ScopeForm } from '@/web/scope'
 type Props = { client: Client; review: string; run?: string; report?: string; mode?: string }
 export function Review({ client, review, run, report, mode }: Props) {
   const { items } = useDesk()
+  const [term, choose] = useState<Obligation>()
+  const [schedule, startSchedule] = useState(false)
   const [setup, configure] = useState(false)
   const [data, load] = useState<ReviewData>()
+  const reading = useReading(
+    client,
+    review,
+    !!data?.ai && !data.changed && !run && !mode && !data.watch,
+  )
   const [ready, setReady] = useState<Session>()
   const [rule, selectRule] = useState<Effective>()
   const [prior, refresh] = useState<Session>()
@@ -75,12 +85,19 @@ export function Review({ client, review, run, report, mode }: Props) {
         </button>
       </div>
     )
-  if (!data || (run && !ready && !data.changed)) return <p role="status">{message}</p>
+  if (!data || (run && !ready && !data.changed)) return <Spinner label={message} />
   const { source, canEdit, changed } = data
   const watch = items.find((r) => r.id === review)?.watch ?? data.watch
   if (!changed) {
     if (run && ready) return <Service data={data} initial={ready} report={report} />
-    if (mode === 'schedule') return <Schedule data={data} />
+    if (mode === 'schedule' || schedule)
+      return (
+        <Schedule
+          data={data}
+          term={term}
+          cancel={schedule ? () => startSchedule(false) : undefined}
+        />
+      )
     if (watch && mode === 'active') return <Active data={data} watch={watch} />
     if (watch && mode === 'alerts')
       return <Alerts title={source.title} review={review} watch={watch} />
@@ -127,19 +144,44 @@ export function Review({ client, review, run, report, mode }: Props) {
         </section>
       ) : (
         <>
-          <details
-            className="passages"
-            open={source.passages.length <= 3 && !data.runs.length && !setup}
-          >
-            <summary>Contract wording</summary>
-            {source.passages.map((p) => (
-              <blockquote key={p.id}>{p.text}</blockquote>
-            ))}
-          </details>
-          {canEdit && !watch && !setup && !prior && !rule && (
+          {data.ai && !mode && !watch && !setup && !prior && !rule && (
+            <Reading
+              data={data}
+              {...reading}
+              choose={(selected) => {
+                choose(selected)
+                if (selected.kind === 'reply' || selected.kind === 'resolution') configure(true)
+                else startSchedule(true)
+              }}
+            />
+          )}
+          {!setup && !prior && !rule && (
+            <details
+              className="passages"
+              open={!data.ai && source.passages.length <= 3 && !data.runs.length && !setup}
+            >
+              <summary>Contract wording</summary>
+              {source.passages
+                .filter((p) => p.text !== 'Embedded content requires review.')
+                .map((p) => (
+                  <blockquote key={p.id}>{p.text}</blockquote>
+                ))}
+              {source.passages.some((p) => p.text === 'Embedded content requires review.') && (
+                <small>Embedded content is outside this review.</small>
+              )}
+            </details>
+          )}
+          {canEdit && !watch && !setup && !prior && !rule && (!data.ai || mode || reading.page) && (
             <div className="tc-actions start-review">
               {data.jira && (
-                <button type="button" className="tc-primary" onClick={() => configure(true)}>
+                <button
+                  type="button"
+                  className="tc-primary"
+                  onClick={() => {
+                    choose(undefined)
+                    configure(true)
+                  }}
+                >
                   Test service levels
                 </button>
               )}
@@ -171,6 +213,14 @@ export function Review({ client, review, run, report, mode }: Props) {
           {canEdit && data.jira && (setup || prior || rule) && (
             <ScopeForm
               data={data}
+              term={term}
+              reading={reading.page}
+              cancel={() => {
+                configure(false)
+                choose(undefined)
+                refresh(undefined)
+                selectRule(undefined)
+              }}
               client={client}
               prior={prior}
               rule={rule}
@@ -179,7 +229,7 @@ export function Review({ client, review, run, report, mode }: Props) {
           )}
         </>
       )}
-      {canEdit && !!data.rules?.length && !changed && (
+      {canEdit && !setup && !prior && !!data.rules?.length && !changed && (
         <section className="tc-card">
           <h2>Confirmed terms</h2>
           {data.rules.map((entry, i) => (
@@ -222,9 +272,9 @@ export function Review({ client, review, run, report, mode }: Props) {
           )}
         </section>
       )}
-      {data.runs.length > 0 && (
+      {!setup && !prior && !rule && data.runs.length > 0 && (
         <section className="tc-card">
-          <h2>Saved runs</h2>
+          <h2>Review history</h2>
           {data.runs.map((id, i) => (
             <div className="tc-row tc-record" key={id}>
               <button
@@ -232,7 +282,7 @@ export function Review({ client, review, run, report, mode }: Props) {
                 className="tc-link"
                 onClick={() => client.navigate(reviewPath(review, id))}
               >
-                {i ? 'Earlier run ' + String(data.runs.length - i) : 'Latest run'}
+                {i ? 'Analysis ' + String(data.runs.length - i) : 'Latest analysis'}
               </button>
               {canEdit && data.jira && (
                 <button
@@ -245,7 +295,7 @@ export function Review({ client, review, run, report, mode }: Props) {
                     })
                   }
                 >
-                  Reuse mapping
+                  Review again
                 </button>
               )}
             </div>
@@ -253,7 +303,9 @@ export function Review({ client, review, run, report, mode }: Props) {
         </section>
       )}
       {error && <p role="alert">{error}</p>}
-      {canEdit && <Access client={client} review={review} installation={data.installation} />}
+      {canEdit && !setup && !prior && !rule && (
+        <Access client={client} review={review} installation={data.installation} />
+      )}
     </div>
   )
 }

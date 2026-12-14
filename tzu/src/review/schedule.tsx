@@ -4,6 +4,7 @@ import { RevisedClause } from '@/review/offer'
 import { PlanForm, PriceFields, readPrice } from '@/review/plan-form'
 import { ReportView } from '@/review/report'
 import { Tabs, useTabs } from '@/review/tabs'
+import type { Obligation } from '@/shared/insights'
 import { dateLabel, money, type Plan, type Price, planTotal } from '@/shared/portfolio'
 import type { ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
@@ -26,7 +27,15 @@ function terms(plan: Plan, price: Price) {
     '.'
   )
 }
-export function Schedule({ data }: { data: ReviewData }) {
+export function Schedule({
+  data,
+  term,
+  cancel,
+}: {
+  data: ReviewData
+  term?: Obligation
+  cancel?: () => void
+}) {
   const { client, reload, back, items } = useDesk()
   const {
     source,
@@ -64,10 +73,11 @@ export function Schedule({ data }: { data: ReviewData }) {
         ) : (
           <PlanForm
             source={source}
+            term={term}
             initial={record?.plan}
             save={(p) => task(() => submit(p))}
             busy={busy}
-            cancel={() => (record ? edit(false) : back())}
+            cancel={() => (record ? edit(false) : (cancel ?? back)())}
           />
         )}
       </>

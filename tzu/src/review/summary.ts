@@ -27,29 +27,74 @@ export function margin(m: Tally, target: number) {
       ? -extra + ' more on time needed to reach ' + goal(target) + '.'
       : extra + ' above the ' + goal(target) + ' target.'
 }
-export function recommendation(snapshot: Snapshot, proposal: Run, baseline?: Terms) {
-  const { terms, monthly } = proposal
+export function sameTerms(a: Terms, b: Terms) {
+  return (
+    a.target === b.target &&
+    a.metric === b.metric &&
+    JSON.stringify(a.calendar) === JSON.stringify(b.calendar) &&
+    a.limits.length === b.limits.length &&
+    a.limits.every((l) => b.limits.some((x) => x.service === l.service && x.minutes === l.minutes))
+  )
+}
+export function visibleRuns(runs: Run[]) {
+  const last = runs.at(-1),
+    previous = runs.at(-2)
+  return last &&
+    previous &&
+    last.terms.label === 'Counteroffer' &&
+    sameTerms(last.terms, previous.terms)
+    ? runs.slice(0, -1)
+    : runs
+}
+export function recommendation(
+  snapshot: Snapshot,
+  proposal: Run,
+  baseline?: Terms,
+  selected?: string,
+) {
+  const { terms } = proposal
+  const monthly = selected ? proposal.monthly.filter((m) => m.month === selected) : proposal.monthly
   const held = restoreCoverage(terms, baseline)
   const changedMeasure = baseline && baseline.metric !== terms.metric
   const reopened = terms.limits.filter(
     (l) => l.minutes === null && held.limits.find((x) => l.service === x.service)?.minutes,
   )
   const lead = monthly.length > 1
-  const firstGap = monthly.find((m) => m.passed === null)
+  const firstGap =
+    monthly.find((m) => m.passed === null && (m.covered || m.scope)) ??
+    monthly.find((m) => m.passed === null)
   const fail = monthly.find((m) => m.passed === false)
   const target = goal(terms.target)
   const subject = terms.metric ? 'resolution' : 'reply'
-  if (firstGap)
+  if (firstGap) {
+    const m = firstGap
+    const unknown = m.unknown + m.scope
+    const measured = m.met + m.missed
+    const details = [
+      measured ? count(m) + ' on time' : '',
+      m.missed ? m.missed + ' late' : '',
+      unknown ? unknown + ' unverified' : '',
+      m.pending ? m.pending + ' pending' : '',
+      m.excluded ? m.excluded + ' excluded' : '',
+    ].filter(Boolean)
     return {
-      title: 'Check the evidence',
+      title: m.provisional
+        ? unknown
+          ? 'Incomplete evidence'
+          : m.open
+            ? 'Month in progress'
+            : 'Check the evidence'
+        : 'No covered requests',
       detail:
-        (firstGap.provisional ? 'Provisional results' : 'No covered requests') +
+        (m.provisional ? 'Provisional results' : 'No measured results') +
         ' for ' +
-        period(firstGap.month) +
+        period(m.month) +
         '. ' +
-        (snapshot.gaps[0] ?? 'Confirm coverage and unresolved requests before deciding.'),
-      month: firstGap.month,
+        (details.length ? details.join(' · ') + '. ' : '') +
+        (snapshot.gaps[0] ?? ''),
+      month: m.month,
     }
+  }
   if (fail)
     return {
       title: 'Hold off on signing',
@@ -75,15 +120,16 @@ export function recommendation(snapshot: Snapshot, proposal: Run, baseline?: Ter
   if (reopened.length) {
     const retained = replay(snapshot, held)
     const lost = monthly.reduce((n, m) => n + m.excluded, 0)
-    const weak = retained.monthly.find((m) => m.passed !== true)
-    const m = weak ?? retained.monthly[0]
+    const observed = retained.monthly.filter((m) => !selected || m.month === selected)
+    const weak = observed.find((m) => m.passed !== true)
+    const m = weak ?? observed[0]
     if (m && lost) {
       const label = new Intl.ListFormat('en').format(
         reopened.map((l) => serviceName(l.service, snapshot)),
       )
       const covered = new Set(retained.rows.filter((r) => r.status !== 'excluded').map((r) => r.id))
       const number = proposal.rows.filter(
-        (r) => r.status === 'excluded' && covered.has(r.id),
+        (r) => (!selected || r.month === selected) && r.status === 'excluded' && covered.has(r.id),
       ).length
       const minutes = held.limits.find((x) => x.service === reopened[0]?.service)?.minutes
       const deadlines =

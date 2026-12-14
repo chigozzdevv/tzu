@@ -4,6 +4,7 @@ import type { Output } from '@/shared/invoke'
 import { Brand } from '@/ui/brand'
 import type { Client } from '@/ui/client'
 import { DeskContext } from '@/ui/desk'
+import { Spinner } from '@/ui/spinner'
 import { Home } from '@/web/home'
 import { Inbox } from '@/web/inbox'
 import { Intake } from '@/web/intake'
@@ -212,7 +213,7 @@ export function Workspace({ preview = false }: { preview?: boolean }) {
             {underlying && <Inbox />}
           </DeskContext.Provider>
         ) : (
-          <p role="status">Loading contracts…</p>
+          <Spinner label="Loading contracts" />
         )}
       </main>
     </div>

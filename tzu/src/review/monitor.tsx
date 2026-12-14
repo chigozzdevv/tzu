@@ -111,6 +111,7 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
   const [problem, warn] = useState('')
   const checked = items.find((r) => r.id === id)?.watch?.checked
   const [detail, expand] = useState(false)
+  const latest = live?.result.monthly.at(-1)
   const plan = watch.plan?.plan
   const price = watch.plan?.choice === 'revise' ? plan?.offer : plan?.proposal
   useEffect(() => {
@@ -156,7 +157,29 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           Alerts
         </button>
       </Heading>
-      <h2>Obligations</h2>
+      {watch.terms && latest ? (
+        <div className="monitor-lead">
+          <h2>
+            {latest.passed === false
+              ? 'Below target'
+              : latest.passed
+                ? 'Target met'
+                : latest.open
+                  ? 'Month in progress'
+                  : latest.provisional
+                    ? 'Incomplete evidence'
+                    : 'No covered requests'}
+          </h2>
+          <p>
+            {period(latest.month)} ·{' '}
+            {latest.rate === null ? 'No measured replies' : percent(latest.rate) + ' on time'} ·{' '}
+            {goal(watch.terms.target)} target
+          </p>
+          {live?.investigation && <small>AI assessment · {live.investigation}</small>}
+        </div>
+      ) : (
+        <h2>Obligations</h2>
+      )}
       {watch.terms && (
         <div className="obligation">
           <div>
@@ -188,7 +211,11 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
       {live && (
         <>
           <button type="button" className="tc-link" onClick={() => expand(!detail)}>
-            {detail ? 'Hide requests' : 'View requests'}
+            {detail
+              ? 'Hide requests'
+              : live.result.rows.some((r) => r.status === 'missed')
+                ? 'View late requests'
+                : 'View requests'}
           </button>
           {detail && <Evidence run={live.result} snapshot={live.snapshot} initial="missed" />}
         </>

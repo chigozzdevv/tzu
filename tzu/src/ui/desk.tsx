@@ -1,4 +1,3 @@
-import { ChevronDown, ChevronLeft } from 'lucide-react'
 import { createContext, type ReactNode, useContext } from 'react'
 import type { Entry } from '@/shared/portfolio'
 import type { Client } from '@/ui/client'
@@ -35,23 +34,19 @@ export function Heading({
   return (
     <div className="page-head">
       <button type="button" className="bare back" aria-label="Back" onClick={onBack ?? back}>
-        <ChevronLeft size={20} />
+        Back
       </button>
       <div className="page-title">
-        <h1>
-          {onTitle ? (
-            <button type="button" className="bare" onClick={onTitle}>
-              {title}
-              <ChevronDown size={16} />
-            </button>
-          ) : (
-            title
-          )}
-        </h1>
+        <h1>{title}</h1>
         {status && (
           <span className={'stage' + (status === 'Active' ? ' active' : '')}>{status}</span>
         )}
       </div>
+      {onTitle && (
+        <button type="button" className="tc-link details-link" onClick={onTitle}>
+          Contract details
+        </button>
+      )}
       {children}
     </div>
   )

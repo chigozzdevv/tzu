@@ -23,7 +23,7 @@ export function Access({
   }
   return (
     <details className="tc-card">
-      <summary>{client.local ? 'Remove review' : 'Reader access and removal'}</summary>
+      <summary>{client.local ? 'Remove review' : 'Manage review'}</summary>
       {!client.local && (
         <>
           <p>

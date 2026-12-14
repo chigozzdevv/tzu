@@ -1,15 +1,17 @@
 import { ArrowRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { availableHours, restoreCoverage, scenariosFor, suggest } from '@/engine/options'
+import { changeLimit } from '@/engine/optimize'
+import { availableHours, fits, restoreCoverage, scenariosFor, suggest } from '@/engine/options'
 import { replay } from '@/engine/replay'
 import type { Run, Terms } from '@/engine/types'
 import { buildModel } from '@/reports/model'
+import { useBrief } from '@/review/assistant'
 import { Decision, type Selection } from '@/review/decision'
 import { Evidence, type Group } from '@/review/evidence'
 import { Impact, type Inspect } from '@/review/impact'
 import { Offer } from '@/review/offer'
 import { ReportView } from '@/review/report'
-import { count, margin, recommendation, selectedMonth, time } from '@/review/summary'
+import { count, margin, recommendation, selectedMonth, time, visibleRuns } from '@/review/summary'
 import { Tabs, useTabs } from '@/review/tabs'
 import { poolMembers } from '@/shared/portfolio'
 import type { Report, ReportSettings, ReviewData } from '@/shared/review'
@@ -24,7 +26,10 @@ function options(initial: Session) {
   const { baseline, proposal, offer: recorded } = scenariosFor(scenarios)
   const restored = restoreCoverage(proposal, baseline)
   const best = suggest(snapshot, restored)
-  const suggested = { ...(best ?? restored), label: 'Counteroffer' }
+  const suggested = {
+    ...(best ?? (restored !== proposal && fits(snapshot, restored) ? restored : proposal)),
+    label: 'Counteroffer',
+  }
   const offer = recorded ?? suggested
   return { suggested, values: [...(baseline ? [baseline] : []), proposal, offer] }
 }
@@ -66,9 +71,19 @@ export function Service({
   const proposal = runs[index] as Run
   const offer = runs[index + 1] as Run
   const baseline = index ? runs[0]?.terms : undefined
+  const noOffer = visibleRuns(runs).length !== runs.length
+  const manual = settings.passage === 'manual'
+  const { finding, retry } = useBrief(
+    client,
+    review,
+    session.analysis.id,
+    !!data.ai && !dirty && !report,
+  )
+  const brief = finding?.brief
+  const [month, select] = useState(() => recommendation(snapshot, proposal, baseline).month)
   const performance = useMemo(
-    () => recommendation(snapshot, proposal, baseline),
-    [snapshot, proposal, baseline],
+    () => recommendation(snapshot, proposal, baseline, month),
+    [snapshot, proposal, baseline, month],
   )
   const staff = proposal.terms.staffing
   const capacity = staff && availableHours(staff, poolMembers(items, review))
@@ -86,7 +101,7 @@ export function Service({
             (performance.title.startsWith('The proposal meets') ? '' : ' ' + performance.detail),
         }
       : performance
-  const [month, select] = useState(lead.month)
+
   const [focus, pick] = useState<{ index: number; group?: Group; service?: string }>({ index })
   const inspect: Inspect = (index, group, service) => {
     pick({ index, group, service })
@@ -124,8 +139,9 @@ export function Service({
     mark(true)
   }
   async function persist() {
-    if (!canEdit || (!dirty && session.results.length === terms.length)) return session
-    const saved = await client.call('save', { review, snapshot: snapshot.id, scenarios: terms })
+    const scenarios = noOffer ? terms.slice(0, -1) : terms
+    if (!canEdit || (!dirty && session.results.length === scenarios.length)) return session
+    const saved = await client.call('save', { review, snapshot: snapshot.id, scenarios })
     const next = await collectResult(client, review, saved.id)
     store(next)
     savePath(reviewPath(review, saved.id))
@@ -151,12 +167,17 @@ export function Service({
     if (choice === 'defer') return 'No terms will be activated.'
     const r = choice === 'revise' ? offer : proposal
     const m = selectedMonth(r, month)
-    const clocks = r.terms.limits
-      .map(
-        (l) =>
-          serviceName(l.service, snapshot) + (l.minutes ? ' in ' + time(l.minutes) : ' excluded'),
-      )
-      .join(', ')
+    const clocks =
+      r.terms.limits.every((l) => l.minutes === r.terms.limits[0]?.minutes) &&
+      r.terms.limits.length > 2
+        ? time(r.terms.limits[0]?.minutes) + ' across ' + r.terms.limits.length + ' request types'
+        : r.terms.limits
+            .map(
+              (l) =>
+                serviceName(l.service, snapshot) +
+                (l.minutes ? ' in ' + time(l.minutes) : ' excluded'),
+            )
+            .join(', ')
     return (
       clocks +
       '. ' +
@@ -174,10 +195,20 @@ export function Service({
         ],
       },
       { heading: 'Coverage', lines: [lead.detail] },
-      { heading: 'Counteroffer', lines: [wording(offer.terms, snapshot)] },
+      ...(!noOffer ? [{ heading: 'Counteroffer', lines: [wording(offer.terms, snapshot)] }] : []),
     ]
     if (options.audience === 'Negotiation')
       sections.splice(0, 2, { heading: 'Proposed wording', lines: [original] })
+    if (brief && options.audience !== 'Negotiation')
+      sections.unshift({
+        heading: 'AI assessment',
+        lines: [options.audience === 'Executive' ? brief.executive : brief.operations],
+      })
+    if (manual)
+      sections.unshift({
+        heading: 'Manual scenario',
+        lines: ['The reviewer supplied the deadlines.'],
+      })
     if (options.audience === 'Operations')
       sections.push({
         heading: 'Evidence',
@@ -185,7 +216,7 @@ export function Service({
       })
     sections.push({
       heading: 'Monthly results',
-      lines: runs.flatMap((r) =>
+      lines: visibleRuns(runs).flatMap((r) =>
         r.monthly.map(
           (m) =>
             period(m.month) +
@@ -239,6 +270,36 @@ export function Service({
           snapshot={snapshot}
           runs={runs}
           lead={lead}
+          manual={manual}
+          insight={
+            brief ? (
+              <div className="ai-finding">
+                <span>AI assessment</span>
+                <p>{brief.impact}</p>
+                <button
+                  type="button"
+                  className="tc-link"
+                  onClick={() => {
+                    select(brief.month)
+                    inspect(index, brief.focus)
+                  }}
+                >
+                  View {period(brief.month)} evidence
+                </button>
+              </div>
+            ) : finding?.problem ? (
+              <small className="ai-problem">
+                {finding.problem}{' '}
+                <button type="button" className="tc-link" onClick={retry}>
+                  Retry
+                </button>
+              </small>
+            ) : data.ai && !dirty && !report ? (
+              <small role="status" className="ai-problem">
+                Analysing the evidence…
+              </small>
+            ) : null
+          }
           month={month}
           select={select}
           review={review}
@@ -253,6 +314,11 @@ export function Service({
       )}
       {tab === 'Evidence' && (
         <>
+          {brief && month === brief.month && focus.index === index && (
+            <p className="ai-finding">
+              <span>AI assessment</span> {brief.evidence}
+            </p>
+          )}
           <Evidence
             run={evidence}
             snapshot={snapshot}
@@ -278,26 +344,59 @@ export function Service({
         </>
       )}
       {tab === 'Counteroffer' && (
-        <Offer
-          runs={runs}
-          month={month}
-          snapshot={snapshot}
-          original={original}
-          inspect={inspect}
-          suggestion={dirty ? starting.suggested : undefined}
-          locked={locked}
-          busy={busy}
-          update={(value) => update([...terms.slice(0, -1), value])}
-          commit={() =>
-            task(async () => {
-              if (!locked) await persist()
-              go('Decision')
-            })
-          }
-        />
+        <>
+          {brief && (
+            <div className="ai-finding">
+              <span>Negotiation guidance</span>
+              <p>{brief.negotiation}</p>
+              {brief.alternative && !locked && (
+                <button
+                  className="tc-link"
+                  type="button"
+                  onClick={() => {
+                    const a = brief.alternative
+                    if (a)
+                      update([
+                        ...terms.slice(0, -1),
+                        {
+                          ...changeLimit(
+                            restoreCoverage(proposal.terms, baseline),
+                            a.service,
+                            a.minutes,
+                          ),
+                          label: 'Counteroffer',
+                        },
+                      ])
+                  }}
+                >
+                  Test {time(brief.alternative.minutes)} for{' '}
+                  {serviceName(brief.alternative.service, snapshot)}
+                </button>
+              )}
+            </div>
+          )}
+          <Offer
+            runs={runs}
+            month={month}
+            snapshot={snapshot}
+            original={original}
+            inspect={inspect}
+            suggestion={dirty ? starting.suggested : undefined}
+            locked={locked}
+            busy={busy}
+            update={(value) => update([...terms.slice(0, -1), value])}
+            commit={() =>
+              task(async () => {
+                if (!locked) await persist()
+                go('Decision')
+              })
+            }
+          />
+        </>
       )}
       {tab === 'Decision' && (
         <Decision
+          noOffer={noOffer}
           review={review}
           initial={initialChoice}
           watch={watch}

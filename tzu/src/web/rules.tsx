@@ -2,13 +2,17 @@ import { useState } from 'react'
 import { missingServices, servicesIn } from '@/engine/coverage'
 import type { Snapshot, Terms } from '@/engine/types'
 import { ClockFields } from '@/review/clock-fields'
+import type { Obligation } from '@/shared/insights'
+import type { Output } from '@/shared/invoke'
 import type { Configuration, Source } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { type Client, saveRun } from '@/ui/client'
-import { goal, serviceName, timestamp } from '@/ui/format'
+import { serviceName, timestamp } from '@/ui/format'
 import { TermCard } from '@/ui/terms'
 
 type Props = {
+  term?: Obligation
+  context?: Output<'match'>
   client: Client
   review: string
   snapshot: Snapshot
@@ -17,17 +21,43 @@ type Props = {
   previous?: Terms
   reset: () => void
 }
-export function Rules({ client, review, snapshot, source, settings, previous, reset }: Props) {
+export function Rules({
+  term,
+  context,
+  client,
+  review,
+  snapshot,
+  source,
+  settings,
+  previous,
+  reset,
+}: Props) {
   const clause = source.passages.find((p) => p.id === settings.passage)
+  const mapped = context?.mapping?.matches
   const services = servicesIn(snapshot)
   const added = previous ? missingServices(services, previous) : []
   const [using, enable] = useState(!!previous)
   const [proposal, setProposal] = useState<Terms>(() => ({
     label: clause ? 'Proposed terms' : 'Manual scenario',
-    target: clause?.target ?? 9500,
-    ...(clause?.metric ? { metric: clause.metric } : {}),
-    ...(clause?.workHours ? { calendar: { start: 540, end: 1020, holidays: [] } } : {}),
-    limits: services.map((service) => ({ service, minutes: clause?.minutes ?? 120 })),
+    target: (term ? term.target : clause?.target) ?? -1,
+    ...(term
+      ? term.kind === 'resolution'
+        ? { metric: 'resolution' as const }
+        : {}
+      : clause?.metric
+        ? { metric: clause.metric }
+        : {}),
+    ...(term?.working || clause?.workHours
+      ? { calendar: { start: 540, end: 1020, holidays: [] } }
+      : {}),
+    limits: services.map((service) => ({
+      service,
+      minutes: mapped
+        ? (mapped.find((m) => m.service === service)?.minutes ?? 0)
+        : term
+          ? (term.minutes ?? 0)
+          : (clause?.minutes ?? 0),
+    })),
   }))
   const [baseline, setBaseline] = useState<Terms>(() =>
     settings.effective && previous
@@ -43,10 +73,12 @@ export function Rules({ client, review, snapshot, source, settings, previous, re
   )
   const { task, error, busy } = useActivity()
   const unknown = snapshot.tickets.filter((t) => !t.service || t.uncertainCustomer).length
-  const blocked = services.length === 0 || services.length > 20
-  const locked =
-    using && (baseline.limits.length > 20 || (!!settings.effective && added.length > 0))
-  const incomplete = using && baseline.limits.some((limit) => limit.minutes === 0)
+  const blocked = services.length === 0
+  const locked = using && !!settings.effective && added.length > 0
+  const incomplete =
+    (using && (baseline.target < 0 || baseline.limits.some((limit) => limit.minutes === 0))) ||
+    proposal.target < 0 ||
+    proposal.limits.some((l) => l.minutes === 0)
   return (
     <section className="tc-card">
       <div className="tc-row">
@@ -60,31 +92,28 @@ export function Rules({ client, review, snapshot, source, settings, previous, re
         {snapshot.tickets.length === 1 ? 'request' : 'requests'} · {unknown} uncertain · cutoff{' '}
         {timestamp(snapshot.cutoff, snapshot.zone)} {snapshot.zone}
       </p>
-      <p>
-        Request preview ·{' '}
-        {snapshot.tickets
-          .slice(0, 5)
-          .map((t) => t.key + ' (' + serviceName(t.service, snapshot) + ')')
-          .join(', ')}
-      </p>
-      {clause && (
-        <blockquote>
-          {clause.location} · {clause.text}
-        </blockquote>
+      {clause && <blockquote>{term?.quote ?? clause.text}</blockquote>}
+      {context?.problem && <p>{context.problem}</p>}
+      {context?.mapping?.question && <p>{context.mapping.question}</p>}
+      {mapped && mapped.length > 0 && (
+        <details className="adjust">
+          <summary>AI service matches</summary>
+          {mapped.map((m) => (
+            <p key={m.service}>
+              <strong>{serviceName(m.service, snapshot)}</strong> {m.reason}
+            </p>
+          ))}
+        </details>
       )}
       {blocked ? (
-        <p role="alert">Use a narrower window with 1 to 20 verified services.</p>
+        <p role="alert">
+          No verified service was found. Check the request type or customer selection.
+        </p>
       ) : (
         <>
-          <p>
-            {clause?.minutes ? 'Suggested from this passage' : 'Editable starting value'} ·{' '}
-            {clause?.minutes ?? 120} minutes.{' '}
-            {clause?.target !== undefined ? 'Parsed target' : 'Editable target'} ·{' '}
-            {goal(clause?.target ?? 9500)}.{' '}
-            {clause?.workHours
-              ? 'Confirm working hours, holidays and time zone before replay.'
-              : 'Verify every service before replay.'}
-          </p>
+          {(term ? term.target === undefined : clause?.target === undefined) && (
+            <p>Enter a monthly target for this test.</p>
+          )}
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -101,7 +130,7 @@ export function Rules({ client, review, snapshot, source, settings, previous, re
                 checked={using}
                 onChange={(e) => enable(e.target.checked)}
               />
-              {previous ? 'Compare with saved terms' : 'Enter a manual baseline to compare'}
+              {previous ? 'Compare with saved terms' : 'Compare with current terms'}
             </label>
             <ClockFields terms={proposal} edit={setProposal} />
             {using && !previous && (
@@ -114,10 +143,8 @@ export function Rules({ client, review, snapshot, source, settings, previous, re
               <p role="status">
                 The saved terms have no rule for {added.join(', ')}.{' '}
                 {settings.effective
-                  ? 'Effective terms are fixed. Use Reuse mapping to test a separate baseline.'
-                  : locked
-                    ? 'This comparison exceeds 20 services. Narrow the window or start a new baseline.'
-                    : 'Enter a baseline deadline for each new service or clear Cover to explicitly exclude it.'}
+                  ? 'Effective terms are fixed. Start a separate comparison to change the baseline.'
+                  : 'Enter a baseline deadline for each new service or clear Cover to explicitly exclude it.'}
               </p>
             )}
             <div className="tc-two">

@@ -3,7 +3,7 @@ import { analyze } from '@/agent/analysis'
 import { plan } from '@/agent/chat'
 import { interpretSource, matchServices } from '@/agent/read'
 import { collect } from '@/evidence/collect'
-import { examples, probe } from '@/evidence/probe'
+import { authors, examples, probe } from '@/evidence/probe'
 import { getPage } from '@/integrations/confluence/page'
 import { discover } from '@/integrations/confluence/search'
 import { confirmPlan, getLive, readAlerts, savePlan, updatePolicy } from '@/monitor/store'
@@ -67,6 +67,7 @@ export const handler = makeResolver<Bridge>({
   plan: route('plan', savePlan),
   confirmPlan: route('confirmPlan', confirmPlan),
   find: route('find', (_, p) => discover(p.query)),
+  authors: route('authors', authors),
   examples: route('examples', examples),
   probe: route('probe', probe),
   preview: route('preview', (_, p) => getPage(p.page)),

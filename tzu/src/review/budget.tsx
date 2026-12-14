@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { availableHours, costGap, monthlyCost } from '@/engine/options'
 import type { Run, Staffing, Terms } from '@/engine/types'
+import { visibleRuns } from '@/review/summary'
 import { money, poolMembers } from '@/shared/portfolio'
 import { useDesk } from '@/ui/desk'
 
@@ -23,7 +24,7 @@ export function costCell(staff?: Staffing, base?: Staffing, first = false) {
   )
 }
 export function Budget({
-  runs,
+  runs: all,
   update,
   review,
   fixedBaseline,
@@ -36,12 +37,13 @@ export function Budget({
   locked: boolean
 }) {
   const { items } = useDesk()
+  const runs = visibleRuns(all)
   const options = runs.map((r) => r.terms.staffing)
   const basis = options.find(Boolean)
   const [edit, set] = useState(!basis)
   const proposal = options.at(-2),
     offer = options.at(-1)
-  const gap = costGap(offer, proposal)
+  const gap = runs.length === all.length ? costGap(offer, proposal) : null
   const peers = poolMembers(items, review)
   const [error, warn] = useState('')
   function apply(form: HTMLFormElement) {
@@ -71,7 +73,9 @@ export function Budget({
             },
           },
     )
-    update(data)
+    const next = data.at(-1)
+    if (!next) return
+    update(runs.length === all.length ? data : [...data, { ...next, label: 'Counteroffer' }])
     set(false)
     warn('')
   }

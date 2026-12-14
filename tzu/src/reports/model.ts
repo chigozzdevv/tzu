@@ -77,6 +77,11 @@ export function buildModel(data: Ready, report: Report) {
         ? [summary, provenance, terms]
         : [provenance, summary, terms]
   if (report.insight) sections.unshift({ heading: 'AI assessment', lines: [report.insight] })
+  if (analysis.settings.passage === 'manual')
+    sections.unshift({
+      heading: 'Manual scenario',
+      lines: ['A reviewer supplied the tested deadlines.'],
+    })
   const decision = report.decision
   if (decision && audience !== 'Negotiation') {
     const selected = results[decision.selected]

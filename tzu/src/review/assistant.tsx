@@ -1,0 +1,139 @@
+import { useEffect, useState } from 'react'
+import { time } from '@/review/summary'
+import type { Finding, Obligation, PageReading } from '@/shared/insights'
+import type { ReviewData } from '@/shared/review'
+import type { Client } from '@/ui/client'
+import { goal } from '@/ui/format'
+import { Spinner } from '@/ui/spinner'
+
+export function useReading(client: Client, id: string, enabled: boolean) {
+  const [page, show] = useState<PageReading>()
+  const [attempt, retry] = useState(0)
+  useEffect(() => {
+    if (!enabled) return
+    let live = true
+    async function read() {
+      if (attempt > 0) show(undefined)
+      let offset = 0
+      const merged: PageReading = { projects: [] }
+      for (;;) {
+        const part = await client.call('interpret', { review: id, offset })
+        if (!live) return
+        if (offset === 0) merged.projects = part.projects
+        if (part.problem) {
+          merged.problem = part.problem
+          break
+        }
+        if (part.reading) {
+          if (!merged.reading) merged.reading = part.reading
+          else {
+            merged.reading.terms.push(...part.reading.terms)
+            merged.reading.customer ??= part.reading.customer
+          }
+        }
+        if (!part.next || part.next <= offset) break
+        offset = part.next
+      }
+      show(merged)
+    }
+    void read().catch(() => {
+      if (live) show({ projects: [], problem: 'AI could not finish reading this document.' })
+    })
+    return () => {
+      live = false
+    }
+  }, [client, id, enabled, attempt])
+  return { page, retry: () => retry((a) => a + 1) }
+}
+export function useBrief(client: Client, review: string, run: string, enabled: boolean) {
+  const [finding, show] = useState<Finding & { id: string }>()
+  const [attempt, retry] = useState(0)
+  useEffect(() => {
+    if (!enabled) return
+    let live = true
+    if (attempt > 0) show(undefined)
+    client
+      .call('analyze', { review, run })
+      .then((f) => {
+        if (live) show({ ...f, id: run })
+      })
+      .catch(() => {
+        if (live) show({ problem: 'AI could not finish the analysis.', id: run })
+      })
+    return () => {
+      live = false
+    }
+  }, [client, review, run, enabled, attempt])
+  return {
+    finding: enabled && finding?.id === run ? finding : undefined,
+    retry: () => retry((i) => i + 1),
+  }
+}
+
+export function Reading({
+  data,
+  page,
+  retry,
+  choose,
+}: {
+  data: ReviewData
+  page?: PageReading
+  retry: () => void
+  choose: (term: Obligation) => void
+}) {
+  if (!page) return <Spinner label="Reading the contract" />
+  const reading = page.reading
+  return (
+    <div className="reading">
+      {page.problem && (
+        <p role="status">
+          {page.problem}{' '}
+          <button className="tc-link" type="button" onClick={retry}>
+            Try again
+          </button>
+        </p>
+      )}
+      {reading && (
+        <>
+          <h2>{reading.terms.length ? 'Contract obligations' : 'No commitment identified'}</h2>
+          <p>{reading.summary}</p>
+          {reading.terms.map((t, i) => {
+            const timing = t.kind === 'resolution' || t.kind === 'reply'
+            const supported = timing ? data.jira : t.kind !== 'other'
+            return (
+              <div className="obligation" key={t.passage + String(i)}>
+                <div>
+                  <strong>{t.subject}</strong>
+                  {timing && (
+                    <small>
+                      {[
+                        t.kind === 'reply' ? 'First reply' : 'Resolution',
+                        t.minutes ? time(t.minutes) : '',
+                        t.working ? 'Business hours' : '',
+                        t.target !== undefined ? goal(t.target) : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </small>
+                  )}
+                  <p>{t.quote}</p>
+                  {t.question && <small>{t.question}</small>}
+                </div>
+                {supported ? (
+                  <button type="button" onClick={() => choose(t)}>
+                    {timing ? 'Test in Jira' : 'Review dates'}
+                  </button>
+                ) : (
+                  <small>Needs review</small>
+                )}
+              </div>
+            )
+          })}
+          <small className="attribution">
+            AI interpretation · Confirm against the original wording.
+          </small>
+        </>
+      )}
+    </div>
+  )
+}

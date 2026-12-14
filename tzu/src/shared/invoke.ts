@@ -51,6 +51,10 @@ export type Api = {
   }) => PlanRecord
   confirmPlan: (input: { review: string; id: string; enrollment: Enrollment }) => Watch
   find: (input: { query: string }) => Discovery[]
+  authors: (input: {
+    review: string
+    project: string
+  }) => { id: string; name: string; automated: boolean }[]
   examples: (input: { review: string; project?: string }) => { key: string; created: number }[]
   probe: (input: { review: string; key: string }) => {
     key: string

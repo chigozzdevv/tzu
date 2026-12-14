@@ -67,8 +67,7 @@ export const scenario = z
     staffing: staffing.optional(),
     limits: z
       .array(z.strictObject({ service: label, minutes: z.int().min(1).max(525600).nullable() }))
-      .min(1)
-      .max(20),
+      .min(1),
     target: z.int().min(0).max(10000),
   })
   .refine(
@@ -122,6 +121,7 @@ export const schemas = {
       page: z.strictObject({ id: page, version: z.int().positive() }).optional(),
     })
     .refine((d) => d.documents.reduce((n, entry) => n + entry.text.length, 0) <= 120000),
+  authors: z.strictObject({ ...ref, project }),
   examples: z.strictObject({ ...ref, project: project.optional() }),
   probe: z.strictObject({ ...ref, key: ticketKey }),
   preview: z.strictObject({ page }),

@@ -10,8 +10,25 @@ type Props = {
   reset?: () => void
 }
 export function TermCard({ value, onEdit, reset, snapshot }: Props) {
+  const uniform = value.limits.every((l) => l.minutes === value.limits[0]?.minutes)
   return (
     <div className="tc-rule">
+      {onEdit && value.limits.length > 2 && (
+        <label>
+          Set all deadlines (minutes)
+          <input
+            type="number"
+            min="1"
+            max="525600"
+            placeholder={uniform ? String(value.limits[0]?.minutes || '') : 'Mixed'}
+            onChange={(e) => {
+              const n = e.target.valueAsNumber
+              if (Number.isSafeInteger(n) && n > 0 && n <= 525600)
+                onEdit({ ...value, limits: value.limits.map((l) => ({ ...l, minutes: n })) })
+            }}
+          />
+        </label>
+      )}
       <div className="tc-row">
         <h3>{value.label}</h3>
         {reset ? (
@@ -51,7 +68,7 @@ export function TermCard({ value, onEdit, reset, snapshot }: Props) {
                   type="checkbox"
                   checked={l.minutes !== null}
                   onChange={(e) =>
-                    onEdit(changeLimit(value, l.service, e.target.checked ? 240 : null))
+                    onEdit(changeLimit(value, l.service, e.target.checked ? 0 : null))
                   }
                   aria-label={'Cover ' + serviceName(l.service, snapshot)}
                 />
@@ -74,9 +91,12 @@ export function TermCard({ value, onEdit, reset, snapshot }: Props) {
               required
               min="0"
               max="100"
-              value={value.target / 100}
+              value={value.target < 0 ? '' : value.target / 100}
               onChange={(e) =>
-                onEdit({ ...value, target: Math.round(Number(e.target.value) * 100) })
+                onEdit({
+                  ...value,
+                  target: e.target.value === '' ? -1 : Math.round(e.target.valueAsNumber * 100),
+                })
               }
             />
             %

@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, ExternalLink, Search } from 'lucide-react'
+import { ExternalLink, Search } from 'lucide-react'
 import { useState } from 'react'
 import {
   type Outcome,
@@ -150,7 +150,7 @@ export function Evidence({
                   aria-label="Previous tickets"
                   onClick={() => focus(start - 4)}
                 >
-                  <ChevronLeft size={16} />
+                  Previous
                 </button>
                 {start + 1}–{Math.min(start + 4, matches.length)} of {matches.length}
                 <button
@@ -160,7 +160,7 @@ export function Evidence({
                   aria-label="Next tickets"
                   onClick={() => focus(start + 4)}
                 >
-                  <ChevronRight size={16} />
+                  Next
                 </button>
               </div>
             )}

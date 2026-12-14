@@ -1,8 +1,9 @@
 import { ArrowRight } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { Run, Snapshot, Terms } from '@/engine/types'
 import { Budget, costCell } from '@/review/budget'
 import type { Group } from '@/review/evidence'
-import { count, percent, selectedMonth, time } from '@/review/summary'
+import { count, percent, selectedMonth, time, visibleRuns } from '@/review/summary'
 import { clockName, goal, metricName, period, serviceName } from '@/ui/format'
 
 export type Inspect = (index: number, group?: Group, service?: string) => void
@@ -13,8 +14,21 @@ type TableProps = {
   inspect?: Inspect
   hideCosts?: boolean
 }
-export function Comparison({ runs, month, inspect, hideCosts, snapshot }: TableProps) {
+export function Comparison({ runs: all, month, inspect, hideCosts, snapshot }: TableProps) {
+  const runs = visibleRuns(all)
   const services = Array.from(new Set(runs.flatMap((r) => r.terms.limits.map((l) => l.service))))
+  const groups = new Map<string, string[]>()
+  for (const service of services) {
+    const key = JSON.stringify(
+      runs.map(
+        (r) =>
+          r.terms.limits.find((l) => l.service === service)?.minutes ??
+          (r.terms.limits.some((l) => l.service === service) ? null : -1),
+      ),
+    )
+    groups.set(key, [...(groups.get(key) ?? []), service])
+  }
+  const hasBaseline = runs[0]?.terms.label === 'Current'
   const mixed = runs.some((r) => r.terms.metric !== runs[0]?.terms.metric)
   const same = runs.every((r) => r.terms.target === runs[0]?.terms.target)
   const costs = runs.some((r) => r.terms.staffing) && !hideCosts
@@ -37,32 +51,46 @@ export function Comparison({ runs, month, inspect, hideCosts, snapshot }: TableP
             ))}
           </tr>
         )}
-        {services.map((service) => (
-          <tr key={service}>
-            <th>
-              {serviceName(service, snapshot)}{' '}
-              {!mixed && (runs[0]?.terms.metric ? 'resolution' : 'reply')}
-            </th>
-            {runs.map(({ terms: t }, i) => {
-              const minutes = t.limits.find((x) => x.service === service)?.minutes
-              return (
-                <td key={t.label} className={minutes === null ? 'attention' : ''}>
-                  {inspect && minutes === null ? (
-                    <button
-                      className="bare"
-                      type="button"
-                      onClick={() => inspect(i, 'excluded', service)}
-                    >
-                      Excluded
-                    </button>
-                  ) : (
-                    time(minutes)
-                  )}
-                </td>
-              )
-            })}
-          </tr>
-        ))}
+        {[...groups.values()].map((members) => {
+          const service = members[0] as string
+          return (
+            <tr key={service}>
+              <th>
+                {members.length === 1 ? (
+                  serviceName(service, snapshot)
+                ) : (
+                  <details className="service-set">
+                    <summary>{members.length} request types</summary>
+                    {members.map((id) => (
+                      <small key={id}>{serviceName(id, snapshot)}</small>
+                    ))}
+                  </details>
+                )}
+                {!mixed && runs[0] && <small>{metricName(runs[0].terms)} deadline</small>}
+              </th>
+              {runs.map(({ terms: t }, i) => {
+                const minutes = t.limits.find((x) => x.service === service)?.minutes
+                return (
+                  <td key={t.label} className={minutes === null ? 'attention' : ''}>
+                    {inspect && minutes === null ? (
+                      <button
+                        className="bare"
+                        type="button"
+                        onClick={() =>
+                          inspect(i, 'excluded', members.length === 1 ? service : undefined)
+                        }
+                      >
+                        Excluded
+                      </button>
+                    ) : (
+                      time(minutes)
+                    )}
+                  </td>
+                )
+              })}
+            </tr>
+          )
+        })}
         {runs.some((r) => r.terms.calendar) && (
           <tr>
             <th>Clock</th>
@@ -119,8 +147,8 @@ export function Comparison({ runs, month, inspect, hideCosts, snapshot }: TableP
               <td key={r.terms.label}>
                 {costCell(
                   r.terms.staffing,
-                  runs.length === 3 ? runs[0]?.terms.staffing : undefined,
-                  i === 0 && runs.length === 3,
+                  hasBaseline ? runs[0]?.terms.staffing : undefined,
+                  i === 0 && hasBaseline,
                 )}
               </td>
             ))}
@@ -137,6 +165,8 @@ export function Impact({
   locked,
   fixedBaseline,
   lead,
+  insight,
+  manual,
   month,
   select,
   inspect,
@@ -148,6 +178,8 @@ export function Impact({
   review: string
   locked: boolean
   fixedBaseline: boolean
+  insight?: ReactNode
+  manual?: boolean
   lead: { title: string; detail: string }
   month: string
   select: (m: string) => void
@@ -160,6 +192,9 @@ export function Impact({
   const proposal = runs.length - 2
   return (
     <>
+      {manual && (
+        <small className="scenario-note">Manual scenario · Deadlines entered by the reviewer</small>
+      )}
       <div className="tc-row">
         <h2>{lead.title}</h2>
         {first.monthly.length > 1 && (
@@ -173,6 +208,7 @@ export function Impact({
         )}
       </div>
       <p className="takeaway">{lead.detail}</p>
+      {insight}
       <Comparison snapshot={snapshot} runs={runs} month={month} inspect={inspect} />
       <div className="actions impact-actions">
         <Budget
@@ -187,7 +223,11 @@ export function Impact({
           className="tc-primary"
           onClick={locked ? () => inspect(proposal) : edit}
         >
-          {locked ? 'View evidence' : 'Edit counteroffer'}
+          {locked
+            ? 'View evidence'
+            : visibleRuns(runs).length === runs.length
+              ? 'Edit counteroffer'
+              : 'Create counteroffer'}
           <ArrowRight size={16} />
         </button>
       </div>

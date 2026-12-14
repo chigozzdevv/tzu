@@ -34,12 +34,23 @@ export const clockName = (t: Terms) =>
       hour(t.calendar.end) +
       (t.calendar.holidays.length ? ' excluding ' + t.calendar.holidays.join(', ') : '')
     : '24/7'
+const indices = new WeakMap<Snapshot, Map<string, string>>()
 export function serviceName(id: string | null | undefined, snapshot?: Snapshot) {
   if (!id) return 'Unknown service'
-  const name = snapshot?.tickets.find((t) => t.service === id && t.serviceName)?.serviceName
-  if (!name) return /^\d+$/.test(id) ? 'Service ' + id : id
-  const collision = snapshot?.tickets.some((t) => t.service !== id && t.serviceName === name)
-  return collision ? name + ' (' + id + ')' : name
+  let labels = snapshot && indices.get(snapshot)
+  if (snapshot && !labels) {
+    labels = new Map()
+    const byName = new Map<string, Set<string>>()
+    for (const t of snapshot.tickets) {
+      if (!t.service || !t.serviceName) continue
+      if (!byName.has(t.serviceName)) byName.set(t.serviceName, new Set())
+      byName.get(t.serviceName)?.add(t.service)
+    }
+    for (const [name, ids] of byName)
+      for (const key of ids) labels.set(key, ids.size > 1 ? name + ' (' + key + ')' : name)
+    indices.set(snapshot, labels)
+  }
+  return labels?.get(id) ?? (/^\d+$/.test(id) ? 'Service ' + id : id)
 }
 export const wording = (t: Terms, snapshot?: Snapshot) => {
   const requirement =
@@ -48,8 +59,12 @@ export const wording = (t: Terms, snapshot?: Snapshot) => {
     minutes % 60
       ? minutes + (minutes === 1 ? ' minute' : ' minutes')
       : minutes / 60 + (minutes === 60 ? ' hour' : ' hours')
-  const deadlines = t.limits.flatMap((l) =>
-    l.minutes ? [format(l.minutes) + ' for ' + serviceName(l.service, snapshot)] : [],
+  const groups = new Map<number, string[]>()
+  for (const l of t.limits)
+    if (l.minutes)
+      groups.set(l.minutes, [...(groups.get(l.minutes) ?? []), serviceName(l.service, snapshot)])
+  const deadlines = [...groups].map(
+    ([minutes, services]) => format(minutes) + ' for ' + new Intl.ListFormat('en').format(services),
   )
   const excluded = t.limits
     .filter((l) => l.minutes === null)
