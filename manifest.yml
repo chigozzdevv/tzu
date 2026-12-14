@@ -45,6 +45,10 @@ modules:
             statusCode: 403
             contentType: application/json
             body: '{"accepted":false}'
+          - key: retry
+            statusCode: 503
+            contentType: application/json
+            body: '{"accepted":false}'
   scheduledTrigger:
     - key: privacy-cleanup
       function: privacy

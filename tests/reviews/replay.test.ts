@@ -1833,10 +1833,16 @@ it('accepts signed aggregate receipts only from the active connection and limits
   expect(() => signed(extra, target, privateKey)).toThrow()
   expect(() => signed(data, target, generateKeyPairSync('ed25519').privateKey)).toThrow()
   expect(await post(body)).toMatchObject({ outputKey: 'accepted' })
+  const stored = db.get(keyFor(review, 'operations')) as {
+    receipts: { data: Record<string, unknown> }[]
+  }
+  for (const item of stored.receipts)
+    item.data = Object.fromEntries(Object.entries(item.data).reverse())
   expect(await post(body)).toMatchObject({ outputKey: 'accepted' })
   expect(await post(signed(data, target, privateKey, issued - 1))).toEqual(rejected)
   expect(await post(signed({ ...data, gross: 1 }, target, privateKey, issued))).toEqual(rejected)
   expect((await ok('readFeed', { review }))?.receipts).toEqual([{ issued, data }])
+  let firstDelivery: string | undefined
   await send(
     { source: 'timesheet', month: data.month, count: 2, hours: 12.5 },
     target,
@@ -1845,6 +1851,11 @@ it('accepts signed aggregate receipts only from the active connection and limits
       expect(url).toBe(target.endpoint)
       expect(req?.redirect).toBe('error')
       expect(await post(String(req?.body))).toMatchObject({ outputKey: 'accepted' })
+      if (!firstDelivery) {
+        firstDelivery = String(req?.body)
+        return Response.json({ accepted: false }, { status: 503 })
+      }
+      expect(String(req?.body)).toBe(firstDelivery)
       return Response.json({ accepted: true })
     },
   )

@@ -6,6 +6,7 @@ import { ReviewError } from '@/server/errors'
 import type { Input } from '@/shared/invoke'
 import { delivery, envelope, type Feed, pairing, type Receipt } from '@/shared/operations'
 import type { Review } from '@/shared/review'
+import { digest } from '@/storage/digest'
 import { serialized } from '@/storage/lock'
 import { day, keyFor, ttl } from '@/storage/records'
 
@@ -69,10 +70,12 @@ const denied = { outputKey: 'rejected' }
 const ok = { outputKey: 'accepted' }
 export async function ingest({ method, body }: Pick<WebTriggerRequest, 'method' | 'body'>) {
   if (method !== 'POST' || typeof body !== 'string' || body.length > 2048) return denied
+  let validated = false
   try {
     const { payload, signature } = envelope.parse(JSON.parse(body))
     const { review, connection, issued, data } = delivery.parse(JSON.parse(payload))
     if (Math.abs(Date.now() - issued) > 300000) return denied
+    validated = true
     const current = await kvs.get<Connection>(location(review))
     if (
       !current ||
@@ -99,9 +102,7 @@ export async function ingest({ method, body }: Pick<WebTriggerRequest, 'method' 
         return denied
       const last = latest.receipts.find((r) => r.data.source === data.source)
       if (last && last.issued >= issued)
-        return last.issued === issued && JSON.stringify(last.data) === JSON.stringify(data)
-          ? ok
-          : denied
+        return last.issued === issued && digest(last.data) === digest(data) ? ok : denied
       const receipts = [
         { issued, data },
         ...latest.receipts.filter(
@@ -112,6 +113,6 @@ export async function ingest({ method, body }: Pick<WebTriggerRequest, 'method' 
       return ok
     })
   } catch {
-    return denied
+    return validated ? { outputKey: 'retry' } : denied
   }
 }

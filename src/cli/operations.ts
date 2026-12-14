@@ -25,17 +25,23 @@ export function signed(data: SourceData, config: Pairing, key: KeyObject, issued
 }
 export async function send(data: SourceData, config: Pairing, key: KeyObject, call: Call = fetch) {
   const body = signed(data, config, key)
-  const response = await call(config.endpoint, {
-    method: 'POST',
-    redirect: 'error',
-    signal: AbortSignal.timeout(30000),
-    headers: { 'Content-Type': 'application/json' },
-    body,
-  })
-  assert(
-    response.status === 200 && (await response.json()).accepted === true,
-    'Tzu did not accept these totals. Check the connection and clock.',
-  )
+  for (const delay of [0, 500, 1500]) {
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
+    const response = await call(config.endpoint, {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(30000),
+      headers: { 'Content-Type': 'application/json' },
+      body,
+    }).catch(() => undefined)
+    if (!response || response.status === 429 || response.status >= 500) continue
+    assert(
+      response.status === 200 && (await response.json()).accepted === true,
+      'Tzu did not accept these totals. Check the connection and clock.',
+    )
+    return
+  }
+  throw new InputError('Delivery could not be confirmed. Refresh totals before trying again.')
 }
 async function run(args: string[], env: NodeJS.ProcessEnv) {
   const [source, month, flag] = args
