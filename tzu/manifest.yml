@@ -13,6 +13,7 @@ modules:
       resource: shell
       render: native
       title: Tzu Contracts
+      icon: resource:brand;tzu-icon.svg
       resolver:
         function: resolver
   confluence:contentAction:
@@ -55,6 +56,7 @@ modules:
   rovo:agent:
     - key: tzu-negotiator
       name: Tzu Contracts
+      icon: resource:brand;tzu-icon.svg
       description: Explain first-reply coverage and prepare a private negotiation brief.
       prompt: resource:agent-files;prompt.txt
       actions: [ read_contract, gather_context, simulate, optimize, generate_report ]
@@ -145,6 +147,8 @@ modules:
           type: string
           required: true
 resources:
+  - key: brand
+    path: src/brand
   - key: shell
     path: src/app/shell.tsx
   - key: page-action

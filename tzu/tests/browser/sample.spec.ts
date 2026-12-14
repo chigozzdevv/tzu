@@ -4,6 +4,11 @@ import { expect, test } from '@playwright/test'
 test('trace the exclusions and new misses back to events', async ({ page }, info) => {
   await page.goto('/')
   await expect(page.getByText('97.8%', { exact: true })).toBeVisible()
+  const logo = page.getByRole('img', { name: 'Tzu Contracts' })
+  await expect(logo).toBeVisible()
+  await expect
+    .poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0)
   await page.screenshot({ path: info.outputPath('desktop.png'), fullPage: true })
   await page.getByRole('button', { name: 'Draft, 10 Excluded' }).click()
   await expect(page.getByRole('heading', { name: 'Requests (10)' })).toBeVisible()

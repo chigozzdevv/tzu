@@ -1,12 +1,13 @@
 @import "@fontsource-variable/inter/index.css";
 
 .tc-app {
-  --ink: #142c28;
-  --green: #006454;
-  --sub: #556860;
-  --line: #dce4df;
-  --paper: #f6f8f6;
-  --mint: #e4f3eb;
+  --ink: #17171a;
+  --accent: #781c38;
+  --accent-soft: #faf4f6;
+  --sub: #5f5f66;
+  --line: #dedee1;
+  --paper: #fff;
+  --shade: #f7f7f8;
   font:
     14px / 1.48 "Inter Variable",
     Arial,
@@ -69,7 +70,7 @@
   line-height: 1.35;
   max-width: 100%;
   margin: 0;
-  border: 1px solid #c7d4ce;
+  border: 1px solid #a1a1a8;
   background: white;
   color: var(--ink);
   padding: 8px 11px;
@@ -79,7 +80,7 @@
   cursor: pointer;
 }
 .tc-app :is(input, textarea, select):focus {
-  outline: 2px solid #008771;
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 .tc-app :focus-visible {
@@ -104,26 +105,26 @@
 }
 .tc-app button:where(:enabled):hover,
 .tc-app button[aria-pressed="true"] {
-  background: var(--mint);
-  border-color: #9bbcac;
+  background: var(--accent-soft);
+  border-color: #b99ba4;
 }
 .tc-app button:disabled {
   opacity: 0.52;
   cursor: default;
 }
 .tc-app .tc-primary {
-  background: var(--green);
+  background: var(--accent);
   color: white;
   border-color: transparent;
   padding-inline: 16px;
 }
 .tc-app .tc-primary:enabled:hover {
-  background: #004b3f;
+  background: #65182f;
 }
 .tc-app .tc-link {
   padding: 0;
   min-height: 24px;
-  color: var(--green);
+  color: var(--accent);
   background: transparent;
   border: none;
 }
@@ -156,12 +157,12 @@
   gap: 8px;
 }
 .tc-app input[type="checkbox"] {
-  accent-color: var(--green);
+  accent-color: var(--accent);
   width: 16px;
   height: 16px;
 }
 .tc-app summary {
-  color: var(--green);
+  color: var(--accent);
   font-weight: 550;
   font-size: 13px;
   padding: 5px 0;
@@ -170,7 +171,7 @@
   margin: 18px 0;
   padding: 13px 18px;
   background: var(--paper);
-  border-left: 3px solid #60a995;
+  border-left: 3px solid var(--accent);
   line-height: 1.65;
 }
 .tc-app :is(.tc-fields, .tc-two, .tc-reports, .tc-evidence) {
@@ -185,8 +186,7 @@
 .tc-row,
 .tc-actions,
 .tc-search,
-.tc-crumb,
-.tc-brand {
+.tc-crumb {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -207,7 +207,7 @@
   background: white;
   border: 1px solid var(--line);
   border-radius: 15px;
-  box-shadow: 0 2px 3px #15392b04;
+  box-shadow: 0 2px 3px #17171a04;
   padding: clamp(16px, 2.1vw, 25px);
   min-width: 0;
 }
@@ -235,8 +235,8 @@
   color: #9b3311;
 }
 .tc-app .tc-notes:has([role="status"]:only-child) {
-  background: var(--mint);
-  color: var(--green);
+  background: #e4f3eb;
+  color: #006454;
 }
 .tc-app [role="status"]:empty {
   display: none;
@@ -257,11 +257,6 @@
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-}
-.tc-app .tc-brand {
-  font-size: 17px;
-  font-weight: 660;
-  letter-spacing: -0.04em;
 }
 .tc-app .tc-main {
   width: min(90%, 1080px);
@@ -291,7 +286,7 @@
   border-color: var(--line);
 }
 .tc-app .tc-tabs {
-  border-bottom: 1px solid #ccd9d1;
+  border-bottom: 1px solid var(--line);
   display: flex;
   gap: 24px;
   overflow: auto;
@@ -307,12 +302,12 @@
   flex-shrink: 0;
 }
 .tc-app .tc-tabs button[aria-current="page"] {
-  border-color: var(--green);
-  color: var(--green);
+  border-color: var(--accent);
+  color: var(--accent);
   font-weight: 650;
 }
 .tc-app .tc-tabs button:hover:where(:enabled) {
-  color: var(--green);
+  color: var(--accent);
   background: none;
 }
 .tc-app .tc-tabs button:focus-visible {
@@ -354,10 +349,10 @@
 }
 .tc-app thead {
   color: var(--sub);
-  background: #f4f7f5;
+  background: var(--shade);
 }
 .tc-app .tc-selected {
-  background: var(--mint);
+  background: var(--accent-soft);
 }
 @media (max-width: 720px) {
   .tc-app .tc-main {
@@ -373,9 +368,6 @@
   .tc-app :is(.tc-two, .tc-reports, .tc-evidence) {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
-  }
-  .tc-app .tc-brand {
-    font-size: 16px;
   }
   .tc-app .tc-actions {
     gap: 6px;

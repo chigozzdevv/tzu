@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import icon from '@/brand/tzu-icon.svg?no-inline'
 import { replay } from '@/engine/replay'
 import { roles, statuses } from '@/engine/types'
 import { counter, current, draft, sample } from '@/samples/renewal'
@@ -19,7 +20,7 @@ export function Preview() {
   return (
     <div className="demo-board">
       <div className="demo-brand">
-        <img loading="lazy" src="/mark.svg" alt="" width="25" height="25" />
+        <img loading="lazy" src={icon} alt="" width="25" height="25" />
         <span>Northwind renewal</span>
         <small>Fictional</small>
       </div>

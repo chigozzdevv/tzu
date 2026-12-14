@@ -13,6 +13,10 @@
   font-weight: 100 800;
   font-display: swap;
 }
+.nav__logo img {
+  height: clamp(17px, 4vw, 22px);
+  filter: brightness(0) invert(1);
+}
 #preview {
   container: preview / inline-size;
   background: #20251b;
