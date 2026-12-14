@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { monthAt } from '@/engine/clock'
+import { shiftMonth } from '@/forecast/demand'
 import type { Obligation, PageReading } from '@/shared/insights'
 import type { Output } from '@/shared/invoke'
 import type { Configuration, Effective, Progress, ReviewData } from '@/shared/review'
@@ -34,6 +35,7 @@ export function ScopeForm({
   cancel,
   client,
   prior,
+  forecast,
   rule,
 }: {
   data: ReviewData
@@ -41,6 +43,7 @@ export function ScopeForm({
   reading?: PageReading
   cancel: () => void
   client: Client
+  forecast?: boolean
   prior?: Session
   rule?: Effective
 }) {
@@ -50,6 +53,7 @@ export function ScopeForm({
   } = data
   const [edited, remember] = useState<Configuration>()
   const prev = edited ?? prior?.analysis.settings
+  const asOf = forecast && !edited && prev ? monthAt(Date.now(), prev.scope.zone) : undefined
   const key = 'tzu.cursor.' + review + (rule?.id ?? '')
   const [cursor, save] = useState(() => position(key))
   const [progress, setProgress] = useState<Progress>()
@@ -322,7 +326,7 @@ export function ScopeForm({
               type="month"
               name="from"
               required
-              defaultValue={prev?.scope.from ?? lastMonth()}
+              defaultValue={asOf ? shiftMonth(asOf, -6) : (prev?.scope.from ?? lastMonth())}
             />
           </label>
           <label>
@@ -331,7 +335,7 @@ export function ScopeForm({
               type="month"
               name="through"
               required
-              defaultValue={prev?.scope.through ?? lastMonth()}
+              defaultValue={asOf ? shiftMonth(asOf, -1) : (prev?.scope.through ?? lastMonth())}
             />
           </label>
           <label>

@@ -2,7 +2,7 @@ import { ArrowRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Run, Snapshot, Terms } from '@/engine/types'
 import { Budget, costCell } from '@/review/budget'
-import type { CostPlan } from '@/review/estimates'
+import { type CostPlan, costPlan } from '@/review/estimates'
 import type { Group } from '@/review/evidence'
 import { count, percent, selectedMonth, time, visibleRuns } from '@/review/summary'
 import { clockName, goal, metricName, period, serviceName } from '@/ui/format'
@@ -200,6 +200,7 @@ export function Comparison({
   )
 }
 export function Impact({
+  forecast,
   snapshot,
   runs,
   costs,
@@ -215,6 +216,7 @@ export function Impact({
   runs: Run[]
   snapshot: Snapshot
   costs: CostPlan
+  forecast?: ReactNode
   insight?: ReactNode
   manual?: boolean
   lead: { title: string; detail: string }
@@ -225,6 +227,9 @@ export function Impact({
   update: (terms: Terms[]) => void
 }) {
   const { locked } = costs
+  const historical = costs.inputs.forecast
+    ? costPlan(runs, { ...costs.inputs, forecast: undefined }, costs.peers, costs.fixed, locked)
+    : costs
   const first = runs[0]
   if (!first) return null
   const proposal = runs.length - 2
@@ -246,12 +251,13 @@ export function Impact({
       {insight}
       <Comparison
         snapshot={snapshot}
-        runs={costs.projected}
+        runs={historical.projected}
         month={month}
         inspect={inspect}
-        capacities={costs.capacities}
+        capacities={historical.capacities}
       />
       {manual && <small className="scenario-note">Deadlines entered manually</small>}
+      {forecast}
       <div className="actions impact-actions">
         <Budget plan={costs} update={update} />
         <button

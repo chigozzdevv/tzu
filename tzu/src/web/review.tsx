@@ -92,7 +92,8 @@ export function Review({ client, review, run, report, mode }: Props) {
   const overview = !setup && !prior && !rule
   const hasResults = data.runs.length > 0 || !!data.plan
   if (!changed) {
-    if (run && ready) return <Service data={data} initial={ready} report={report} />
+    if (run && ready && !prior)
+      return <Service data={data} initial={ready} report={report} collect={refresh} />
     if (mode === 'schedule' || schedule)
       return (
         <Schedule
@@ -231,6 +232,7 @@ export function Review({ client, review, run, report, mode }: Props) {
                 selectRule(undefined)
               }}
               client={client}
+              forecast={!!run && !!prior}
               prior={prior}
               rule={rule}
               key={rule?.id ?? prior?.analysis.id ?? 'new'}

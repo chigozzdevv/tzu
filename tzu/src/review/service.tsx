@@ -1,7 +1,7 @@
 import { ArrowRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { changeLimit } from '@/engine/optimize'
-import { availableHours, fits, restoreCoverage, scenariosFor, suggest } from '@/engine/options'
+import { fits, restoreCoverage, scenariosFor, suggest } from '@/engine/options'
 import { replay } from '@/engine/replay'
 import type { Run, Terms } from '@/engine/types'
 import { buildModel } from '@/reports/model'
@@ -9,6 +9,7 @@ import { useBrief } from '@/review/assistant'
 import { Decision, type Selection } from '@/review/decision'
 import { costPlan } from '@/review/estimates'
 import { Evidence, type Group } from '@/review/evidence'
+import { ForecastPanel } from '@/review/forecast'
 import { Impact, type Inspect } from '@/review/impact'
 import { Offer } from '@/review/offer'
 import { ReportView } from '@/review/report'
@@ -24,6 +25,7 @@ import {
   volume,
 } from '@/review/summary'
 import { Tabs, useTabs } from '@/review/tabs'
+import { useForecast } from '@/review/use-forecast'
 import { poolMembers } from '@/shared/portfolio'
 import type { Report, ReportSettings, ReviewData } from '@/shared/review'
 import { documentFigures } from '@/shared/staffing'
@@ -49,10 +51,12 @@ export function Service({
   data,
   initial,
   report,
+  collect,
 }: {
   data: ReviewData
   initial: Session
   report?: string
+  collect?: (session: Session) => void
 }) {
   const { client, reload, items, saved: savePath } = useDesk()
   const { snapshot, settings, review } = initial.analysis
@@ -100,6 +104,12 @@ export function Service({
   const active = items.find((r) => r.id === review)?.watch ?? data.watch
   const watch = active?.run === session.analysis.id ? active : undefined
   const locked = !canEdit || !!watch
+  const forecast = useForecast(
+    client,
+    session,
+    noOffer ? undefined : offer.terms,
+    !locked && !report && !client.local,
+  )
   const costs = useMemo(
     () =>
       costPlan(
@@ -110,27 +120,42 @@ export function Service({
               ? documentFigures(source.passages)
               : { values: {}, conflicts: [] },
           jira: !locked && !manual ? session.staffing : undefined,
+          forecast: forecast.result,
           savedOffer: scenariosFor(session.analysis.scenarios).offer,
         },
         canEdit ? poolMembers(items, review) : [],
         !!settings.effective,
         locked,
       ),
-    [runs, session, items, review, settings, manual, locked, source, canEdit],
+    [runs, session, items, review, settings, manual, locked, source, canEdit, forecast.result],
   )
-  const staff = proposal.terms.staffing
-  const capacity = staff && availableHours(staff, costs.peers)
+  const panel = (
+    <ForecastPanel
+      state={forecast}
+      session={session}
+      costs={costs}
+      collect={collect && !dirty && !active ? () => collect(session) : undefined}
+    />
+  )
+  const capacity = costs.capacities[index]
+  const future = costs.basis.sources.proposal === 'Forecast' ? forecast.result : undefined
   const lead =
     capacity && capacity.remaining < 0
       ? {
           month: performance.month,
           title: 'Hold off on signing',
           detail:
-            staff?.pool +
-            ' would need ' +
-            Number((-capacity.remaining).toFixed(2)) +
-            ' more hours per month to cover the proposal' +
-            (capacity.committed ? ' alongside existing agreements.' : '.') +
+            (future
+              ? 'The proposed shift exceeds available capacity by ' +
+                Number((-capacity.remaining).toFixed(2)) +
+                ' hours in ' +
+                period(future.demand.month) +
+                '.'
+              : (proposal.terms.staffing?.pool ?? costs.basis.values.pool ?? 'The team') +
+                ' would need ' +
+                Number((-capacity.remaining).toFixed(2)) +
+                ' more hours per month to cover the proposal' +
+                (capacity.committed ? ' alongside existing agreements.' : '.')) +
             (performance.title.startsWith('The proposal meets') ? '' : ' ' + performance.detail),
         }
       : performance
@@ -279,6 +304,7 @@ export function Service({
       {error && <p role="alert">{error}</p>}
       {tab === 'Impact' && (
         <Impact
+          forecast={panel}
           snapshot={snapshot}
           runs={runs}
           lead={lead}
@@ -369,6 +395,7 @@ export function Service({
             )}
           </ReviewNote>
           <Offer
+            forecast={forecast.plan ? panel : null}
             key={month}
             runs={runs}
             month={month}

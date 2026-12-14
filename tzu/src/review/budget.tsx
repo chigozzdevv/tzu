@@ -48,6 +48,9 @@ export function Budget({ plan, update }: { plan: CostPlan; update: (terms: Terms
             ? 'Complete cost estimate'
             : 'Estimate operating cost'}
       </summary>
+      {origins.includes('Forecast') && (
+        <small>Applying forecast hours uses them as the monthly budget for these terms.</small>
+      )}
       {breakdown && !edit && (
         <>
           {pending && (

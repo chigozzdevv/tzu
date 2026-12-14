@@ -1,5 +1,5 @@
 import { ArrowRight, Copy, Minus, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { changeLimit } from '@/engine/optimize'
 import type { Run, Snapshot, Terms } from '@/engine/types'
 import type { Inspect } from '@/review/impact'
@@ -116,6 +116,7 @@ function Deadline({
   )
 }
 export function Offer({
+  forecast,
   snapshot,
   runs,
   month,
@@ -136,6 +137,7 @@ export function Offer({
   original: string
   locked: boolean
   busy: boolean
+  forecast?: ReactNode
   suggestion?: Terms
 }) {
   const offer = runs.at(-1) as Run
@@ -317,6 +319,7 @@ export function Offer({
           </div>
         </details>
       )}
+      {forecast}
       {!identical && <RevisedClause text={wording(t, snapshot)} original={original} />}
       <div className="actions">
         {!locked && suggestion && (

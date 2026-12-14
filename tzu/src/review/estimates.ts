@@ -1,5 +1,6 @@
 import { availableHours } from '@/engine/options'
 import type { Run, Staffing, Terms } from '@/engine/types'
+import { type Forecast, recommended } from '@/forecast/simulate'
 import { sameTerms, visibleRuns } from '@/review/summary'
 import {
   collectFigures,
@@ -14,12 +15,15 @@ import {
 export type Inputs = {
   document: Findings
   jira?: JiraStaffing
+  forecast?: Forecast
   savedOffer?: Terms
 }
 export type Team = { title: string; staff: Staffing }
 export type Basis = {
   values: Figures
-  sources: Partial<Record<Field, 'Saved review' | 'Jira' | 'Contract' | 'Active contracts'>>
+  sources: Partial<
+    Record<Field, 'Saved review' | 'Jira' | 'Contract' | 'Active contracts' | 'Forecast'>
+  >
   conflicts: Field[]
 }
 const reusable = ['currency', 'base', 'hourly', 'capacity'] as const
@@ -108,6 +112,15 @@ export function estimates(
       (!inputs.savedOffer || !sameTerms(terms, inputs.savedOffer))
     ) {
       delete values.counteroffer
+    }
+    const forecast = inputs.forecast
+    if (forecast && !switched && !result.conflicts.includes(key) && values[key] === undefined) {
+      const row = forecast.rows.find((r) => r.label === terms.label)
+      const choice = row && recommended(row.options, forecast.goal)
+      if (choice) {
+        values[key] = choice.hours
+        sources[key] = 'Forecast'
+      }
     }
   }
   for (const key of ['current', 'proposal', 'counteroffer'] as const)
