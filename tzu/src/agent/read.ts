@@ -130,7 +130,7 @@ export async function interpretSource(
   if (!passages.length) throw new ReviewError('No contract passage found.')
   const end = offset + passages.length
   try {
-    const value = await reason({
+    const result = await reason({
       review,
       expires: ref.expires,
       tool: 'read_contract',
@@ -140,8 +140,8 @@ export async function interpretSource(
         passages: passages.map((p) => [p.id, p.text]),
       },
       schema: reading,
+      validate: (value) => grounded(value, passages, projects),
     })
-    const result = grounded(value, passages, projects)
     return { projects, reading: result, ...(end < source.passages.length ? { next: end } : {}) }
   } catch (error) {
     return { projects, problem: problem(error) }
@@ -187,23 +187,30 @@ export async function matchServices(
         text: passage.text,
         services: services.map((id) => ({ id, name: serviceName(id, data.snapshot) })),
       },
+      validate: (candidate) => {
+        const seen = new Set<string>()
+        for (const row of candidate.matches) {
+          if (
+            seen.has(row.service) ||
+            !services.includes(row.service) ||
+            row.passage !== passage.id
+          )
+            throw new Unavailable('Check the service mapping against the clause.')
+          seen.add(row.service)
+          const test = grounded(
+            {
+              summary: 'Mapping',
+              terms: [{ ...row, kind: 'reply', subject: row.service, quote: passage.text }],
+            },
+            [passage],
+            [],
+          )
+          if (!test.terms[0]?.minutes)
+            throw new Unavailable('Check the suggested deadlines against the clause.')
+        }
+        return candidate
+      },
     })
-    const seen = new Set<string>()
-    for (const row of response.matches) {
-      if (seen.has(row.service) || !services.includes(row.service) || row.passage !== passage.id)
-        throw new Unavailable('Check the service mapping against the clause.')
-      seen.add(row.service)
-      const test = grounded(
-        {
-          summary: 'Mapping',
-          terms: [{ ...row, kind: 'reply', subject: row.service, quote: passage.text }],
-        },
-        [passage],
-        [],
-      )
-      if (!test.terms[0]?.minutes)
-        throw new Unavailable('Check the suggested deadlines against the clause.')
-    }
     return { mapping: response }
   } catch (error) {
     return { problem: problem(error) }

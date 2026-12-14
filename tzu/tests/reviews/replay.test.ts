@@ -882,16 +882,22 @@ it('rejects invented citations, invented scores, unknown services and unapproved
     matches: [{ service: 'Wrong', passage: 'p1', minutes: 120, reason: 'Guess.' }],
   })
   expect((await ok('match', { review, snapshot: input.snapshot })).mapping).toBeUndefined()
+  mockTool('read_contract', reading)
+  expect((await ok('interpret', { review, offset: 0 })).reading).toEqual(reading)
+  mockTool('investigate_impact', brief)
+  expect((await ok('analyze', { review, run })).brief).toEqual(brief)
+  mockTool('match_services', { matches: [] })
+  expect((await ok('match', { review, snapshot: input.snapshot })).mapping).toEqual({ matches: [] })
   expect((await ok('result', { review, run }))?.results[0]?.monthly[0]?.met).toBe(1)
 })
 it('fails closed at the development budget even if model calls fail', async () => {
   vi.stubEnv('TZU_AI', 'development')
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 40; i++) {
     const { review } = await ok('create', { page: '42', version: 1 })
     mockTool('read_contract', reading)
     await ok('interpret', { review, offset: 0 })
   }
   const { review } = await ok('create', { page: '42', version: 1 })
   expect((await ok('interpret', { review, offset: 0 })).problem).toContain('budget')
-  expect(chat).toHaveBeenCalledTimes(10)
+  expect(chat).toHaveBeenCalledTimes(40)
 })

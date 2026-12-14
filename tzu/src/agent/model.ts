@@ -13,7 +13,9 @@ export class Unavailable extends Error {}
 // There is no automatic refill and the slots survive redeploys.
 async function reserve() {
   const prefix = 'ai:dev:budget:'
-  const slots = 10
+  // Reserve 2.5 cents per call. At $0.50/$2.50 per million, that covers
+  // 42,000 input tokens and all 1,600 output tokens, including prompt overhead.
+  const slots = 40
   const first = (await kvs.get<number>(prefix + 'recent')) ?? 0
   for (let i = first; i < slots; i++) {
     const key = prefix + i
@@ -37,6 +39,7 @@ export async function reason<T extends z.ZodType>(opts: {
   task: string
   facts: unknown
   schema: T
+  validate?: (value: z.output<T>) => z.output<T>
 }): Promise<z.output<T>> {
   if (!enabled()) throw new Unavailable('AI is off for this workspace.')
   const { review, expires, tool, task, facts, schema } = opts
@@ -53,7 +56,14 @@ export async function reason<T extends z.ZodType>(opts: {
   }
   const key = keyFor(review, 'assistant:' + digest(prompt))
   const cached = await kvs.get<{ data: unknown; expires: number }>(key)
-  if (cached && cached.expires > Date.now()) return schema.parse(cached.data)
+  const checked = (value: z.output<T>) => (opts.validate ? opts.validate(value) : value)
+  if (cached && cached.expires > Date.now()) {
+    try {
+      return checked(schema.parse(cached.data))
+    } catch {
+      await kvs.delete(key)
+    }
+  }
   if (Buffer.byteLength(JSON.stringify(prompt)) > 28000)
     throw new Unavailable('This section is too long for AI review.')
   const lock = key + ':running'
@@ -73,8 +83,9 @@ export async function reason<T extends z.ZodType>(opts: {
       )
       throw new Unavailable('AI could not verify this interpretation. Review the source.')
     }
-    await kvs.set(key, { data: parsed.data, expires }, { ttl: ttl(expires) })
-    return parsed.data
+    const data = checked(parsed.data)
+    await kvs.set(key, { data, expires }, { ttl: ttl(expires) })
+    return data
   } finally {
     await kvs.delete(lock)
   }
