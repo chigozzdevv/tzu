@@ -61,15 +61,17 @@ export function buildModel(data: Ready, report: Report) {
       ...snapshot.gaps,
     ],
   }
+  const empty = first.monthly.filter((m) => !(m.covered + m.scope + m.excluded)).length
   const summary: Section = {
     heading: 'Monthly performance',
     lines: results.map((r) => {
       const passed = r.monthly.filter((m) => m.passed === true).length
-      const incomplete = r.monthly.filter((m) => m.passed === null).length
-      const failed = r.monthly.length - passed - incomplete
+      const incomplete = r.monthly.filter((m) => m.passed === null).length - empty
+      const failed = r.monthly.length - passed - incomplete - empty
       return `${r.terms.label} · ${passed} met the target, ${failed} below target, ${incomplete} unresolved.`
     }),
   }
+  if (empty) summary.lines.push('No requests in ' + empty + (empty === 1 ? ' month.' : ' months.'))
   const sections: Section[] =
     audience === 'Negotiation'
       ? [terms, summary]
@@ -122,6 +124,11 @@ export function buildModel(data: Ready, report: Report) {
   if (expense.length && audience !== 'Negotiation')
     sections.splice(1, 0, { heading: 'Estimated operating cost', lines: expense })
   for (const [index, entry] of first.monthly.entries()) {
+    if (!(entry.covered + entry.excluded + entry.scope)) {
+      if (results.some((r) => r.monthly[index]?.month !== entry.month))
+        throw Error('The saved windows do not match.')
+      continue
+    }
     const lines: string[] = []
     const rows: Tally[] = []
     for (const [i, run] of results.entries()) {
@@ -129,47 +136,42 @@ export function buildModel(data: Ready, report: Report) {
       if (!m || m.month !== entry.month) throw Error('The saved windows do not match.')
       rows.push(m)
       lines.push(
-        run.terms.label +
-          ' · ' +
-          fraction(m) +
-          ' on time (' +
-          pct(m.rate) +
-          '). ' +
-          verdict(m) +
-          '. ' +
-          m.covered +
-          ' covered, ' +
-          m.missed +
-          ' missed, ' +
-          m.excluded +
-          ' excluded, ' +
-          m.pending +
-          ' pending, ' +
-          m.unknown +
-          ' unknown, ' +
-          m.scope +
-          ' unknown scope.' +
-          (m.open ? ' Month still open.' : ''),
+        [
+          run.terms.label,
+          m.met + m.missed
+            ? fraction(m) + ' on time (' + pct(m.rate) + ')'
+            : 'No measured outcomes',
+          verdict(m),
+          m.missed ? m.missed + ' missed' : '',
+          m.excluded ? m.excluded + ' excluded' : '',
+          m.pending ? m.pending + ' pending' : '',
+          m.unknown ? m.unknown + ' unverified' : '',
+          m.scope ? m.scope + ' unknown scope' : '',
+          m.open ? 'Month still open' : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
       )
       if (i) {
         const c = movement(first, run, m.month)
-        lines.push(
-          'Compared with ' +
-            first.terms.label +
-            ', ' +
-            c.left.length +
-            ' left coverage, ' +
-            c.entered.length +
-            ' entered and ' +
-            c.misses +
-            ' newly missed. On time among ' +
-            c.common.count +
-            ' covered by both, ' +
-            c.common.before +
-            ' before and ' +
-            c.common.after +
-            ' after.',
-        )
+        if (c.left.length || c.entered.length || c.misses || c.common.before !== c.common.after)
+          lines.push(
+            'Compared with ' +
+              first.terms.label +
+              ', ' +
+              c.left.length +
+              ' left coverage, ' +
+              c.entered.length +
+              ' entered and ' +
+              c.misses +
+              ' newly missed. On time among ' +
+              c.common.count +
+              ' covered by both, ' +
+              c.common.before +
+              ' before and ' +
+              c.common.after +
+              ' after.',
+          )
       }
       if (detailed && m.lower !== null)
         lines.push(

@@ -11,14 +11,23 @@ import { Evidence, type Group } from '@/review/evidence'
 import { Impact, type Inspect } from '@/review/impact'
 import { Offer } from '@/review/offer'
 import { ReportView } from '@/review/report'
-import { count, margin, recommendation, selectedMonth, time, visibleRuns } from '@/review/summary'
+import {
+  count,
+  margin,
+  monthlyLines,
+  recommendation,
+  selectedMonth,
+  time,
+  visibleRuns,
+  volume,
+} from '@/review/summary'
 import { Tabs, useTabs } from '@/review/tabs'
 import { poolMembers } from '@/shared/portfolio'
 import type { Report, ReportSettings, ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { actionsFor, collectResult, reviewPath } from '@/ui/client'
 import { useDesk } from '@/ui/desk'
-import { goal, period, requestCount, serviceName, wording } from '@/ui/format'
+import { period, requestCount, serviceName, wording } from '@/ui/format'
 import type { Session } from '@/ui/types'
 
 function options(initial: Session) {
@@ -216,26 +225,11 @@ export function Service({
       })
     sections.push({
       heading: 'Monthly results',
-      lines: visibleRuns(runs).flatMap((r) =>
-        r.monthly.map(
-          (m) =>
-            period(m.month) +
-            ' · ' +
-            r.terms.label +
-            ' · ' +
-            count(m) +
-            ' on time · ' +
-            m.excluded +
-            ' excluded · ' +
-            goal(r.terms.target) +
-            ' target' +
-            (m.provisional ? ' · Provisional' : ''),
-        ),
-      ),
+      lines: monthlyLines(visibleRuns(runs)),
     })
     return {
       title: source.title,
-      context: period(month) + ' · ' + requestCount(snapshot.tickets.length),
+      context: period(month) + ' · ' + requestCount(volume(selectedMonth(proposal, month))),
       warning: '',
       sections,
     }
@@ -274,7 +268,11 @@ export function Service({
           insight={
             brief ? (
               <div className="ai-finding">
-                <span>AI assessment</span>
+                <span>
+                  {proposal.monthly.length > 1
+                    ? 'AI assessment across all months'
+                    : 'AI assessment'}
+                </span>
                 <p>{brief.impact}</p>
                 <button
                   type="button"
@@ -376,6 +374,7 @@ export function Service({
             </div>
           )}
           <Offer
+            key={month}
             runs={runs}
             month={month}
             snapshot={snapshot}

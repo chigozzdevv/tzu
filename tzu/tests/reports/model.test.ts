@@ -52,6 +52,19 @@ describe('Private report model', () => {
       '0 met the target, 1 below target, 0 unresolved.',
     )
   })
+  it('summarizes empty months once while preserving measured results in the report', () => {
+    const multi = structuredClone(exampleState)
+    multi.analysis.snapshot.from = '2026-09'
+    multi.results = multi.analysis.scenarios.map((t) => replay(multi.analysis.snapshot, t))
+    const model = buildModel(multi, report)
+    expect(model.sections.filter((s) => s.chart)).toHaveLength(1)
+    expect(model.sections.find((s) => s.heading === 'Monthly performance')?.lines).toContain(
+      'No requests in 2 months.',
+    )
+    expect(model.sections.find((s) => s.heading === 'November 2026')?.lines[0]).toContain(
+      '95 / 100',
+    )
+  })
   it('includes scoped event references only on request', () => {
     const model = buildModel(exampleState, {
       ...report,

@@ -5,7 +5,7 @@ import type { Run, Snapshot, Terms } from '@/engine/types'
 import type { Inspect } from '@/review/impact'
 import { margin, percent, sameTerms, selectedMonth, time } from '@/review/summary'
 import { useActivity } from '@/ui/activity'
-import { metricName, serviceName, wording } from '@/ui/format'
+import { metricName, period, serviceName, wording } from '@/ui/format'
 
 export function RevisedClause({ text, original }: { text: string; original: string }) {
   const [compare, toggle] = useState(false)
@@ -145,18 +145,19 @@ export function Offer({
   const m = selectedMonth(offer, month)
   const rows = offer.rows.filter((row) => row.month === month)
   const tickets = new Map(snapshot.tickets.map((ticket) => [ticket.id, ticket]))
+  const [all, expand] = useState(false)
+  const active = new Set(rows.map((row) => tickets.get(row.id)?.service))
+  const relevant = t.limits.filter((l) => active.has(l.service))
+  const grouped = t.limits.length > 4 && relevant.length > 0 && relevant.length < t.limits.length
   const cap = t.calendar ? 60 * (t.calendar.end - t.calendar.start) : 525600
   const canExclude = t.limits.filter((l) => l.minutes).length > 1
   const evidence = (group: 'met' | 'missed') => inspect(runs.length - 1, group)
   return (
     <>
-      {identical && (
-        <p>
-          These are the proposed terms. Change a deadline, target or service to test a counteroffer.
-        </p>
-      )}
+      {identical && <p>Change a deadline, target or service to test a counteroffer.</p>}
       <div className="offer-top">
         <div aria-live="polite">
+          {offer.monthly.length > 1 && <small>{period(m.month)}</small>}
           <h2>
             {m.rate === null ? (
               'No measured rate'
@@ -193,6 +194,29 @@ export function Offer({
           >
             {m.missed} late
           </button>
+          {!!(m.unknown + m.scope) && (
+            <button
+              className="bare"
+              type="button"
+              onClick={() =>
+                inspect(
+                  runs.length - 1,
+                  m.unknown && m.scope ? 'all' : m.unknown ? 'unknown' : 'scope',
+                )
+              }
+            >
+              {m.unknown + m.scope} unverified
+            </button>
+          )}
+          {!!m.pending && (
+            <button
+              className="bare"
+              type="button"
+              onClick={() => inspect(runs.length - 1, 'pending')}
+            >
+              {m.pending} pending
+            </button>
+          )}
           {!!m.excluded && (
             <button
               type="button"
@@ -214,7 +238,7 @@ export function Offer({
           </tr>
         </thead>
         <tbody>
-          {t.limits.map((l) => {
+          {(grouped && !all ? relevant : t.limits).map((l) => {
             const list = rows.filter((v) => tickets.get(v.id)?.service === l.service)
             const success = list.filter((v) => v.status === 'met').length
             const seen = success + list.filter((v) => v.status === 'missed').length
@@ -243,7 +267,7 @@ export function Offer({
                     disabled={!list.length}
                     onClick={() => inspect(runs.length - 1, 'all', l.service)}
                   >
-                    {l.minutes ? success + ' / ' + seen : '—'}
+                    {l.minutes && seen ? success + ' / ' + seen : '—'}
                   </button>
                 </td>
               </tr>
@@ -251,6 +275,11 @@ export function Offer({
           })}
         </tbody>
       </table>
+      {grouped && (
+        <button type="button" className="tc-link" aria-expanded={all} onClick={() => expand(!all)}>
+          {all ? 'Show active request types' : 'Show all ' + t.limits.length + ' request types'}
+        </button>
+      )}
       {!locked && (
         <details className="adjust">
           <summary>Coverage and target</summary>

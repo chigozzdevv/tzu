@@ -201,7 +201,9 @@ export function Decision({
                 ? 'Proposal'
                 : 'Proposal accepted'
               : defer
-                ? 'Decision deferred'
+                ? editing
+                  ? 'Defer decision'
+                  : 'Decision deferred'
                 : watch
                   ? 'Counteroffer accepted'
                   : 'Counteroffer'}

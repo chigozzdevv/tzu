@@ -20,9 +20,16 @@ test('trace a quoted commitment through nine service types into the late replies
   const services = Array.from({ length: 9 }, (_, i) => 'Desk ' + (i + 1))
   const snapshot = {
     ...sample,
-    tickets: sample.tickets
-      .slice(-11)
-      .map((t, i) => ({ ...t, service: services[i % 9] ?? 'Desk 1' })),
+    from: '2026-09',
+    tickets: sample.tickets.slice(-11).map((t, i) => {
+      const shift = i < 8 ? 30 * 86400000 : 0
+      return {
+        ...t,
+        created: t.created - shift,
+        events: t.events.map((e) => ({ ...e, at: e.at - shift })),
+        service: services[i % 9] ?? 'Desk 1',
+      }
+    }),
   }
   let settings: Configuration | undefined
   let saved: Input<'save'> | undefined
@@ -137,4 +144,13 @@ test('trace a quoted commitment through nine service types into the late replies
   await app.getByText('View November 2026 evidence').click()
   await expect(app.getByText(/Check late public replies/)).toBeVisible()
   await expect(app.getByLabel('Request outcome')).toHaveValue('missed')
+  await app.getByRole('tab', { name: 'Counteroffer' }).click()
+  await expect(app.getByRole('table').getByRole('row')).toHaveCount(4)
+  await app.getByRole('button', { name: 'Show all 9 request types' }).click()
+  await expect(app.getByRole('table').getByRole('row')).toHaveCount(10)
+  await expect(app.getByText('0 / 0')).toHaveCount(0)
+  await app.getByRole('tab', { name: 'Report' }).click()
+  await expect(app.getByText('November 2026 · 3 requests')).toBeVisible()
+  await expect(app.getByText('No requests in 1 month.')).toBeVisible()
+  await expect(app.getByText(/0 of 0/)).toHaveCount(0)
 })

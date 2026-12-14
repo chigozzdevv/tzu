@@ -12,9 +12,37 @@ export const time = (n: number | null | undefined, short = false) =>
       : n % 60
         ? n + (short ? 'm' : ' min')
         : n / 60 + (short ? 'h' : n === 60 ? ' hour' : ' hours')
+export const volume = (m: Tally) => m.covered + m.excluded + m.scope
 export const count = (m: Tally) => m.met + ' of ' + (m.met + m.missed)
 export const selectedMonth = (r: Run, month: string) =>
   r.monthly.find((m) => m.month === month) ?? (r.monthly[0] as Tally)
+export function monthlyLines(runs: Run[]) {
+  const lines: string[] = []
+  let empty = 0
+  for (const entry of runs[0]?.monthly ?? []) {
+    if (!volume(entry)) {
+      empty++
+      continue
+    }
+    const parts = runs.map((run) => {
+      const m = selectedMonth(run, entry.month)
+      const measured = m.met + m.missed
+      return [
+        run.terms.label + ' ' + (measured ? count(m) + ' on time' : 'without measured outcomes'),
+        m.excluded ? m.excluded + ' excluded' : '',
+        m.unknown + m.scope ? m.unknown + m.scope + ' unverified' : '',
+        m.pending ? m.pending + ' pending' : '',
+        m.provisional ? 'provisional' : '',
+      ]
+        .filter(Boolean)
+        .join(', ')
+    })
+    lines.push([period(entry.month), ...parts].join(' · '))
+  }
+  if (empty) lines.push('No requests in ' + empty + (empty === 1 ? ' month.' : ' months.'))
+  return lines
+}
+
 export function margin(m: Tally, target: number) {
   if (m.passed === null)
     return m.provisional
