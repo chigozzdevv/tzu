@@ -3,7 +3,7 @@ import { monthAt, monthStart, months } from '@/engine/clock'
 import type { Snapshot, Ticket } from '@/engine/types'
 
 export const trials = 1000
-export const version = 'workload-2'
+export const version = 'workload-3'
 export type Range = { low: number; median: number; high: number }
 export type Day = { date: string; weekday: number; count: number }
 export type Demand = {
@@ -13,6 +13,7 @@ export type Demand = {
   requests: Range
   tests: { month: string; predicted: number; actual: number }[]
   error: number
+  baselineError?: number
   seasonal?: boolean
   window: number
 }
@@ -171,9 +172,28 @@ export function project(history: Day[], asOf: string): Projection {
     Math.abs(last.predicted - last.actual) > last.actual * 0.5
   )
     return { problem: 'Recent demand was too unpredictable for a reliable forecast.' }
+  const totals = new Map<string, number>()
+  for (const day of history) {
+    const month = day.date.slice(0, 7)
+    totals.set(month, (totals.get(month) ?? 0) + day.count)
+  }
+  const baselineError = error(
+    tests.map((t) => ({ ...t, predicted: totals.get(shiftMonth(t.month, -2)) as number })),
+  )
+  if (wape > baselineError)
+    return {
+      problem:
+        'Repeating the last closed month was more accurate in recent tests. Recheck after another full month.',
+    }
   const window = select(tests.length).window
   const { draws, requests } = sample(history, month, window)
   if (!requests.low) return { problem: 'Too few active days to estimate monthly demand.' }
+  const misses = tests.map((t) => Math.abs(t.actual - t.predicted)).sort((a, b) => a - b)
+  const margin = misses[Math.min(misses.length, Math.ceil(0.8 * (misses.length + 1))) - 1] as number
+  requests.low = Math.max(0, Math.min(requests.low, requests.median - margin))
+  requests.high = Math.max(requests.high, requests.median + margin)
+  if (!requests.low)
+    return { problem: 'Recent forecast errors are too large for a reliable range.' }
   return {
     demand: {
       month,
@@ -181,6 +201,7 @@ export function project(history: Day[], asOf: string): Projection {
       through,
       tests,
       error: wape,
+      baselineError,
       window: Math.min(window || 12, expected.length),
       ...(window === 0 && { seasonal: true }),
       requests,

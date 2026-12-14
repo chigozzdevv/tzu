@@ -165,7 +165,7 @@ export function ForecastPanel({
           <p>
             <strong>{requests.median.toLocaleString('en-US')} requests</strong>
             {requests.low !== requests.high &&
-              ' · ' + requests.low + '–' + requests.high + ' in the middle 80% of simulations'}
+              ' · Planning range ' + requests.low + '–' + requests.high}
           </p>
         </div>
         {!edit && (
@@ -205,9 +205,12 @@ export function ForecastPanel({
           <details>
             <summary>Forecast accuracy</summary>
             <p>
-              Demand error was {percent(error)} across {tests.length} earlier months. We compare
-              each forecast with actual requests, then divide the total absolute error by total
-              requests.
+              Demand error was {percent(error)} across {tests.length} earlier months.
+              {input.demand.baselineError !== undefined &&
+                ' Repeating the last closed month gave ' +
+                  percent(input.demand.baselineError) +
+                  ' error.'}{' '}
+              The range includes variation in the simulations and recent forecast misses.
             </p>
             <table aria-label="Demand backtest">
               <thead>

@@ -26,12 +26,7 @@ export function forecastSection(result: Forecast) {
   return {
     heading: period(demand.month) + ' forecast',
     lines: [
-      median +
-        ' requests expected, with ' +
-        low +
-        ' to ' +
-        high +
-        ' in the middle 80% of simulations.',
+      median + ' requests expected. Planning range of ' + low + ' to ' + high + '.',
       ...rows.map((row) => {
         const extra = recommended(row.options, goal)
         const regular = row.options[0]

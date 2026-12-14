@@ -276,7 +276,7 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
             <b>{next.volume.median} requests</b>
             {next.volume.low !== next.volume.high && (
               <small>
-                Middle 80% · {next.volume.low}–{next.volume.high}
+                Planning range · {next.volume.low}–{next.volume.high}
               </small>
             )}
           </span>
