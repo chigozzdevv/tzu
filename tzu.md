@@ -5,7 +5,7 @@
 Understand the operational impact of every contract before you sign.
 
 Product and engineering decisions · 13 December 2026 · Confluence Cloud, Jira Service Management and Atlassian Forge  
-**Development update · 14 December 2026.** The first release is registered and deployed to a private Forge development environment. The [live verification record](tests/live/roundtrip.md) distinguishes seeded Atlassian checks from local fixtures and pending production tests. This document describes the original design and release plan. Section 8 defines the five agent tools, result formats and report workflow.
+**Development update · 14 December 2026.** The first release is registered and deployed to a private Forge development environment. The [engineering record](docs/engineering.md) covers validation and remaining limits. This document describes the original design and release plan. Section 8 defines the five agent tools, result formats and report workflow.
 
 [Product](#1-product) · [Confluence](#2-how-confluence-works) · [Screens](#3-screens) · [Flows](#4-user-flows) · [Architecture](#5-architecture) · [APIs](#6-reading-the-evidence) · [Simulation](#7-simulation-rules) · [Agent](#8-tzu-the-agent) · [Tool schemas](#inputs-and-outputs) · [Charts](#charts-and-response-blocks) · [Reports](#reports-in-the-first-release) · [Storage](#9-storage-and-access) · [Monitoring](#10-monitoring) · [Build](#11-build-and-release) · [Tests](#12-acceptance-tests) · [Sources](#13-documentation)
 
@@ -764,7 +764,7 @@ Prove a single real round trip before polishing the site. On a private developme
 
 ### Local setup
 
-The repository root contains the registered Forge app and the npm workspaces. Start with the [local build and test commands](README.md) and [Forge deployment guide](docs/install.md). Use the pinned Node 24 version and the explicit Atlassian CLI path to avoid conflicts with Foundry. Check the [Forge CLI requirements][ai5] before updating either tool.
+The repository root contains the registered Forge app and the npm workspaces. Start with the [local build and test commands](README.md) and [Forge CLI commands](README.md#forge-cli). Use the pinned Node 24 version and the explicit Atlassian CLI path to avoid conflicts with Foundry. Check the [Forge CLI requirements][ai5] before updating either tool.
 
 Keep the existing `app.id` and lockfile. Store credentials outside the checkout. Install Confluence first and connect Jira on the same site through the supported [multiple-app setup][doc4]. Verify the installation contexts and read one permitted request. Use [installation upgrades][more4] when scopes change. Redeploying code alone does not grant additional scopes.
 

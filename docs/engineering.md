@@ -15,7 +15,7 @@ Keep this record with changes to the product. Each entry should name the decisio
 | An extracted number belongs to a different clause | Verify quoted text and bind targets, clocks and deadlines to the relevant measure. Ask for confirmation on ambiguity. Joint counteroffers search across services and are replayed against all measured months. The bounded search can miss an optimum. | [Clause validation](../src/clauses/bind.ts) and [negotiation](../src/engine/negotiate.ts) |
 | Dates or projected expenses get treated as actuals | Store owner-confirmed evidence references and revision history. Compare only full closed months in the approved currency. An overdue alert indicates missing confirmation. | [Browser flows](../tests/browser/monitor.spec.ts) and [import tests](../tests/engine/expenses.test.ts) |
 
-Tests use synthetic requests, clocks and storage responses. See [installed checks](../tests/live/workspace.md) for what ran on the development installation. The site needs sufficient representative request history to measure forecast accuracy. An external payroll, roster or settlement system still needs its own authorized connection.
+Development checks used a separate fictional delivery agreement. Two manual checks produced one private inbox reminder. The original two reviews stayed in review. The site needs sufficient representative request history to measure forecast accuracy. An external payroll, roster or settlement system still needs its own authorized connection.
 
 ## 14 December 2026 · Can the team deliver the proposed terms?
 
@@ -47,7 +47,7 @@ A historical replay answers what would have happened under the measured workload
 | Gaps, unresolved scope, missing comment history, duplicate requests or stale dates | Refresh the mapping or collect a complete period. Single requests cannot train a forecast. |
 | Fewer than six closed months, fewer than 60 requests or fewer than 30 active days in the last six months | Show what history is missing. |
 | Sum of absolute errors divided by total actual requests exceeds 30%, latest error exceeds 50%, latest volume is zero or the lower demand bound is zero | Withhold a projection. |
-| Forecast error exceeds the error from repeating the last closed month over identical historical tests | Withhold demand and staffing recommendations. See [evaluation results](forecast.md). |
+| Forecast error exceeds the error from repeating the last closed month over identical historical tests | Withhold demand and staffing recommendations. |
 | A service lacks three active months in the recent part of the selected window, an obligation mixes reply and resolution, or a covered type has no observations | Keep eligible volume separate and withhold the staffing result. |
 | Recent arrival hours or service mix diverge from the previous three months, or recorded median effort changes materially | Pause staffing and savings estimates. The [stability checks](../src/forecast/stability.ts) compare local three-hour bands and service shares using total variation. The guard is the larger of 0.35 and a count-dependent threshold. Per-service median effort changes by a factor of 1.5 in either direction trigger review with at least 20 prior and 10 recent readings. |
 | No verified stage-specific handling minutes | Ask for hands-on time for that type. Response delay, contract deadlines, issue-wide time spent and support account counts cannot determine effort or headcount. |
@@ -67,7 +67,9 @@ An owner who opts in at activation retains aggregate daily demand for monthly up
 - [Engine](../tests/engine/forecast.test.ts) covers omitted current months, forward-only tests, weekday alignment, bursts, missing services, calendar boundaries, suspended work, disclosure of uncertainty, interrupted monitoring and 10,980 synthetic requests.
 - [Forge integration](../tests/reviews/replay.test.ts) uses simulated storage, queues, identity and Jira. It covers 183 requests through collection, scheduling, duplicate delivery, access loss, changed tickets, report isolation, activation, three month boundaries and queued cleanup.
 - [Browser](../tests/browser/forecast.spec.ts) uses an isolated Jira bridge and the actual forecasting engine. One scenario requires 31 extra hours with only 20 available. A two-hour counteroffer frees those 31 hours at the given rate. Tests verify the displayed difference, the 11-hour shortfall, narrow screens and recalculation after editing.
-- Installed checks are recorded [separately](../tests/live/workspace.md). Production-scale latency, real roster assumptions and out-of-sample accuracy on customer operations remain unverified.
+- Run `npm run forecast:check -- daily.csv --detail` locally with columns `date,count`, one ISO date per row and at least eight complete months including zero days. The comparison uses the last closed month, skipping the open month.
+- On the [4TU help desk log](https://doi.org/10.4121/uuid:0c60edf1-6f83-4e75-9367-4c63b3e9d5bb), first events approximate demand. Tzu scored 7 of 38 eligible months with 17.59% weighted absolute percentage error against 8.49% for simple repetition on the same dates. Six outcomes fell in range. The remaining 31 forecasts were withheld.
+- Production-scale latency, real roster assumptions and out-of-sample accuracy on customer operations remain unverified.
 
 ## Earlier capabilities retained
 

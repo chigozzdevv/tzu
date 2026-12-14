@@ -2,7 +2,7 @@
 
 Tzu lets a team test a proposed contract against past Jira Service Management requests, compare a counteroffer and monitor the terms they put into effect. Teams can also compare recurring lease payments and one-time delivery commitments against a schedule.
 
-**Development installation** — Forge hosts the workspace, storage, scheduled checks and queues on a temporary Atlassian development site with Confluence and Jira. [Installation and scope](docs/install.md) explains what the owner must verify. The [workspace verification record](tests/live/workspace.md) separates installed checks from local tests.
+**Development installation** — Forge hosts the workspace, storage, scheduled checks and queues on a temporary Atlassian development site with Confluence and Jira.
 
 ## How a review works
 
@@ -14,15 +14,15 @@ Tzu lets a team test a proposed contract against past Jira Service Management re
 
 When enabled, Claude Sonnet 5.5 on Forge identifies obligations and quotes the relevant wording. It suggests matches for real request types, explains results, investigates monitoring alerts and drafts audience-specific notes. Tzu verifies the quotes, checks proposed deadlines against Jira history and requires confirmation of the scope, clock and target. The replay engine calculates the figures. Rovo tools can inspect a permitted run, explore deadlines and create a private negotiation report on request. Only the owner can approve or activate terms. Tzu cannot sign or send a contract.
 
-An active agreement can have several [linked obligations](docs/install.md#managing-active-agreements). Owners can review an amendment before switching the affected obligation, confirm deliveries and payments with an evidence reference, and reconcile monthly operating costs. Alerts stay in the owner's Tzu inbox.
+An active agreement can have several linked obligations. Owners can review an amendment before switching the affected obligation, confirm deliveries and payments with an evidence reference, and reconcile monthly operating costs. Alerts stay in the owner's Tzu inbox.
 
 **Forecasting** uses complete Jira months to estimate next month's request volume, then tests a confirmed roster against the current terms, proposal and counteroffer. The [engineering record](docs/engineering.md) explains the evidence thresholds, monthly accuracy checks, limitations and verification history.
 
-Jira collection, permission checks and monitoring follow paginated results. Large snapshots use compressed storage and resumable transfers. The [installation guide](docs/install.md) describes platform constraints and the development budget.
+Jira collection, permission checks and monitoring follow paginated results. Large snapshots use compressed storage and resumable transfers.
 
 ## Local preview
 
-Use Node 24.24.0 as pinned in `.nvmrc`. If your default Node version differs, follow the [local tool setup](docs/install.md#local-development-tools). Run the following commands from the repository root, alongside `package.json` and `manifest.yml`.
+Use Node 24.24.0 as pinned in `.nvmrc`. Run the following commands from the repository root, alongside `package.json` and `manifest.yml`.
 
 ```sh
 npm ci
@@ -40,7 +40,7 @@ Open the [empty dashboard](http://localhost:3001/) or the [populated workspace](
 | Two hours for Core, four for Integrations | 93/100 | 0 | Seven replies miss. |
 | Counteroffer, three hours for Core and four for Integrations | 95/100 | 0 | The rate meets the 95% target exactly. |
 
-Choose **Northwind renewal**. Open **Excluded** and switch the outcome to **Late**. Then decrease the Core deadline to two hours on **Counteroffer** and watch the rate drop to 93%. Restore it to three hours and save. The example uses fictional staffing figures. In a connected review Tzu checks [staffing fields and team commitments](docs/install.md#costs-and-capacity) before asking for missing figures.
+Choose **Northwind renewal**. Open **Excluded** and switch the outcome to **Late**. Then decrease the Core deadline to two hours on **Counteroffer** and watch the rate drop to 93%. Restore it to three hours and save. The example uses fictional staffing figures. In a connected review Tzu checks staffing fields and team commitments before asking for missing figures.
 
 ## Verify the build
 
@@ -75,15 +75,10 @@ The backend entry is `src/index.ts`. An esbuild step resolves `@/` imports to th
 ## Guides
 
 - [Engineering record and verification](docs/engineering.md)
-- [Installation and configuration](docs/install.md)
-- [Workspace verification](tests/live/workspace.md)
-- [Earlier replay checks](tests/live/roundtrip.md)
-- [Public page review](docs/design.md)
 - [Product and simulation rules](tzu.md)
-- [Project structure](STRUCTURE.md)
 
 ## Forge CLI
 
-The [local tool setup](docs/install.md#local-development-tools) keeps Node and the Atlassian CLI in `~/.local/share/tzu/tools`. Use `"$ATLASSIAN_FORGE"` for deployments so Foundry can keep the `forge` command.
+Set `ATLASSIAN_FORGE` to the Atlassian CLI executable to avoid conflicts with Foundry. After building, run `"$ATLASSIAN_FORGE" lint` and `"$ATLASSIAN_FORGE" deploy --environment development` from the repository root.
 
 Keep credentials, customer records and local installation data outside Git.
