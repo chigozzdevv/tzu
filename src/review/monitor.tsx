@@ -114,7 +114,8 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
   const { task, busy, error, note, setNote } = useActivity()
   const [live, setLive] = useState<LiveResult | null>(null)
   const [problem, warn] = useState('')
-  const checked = items.find((r) => r.id === id)?.watch?.checked
+  const status = items.find((r) => r.id === id)?.watch
+  const checked = status?.checked
   const [detail, expand] = useState(false)
   const latest = live?.result.monthly.at(-1)
   const next = live?.forecast?.next
@@ -164,7 +165,12 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           Alerts
         </button>
       </Heading>
-      {watch.issue && (
+      {status?.late && (
+        <p role="alert">
+          The hourly check is overdue. A manual check only refreshes these results.
+        </p>
+      )}
+      {!status?.late && watch.issue && (
         <p role="alert">
           Monitoring needs attention. Check access and unresolved requests before relying on these
           results.
@@ -325,7 +331,19 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
         </div>
       )}
       <LinkedTerms data={data} />
-      {watch.policy.enabled && checked && <p>Last checked {timestamp(checked, watch.zone)}</p>}
+      {watch.policy.enabled && checked && (
+        <p>
+          {status?.origin === 'scheduled'
+            ? 'Hourly check'
+            : status?.origin === 'manual'
+              ? 'Manual check'
+              : 'Last checked'}{' '}
+          {timestamp(checked, watch.zone)}
+          {status?.origin === 'manual' && status.scheduled && (
+            <small>Last hourly check {timestamp(status.scheduled, watch.zone)}</small>
+          )}
+        </p>
+      )}
       {(error || note) && <p role="status">{error || note}</p>}
       <div className="actions">
         {(run || plan) && (

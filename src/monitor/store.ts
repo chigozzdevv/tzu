@@ -12,7 +12,13 @@ import { digest } from '@/storage/digest'
 import { serialized } from '@/storage/lock'
 import { claim, day, getBlob, keyFor, list, putBlob, ttl } from '@/storage/records'
 
-export type Tracking = { seed?: Ledger; watch: Watch; scope?: Scope; expires: number }
+export type Tracking = {
+  enabledAt?: number
+  seed?: Ledger
+  watch: Watch
+  scope?: Scope
+  expires: number
+}
 export async function tracking(id: string) {
   const state = await kvs.get<Tracking>(keyFor(id, 'tracking'))
   if (!state || state.expires <= Date.now() || (await kvs.get(keyFor(id, 'successor')))) return
@@ -57,12 +63,20 @@ export async function statusFor(id: string) {
   ])
   const late =
     state?.watch.policy.enabled &&
-    Date.now() - (health?.checked ?? state.watch.started) > 3 * 3600000
+    Date.now() -
+      Math.max(
+        state.enabledAt ?? state.watch.started,
+        health?.scheduled ?? (health?.origin ? 0 : (health?.checked ?? 0)),
+      ) >
+      3 * 3600000
   const active =
     state && state.expires > Date.now()
       ? {
           ...state.watch,
           checked: health?.checked,
+          origin: health?.origin,
+          scheduled: health?.scheduled,
+          late: !!late,
           issue: !!(state.watch.policy.enabled && (health?.issue || late)),
         }
       : undefined
@@ -279,7 +293,15 @@ export async function updatePolicy(actor: string, { review, watch, policy }: Inp
   if (policy.renewal && policy.renewal > state.watch.until)
     throw new ReviewError('Renewal is after the monitoring period.')
   const next = { ...state.watch, policy }
-  await kvs.set(keyFor(review, 'tracking'), { ...state, watch: next }, { ttl: ttl(state.expires) })
+  await kvs.set(
+    keyFor(review, 'tracking'),
+    {
+      ...state,
+      watch: next,
+      ...(policy.enabled && !state.watch.policy.enabled && { enabledAt: Date.now() }),
+    },
+    { ttl: ttl(state.expires) },
+  )
   return next
 }
 export async function getLive(actor: string, { review }: Input<'live'>) {

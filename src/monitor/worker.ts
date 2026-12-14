@@ -18,10 +18,10 @@ import type { Review, Scope } from '@/shared/review'
 import { digest } from '@/storage/digest'
 import { day, getBlob, keyFor, list, putBlob, ttl } from '@/storage/records'
 
-type Job = { id: string; cursor?: string }
-const enqueue = async (id: string, cursor?: string) =>
+type Job = { id: string; cursor?: string; origin?: 'manual' | 'scheduled' }
+const enqueue = async (id: string, origin: Job['origin'], cursor?: string) =>
   new Queue<Job>({ key: 'monitor' }).push({
-    body: cursor ? { id, cursor } : { id },
+    body: { id, ...(origin && { origin }), ...(cursor && { cursor }) },
     concurrency: { key: 'watch-' + id, limit: 1 },
   })
 export async function schedule() {
@@ -33,7 +33,7 @@ export async function schedule() {
         await kvs.delete('watch:' + id)
         continue
       }
-      if (state.watch.policy.enabled) await enqueue(id)
+      if (state.watch.policy.enabled) await enqueue(id, 'scheduled')
     } catch {
       failures++
     }
@@ -44,7 +44,7 @@ export async function refresh(actor: string, { review }: { review: string }) {
   await access(review, actor, true)
   const state = await tracking(review)
   if (!state?.watch.policy.enabled) throw new ReviewError('Enable alerts to check active terms.')
-  await enqueue(review)
+  await enqueue(review, 'manual')
   return { queued: true }
 }
 function observation(scope: Scope, now: number, started: number, resume: string) {
@@ -64,7 +64,7 @@ function observation(scope: Scope, now: number, started: number, resume: string)
   }
   return settings
 }
-export async function checkContract(id: string, cursor?: string) {
+export async function checkContract(id: string, cursor?: string, origin?: Job['origin']) {
   const [review, state] = await Promise.all([kvs.get<Review>(keyFor(id, 'info')), tracking(id)])
   let now = Date.now()
   if (!review || !state?.watch.policy.enabled || state.expires <= now || review.expires <= now)
@@ -119,7 +119,7 @@ export async function checkContract(id: string, cursor?: string) {
               { batch, binding },
               Math.min(expires, Date.now() + 3600000),
             )
-            await enqueue(id, next)
+            await enqueue(id, origin, next)
           }
           return
         }
@@ -176,9 +176,9 @@ export async function checkContract(id: string, cursor?: string) {
     const journal = watch.plan && !issue ? await journalFor(id, watch.id) : undefined
     const facts = issue ? [] : evaluate(watch, now, live, journal)
     for (const event of facts) await publish(id, watch, event, now, expires)
-    if (await valid()) await recordCheck(id, watch, expires, now, last, live, issue)
+    if (await valid()) await recordCheck(id, watch, expires, now, last, live, issue, origin)
   })
 }
 export async function monitor(event: AsyncEvent<Job>) {
-  await checkContract(event.body.id, event.body.cursor)
+  await checkContract(event.body.id, event.body.cursor, event.body.origin)
 }

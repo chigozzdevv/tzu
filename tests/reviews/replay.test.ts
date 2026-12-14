@@ -11,7 +11,7 @@ import { handler } from '@/index'
 import { type ForecastJob, runForecast } from '@/jobs/forecast'
 import { calculate, type Job } from '@/jobs/replay'
 import { publish } from '@/monitor/health'
-import { checkContract, schedule } from '@/monitor/worker'
+import { checkContract, monitor, schedule } from '@/monitor/worker'
 import { cleanup } from '@/privacy/cleanup'
 import { gatherContext, generateReport, optimize, readContract, simulate } from '@/rovo'
 import { current, draft } from '@/samples/renewal'
@@ -686,8 +686,21 @@ it('checks new requests only after activation, deduplicates alerts and stops on 
       enrollment: { policy, until: '2027-12-20' },
     })
     await schedule()
-    expect(jobs).toEqual([{ id: review }])
-    await checkContract(review)
+    expect(jobs).toEqual([{ id: review, origin: 'scheduled' }])
+    await monitor({ body: jobs[0] } as unknown as Parameters<typeof monitor>[0])
+    expect((await ok('welcome', {})).recent[0]?.watch).toMatchObject({
+      scheduled: now,
+      origin: 'scheduled',
+      late: false,
+    })
+    vi.setSystemTime(now + 4 * 3600000)
+    await checkContract(review, undefined, 'manual')
+    expect((await ok('welcome', {})).recent[0]?.watch).toMatchObject({
+      scheduled: now,
+      origin: 'manual',
+      late: true,
+      issue: true,
+    })
     expect(await ok('live', { review })).toBeNull()
     flags.created = now + 60000
     flags.count = 3
@@ -739,15 +752,16 @@ it('resumes an hourly check past a worker batch and only publishes the complete 
     flags.count = 241
     flags.delay = 300
     vi.setSystemTime(now + 6 * 3600000)
-    await checkContract(review)
+    await checkContract(review, undefined, 'scheduled')
     expect(await ok('live', { review })).toBeNull()
     expect((await ok('welcome', {})).recent[0]?.notices).toHaveLength(0)
     let steps = 0
     while (jobs.length) {
-      const next = jobs.shift() as unknown as { id: string; cursor: string }
+      const next = jobs.shift() as unknown as { id: string; cursor: string; origin: 'scheduled' }
+      expect(next.origin).toBe('scheduled')
       expect(next.id).toBe(review)
       if (!next.cursor || ++steps > 10) throw Error('Missing monitoring cursor')
-      await checkContract(review, next.cursor)
+      await checkContract(review, next.cursor, next.origin)
     }
     expect(steps).toBeGreaterThan(0)
     expect((await continued('live', { review }))?.result.monthly[0]?.missed).toBe(241)

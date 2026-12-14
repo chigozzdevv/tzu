@@ -49,6 +49,9 @@ export type Watch = Enrollment & {
   terms?: Terms
   plan?: PlanRecord
   checked?: number
+  origin?: 'manual' | 'scheduled'
+  scheduled?: number
+  late?: boolean
   issue?: boolean
   summary?: string
 }

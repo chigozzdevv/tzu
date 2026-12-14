@@ -65,3 +65,7 @@ The following remain simulated in this release.
 - Shared shift conflicts, forecast deviations, seasonal comparisons and opening backlog.
 
 Forecast accuracy on representative business data, real system cost reconciliation and scheduled monitoring on active site records remain unverified.
+
+## 14 December 2026 · Active monitoring check on development
+
+The two existing reviews stayed in review. A separate fictional zero-value delivery agreement was activated in the development workspace, with alerts enabled through 16 December. The owner ran **Check now** twice. The first queued check produced a single private inbox reminder for a delivery due in two days. Opening it returned to the active agreement. The next check left the same reminder read, with no duplicate. This exercised the installed queue, storage and inbox. The manual trigger alone does not verify the hourly timer or an active Jira service obligation.

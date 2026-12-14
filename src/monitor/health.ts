@@ -6,6 +6,8 @@ import { claim, day, getBlob, keyFor, putBlob, ttl } from '@/storage/records'
 
 export type Health = {
   checked: number
+  origin?: 'manual' | 'scheduled'
+  scheduled?: number
   issue: boolean
   since?: number
   lastComplete?: number
@@ -40,13 +42,20 @@ export async function recordCheck(
   previous: Health | undefined,
   live: LiveResult | undefined,
   failed: boolean,
+  origin?: Health['origin'],
 ) {
   const unresolved = live?.result.monthly.filter((m) => m.scope || m.unknown || m.pending)
   const gaps = !!live?.snapshot.gaps.length
   const unknown = !!unresolved?.some((m) => m.scope || m.unknown)
   const issue = failed || gaps || unknown
   const since = previous?.since ?? now
-  const health: Health = { checked: now, issue }
+  const scheduled = origin === 'scheduled' ? now : previous?.scheduled
+  const health: Health = {
+    checked: now,
+    issue,
+    ...(origin && { origin }),
+    ...(scheduled && { scheduled }),
+  }
   if (!failed && !gaps) {
     health.lastComplete = now
     const earliest = live?.result.rows.find(
