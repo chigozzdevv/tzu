@@ -1,10 +1,14 @@
+import { randomBytes } from 'node:crypto'
+import { gunzipSync } from 'node:zlib'
 import { chat } from '@forge/llm'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { decode } from '@/agent/provider'
 import { handler } from '@/index'
 import { calculate, type Job } from '@/jobs/replay'
 import { checkContract, schedule } from '@/monitor/worker'
 import { gatherContext, generateReport, optimize, readContract, simulate } from '@/rovo'
 import { current, draft } from '@/samples/renewal'
+import { transfer } from '@/server/transfer'
 import type { Envelope, Input, Method, Output } from '@/shared/invoke'
 import { defaultPolicy } from '@/shared/portfolio'
 import type { Configuration } from '@/shared/review'
@@ -615,6 +619,44 @@ it('checks new requests only after activation, deduplicates alerts and stops on 
     vi.useRealTimers()
   }
 })
+it('resumes an hourly check past a worker batch and only publishes the complete month', async () => {
+  const now = Date.UTC(2026, 11, 14, 9)
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    vi.setSystemTime(now)
+    const { review, run } = await fixture()
+    const base = { review, run, selected: 0, reason: 'Reviewed', notify: true }
+    await ok('decide', { ...base, revision: 0, status: 'approve' })
+    await ok('decide', {
+      ...base,
+      revision: 1,
+      status: 'active',
+      enrollment: { policy: defaultPolicy(true), until: '2027-12-20' },
+    })
+    flags.created = now + 60000
+    flags.count = 241
+    flags.delay = 300
+    vi.setSystemTime(now + 6 * 3600000)
+    await checkContract(review)
+    expect(await ok('live', { review })).toBeNull()
+    expect((await ok('welcome', {})).recent[0]?.notices).toHaveLength(0)
+    let steps = 0
+    while (jobs.length) {
+      const next = jobs.shift() as unknown as { id: string; cursor: string }
+      expect(next.id).toBe(review)
+      if (!next.cursor || ++steps > 10) throw Error('Missing monitoring cursor')
+      await checkContract(review, next.cursor)
+    }
+    expect(steps).toBeGreaterThan(0)
+    expect((await continued('live', { review }))?.result.monthly[0]?.missed).toBe(241)
+    expect((await ok('welcome', {})).recent[0]?.notices?.map((a) => a.event).sort()).toEqual([
+      'miss',
+      'risk',
+    ])
+  } finally {
+    vi.useRealTimers()
+  }
+})
 it('preserves confirmed terms for a scoped refresh without retaining old evidence', async () => {
   const { review, run } = await fixture()
   const decision = {
@@ -717,6 +759,26 @@ it('stores evidence above the previous three megabyte ceiling', async () => {
   await putBlob('large', data, Date.now() + 60000)
   expect((await getBlob<string>('large')).length).toBe(data.length)
 })
+it('rechecks access on each compressed response fragment and rejects cursor reuse by another user', async () => {
+  const input = { review: 'test' }
+  const data = { text: randomBytes(1200000).toString('base64') }
+  const authorize = vi.fn(async () => true)
+  const execute = vi.fn(async () => data)
+  const read = (cursor?: string, actor = 'owner') =>
+    transfer(actor, 'result', input, cursor, authorize, execute)
+  let fragment = await read()
+  if (fragment.ok || !fragment.cursor) throw Error('Large result missing cursor')
+  await expect(read(fragment.cursor, 'other')).rejects.toThrow()
+  const parts: string[] = []
+  while (!fragment.ok && fragment.code === 'part' && fragment.part) {
+    parts.push(fragment.part)
+    if (!fragment.cursor) break
+    fragment = await read(fragment.cursor)
+  }
+  expect(authorize).toHaveBeenCalledTimes(parts.length - 1)
+  expect(execute).toHaveBeenCalledTimes(1)
+  expect(JSON.parse(gunzipSync(Buffer.from(parts.join(''), 'base64')).toString())).toEqual(data)
+})
 function mockTool(name: string, args: object) {
   vi.mocked(chat).mockResolvedValueOnce({
     choices: [
@@ -733,6 +795,13 @@ function mockTool(name: string, args: object) {
     ],
   })
 }
+it('decodes structured and JSON encoded responses without parsing document strings or guessing types', () => {
+  const data = { terms: [{ quote: '{"term":true}', target: 0, working: false, minutes: 120 }] }
+  expect(decode(data)).toEqual(data)
+  expect(decode(JSON.stringify({ ...data, project: null, customer: '' }))).toEqual(data)
+  expect(decode('invalid JSON')).toBeUndefined()
+  expect(decode('[]')).toBeUndefined()
+})
 const reading = {
   summary: 'Support response terms',
   project: 'HELP',
@@ -758,7 +827,7 @@ const brief = {
 it('presents supported AI terms, maps actual services and saves a reviewed report with advice', async () => {
   vi.stubEnv('TZU_AI', 'development')
   const { review, run, input } = await fixture()
-  mockTool('read_contract', reading)
+  mockTool('read_contract', JSON.stringify(reading) as unknown as object)
   expect(await ok('interpret', { review, offset: 0 })).toMatchObject({ reading })
   expect(await ok('interpret', { review, offset: 0 })).toMatchObject({ reading })
   expect(chat).toHaveBeenCalledTimes(1)
@@ -780,6 +849,18 @@ it('presents supported AI terms, maps actual services and saves a reviewed repor
   })
   expect(report.insight).toBe('Check coverage before agreeing.')
   expect((await ok('export', { review, report: report.id })).report.insight).toBe(report.insight)
+  mockTool('write_negotiation', { summary: 'Can we agree on a longer reply deadline?' })
+  const external = await ok('report', {
+    review,
+    run,
+    operation: crypto.randomUUID(),
+    settings: { audience: 'Negotiation', charts: false, detailed: false, evidence: false },
+  })
+  expect(external.insight).toBe('Can we agree on a longer reply deadline?')
+  const publicPrompt = vi.mocked(chat).mock.calls.at(-1)?.[0].messages[1]?.content
+  expect(String(publicPrompt)).not.toMatch(
+    /Core|Do not retain|gaps|late|month|assumption|costs|HELP/,
+  )
   expect(JSON.stringify(vi.mocked(chat).mock.calls)).not.toContain('Do not retain')
   flags.denied = true
   expect((await invoke('analyze', { review, run })).ok).toBe(false)

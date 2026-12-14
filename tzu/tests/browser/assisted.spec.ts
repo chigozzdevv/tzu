@@ -1,0 +1,140 @@
+import { expect, test } from '@playwright/test'
+import { replay } from '@/engine/replay'
+import { sample } from '@/samples/renewal'
+import type { Input } from '@/shared/invoke'
+import type { Configuration } from '@/shared/review'
+
+test('trace a quoted commitment through nine service types into the late replies', async ({
+  page,
+}) => {
+  const review = 'c'.repeat(30)
+  const run = 'd'.repeat(30)
+  const expires = Date.now() + 600000
+  const quote = 'For Juniper, all requests receive a first reply within two hours.'
+  const source = {
+    title: 'Juniper agreement',
+    id: 'direct',
+    kind: 'text',
+    passages: [{ id: 'p1', text: quote, location: 'Support' }],
+  }
+  const services = Array.from({ length: 9 }, (_, i) => 'Desk ' + (i + 1))
+  const snapshot = {
+    ...sample,
+    tickets: sample.tickets
+      .slice(-11)
+      .map((t, i) => ({ ...t, service: services[i % 9] ?? 'Desk 1' })),
+  }
+  let settings: Configuration | undefined
+  let saved: Input<'save'> | undefined
+  await page.exposeFunction('testCall', (method: string, input: Input<'start'> & Input<'save'>) => {
+    switch (method) {
+      case 'welcome':
+        return { jira: true, installation: 'local', recent: [] }
+      case 'open':
+        return {
+          ai: true,
+          review: { id: review, expires },
+          source,
+          jira: true,
+          canEdit: true,
+          runs: saved ? [run] : [],
+        }
+      case 'interpret':
+        return {
+          projects: [{ key: 'HELP', name: 'Juniper Help' }],
+          reading: {
+            summary: 'Public support for Juniper.',
+            customer: 'Juniper',
+            project: 'HELP',
+            terms: [
+              { subject: 'Initial support', kind: 'reply', quote, passage: 'p1', minutes: 120 },
+            ],
+          },
+        }
+      case 'authors':
+        return [
+          { id: 'agent', name: 'Support agent' },
+          { id: 'app', name: 'Auto', automated: true },
+        ]
+      case 'start':
+        settings = input.settings
+        return { settings, snapshot, collection: 'test', gaps: [], done: 11, total: 11 }
+      case 'match':
+        return {
+          mapping: {
+            matches: services.map((service) => ({
+              service,
+              minutes: 120,
+              passage: 'p1',
+              reason: 'All desks are covered.',
+            })),
+          },
+        }
+      case 'save':
+        saved = input
+        return { id: run, ready: true }
+      case 'result':
+        return {
+          expires,
+          decisions: [],
+          reports: [],
+          results: saved?.scenarios.map((t) => replay(snapshot, t)),
+          analysis: { review, id: run, source, settings, snapshot, scenarios: saved?.scenarios },
+        }
+      case 'analyze':
+        return {
+          brief: {
+            month: '2026-11',
+            focus: 'missed',
+            impact: 'Delays affected several desks.',
+            evidence: 'Check late public replies.',
+          },
+        }
+      default:
+        throw Error(method)
+    }
+  })
+  await page.route('**/bridge.ts*', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `export async function connect(){
+   let move
+   return {history:{location:{pathname:'/reviews/${review}'},listen(f){move=f;return ()=>{}}},client:{origin:location.origin,navigate(pathname){move({pathname})},call:window.testCall}}
+ }`,
+    }),
+  )
+  await page.route('**/frame', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<iframe src="/" width="880" height="850"></iframe>',
+    }),
+  )
+  await page.goto('/frame')
+  const app = page.frameLocator('iframe')
+  await expect(app.getByText(quote, { exact: true }).first()).toBeVisible()
+  await app.getByRole('button', { name: 'Test in Jira' }).click()
+  await expect(app.getByLabel('Service project key')).toHaveValue('HELP')
+  await app.getByLabel('Customer scope').selectOption('project')
+  await expect(app.getByLabel('Customer name')).toHaveValue('Juniper')
+  await app.getByText('Find recent authors').click()
+  await expect(app.getByLabel('Auto · App')).toBeDisabled()
+  await app.getByLabel('Support agent').check()
+  await app.getByText('Preview matching requests').click()
+  await expect(app.getByText('AI service matches')).toBeVisible()
+  await expect(app.getByLabel('Desk 9 response minutes')).toHaveValue('120')
+  await expect(app.getByLabel('Monthly target percent')).toHaveValue('')
+  await expect(app.getByText('Run proposal')).toBeDisabled()
+  await app.getByLabel('Monthly target percent').fill('95')
+  await app.getByLabel('I verified').check()
+  await app.getByText('Run proposal').click()
+  await expect(app.getByText('Delays affected several desks.')).toBeVisible()
+  expect(settings?.scope.support).toEqual(['agent'])
+  expect(saved?.scenarios[0]?.limits).toHaveLength(9)
+  const table = app.getByRole('table', { name: 'Contract comparison' })
+  await expect(table.getByRole('columnheader', { name: 'Counteroffer' })).toHaveCount(0)
+  await table.getByText('9 request types').click()
+  await expect(table.getByText('Desk 9')).toBeVisible()
+  await app.getByText('View November 2026 evidence').click()
+  await expect(app.getByText(/Check late public replies/)).toBeVisible()
+  await expect(app.getByLabel('Request outcome')).toHaveValue('missed')
+})

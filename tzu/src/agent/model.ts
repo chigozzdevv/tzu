@@ -1,11 +1,10 @@
 import { getAppContext } from '@forge/api'
 import { kvs } from '@forge/kvs'
-import { chat } from '@forge/llm'
 import { z } from 'zod'
+import { callModel, model } from '@/agent/provider'
 import { digest } from '@/storage/digest'
 import { claim, keyFor, ttl } from '@/storage/records'
 
-const model = 'claude-haiku-5-5'
 export function enabled() {
   return process.env.TZU_AI === 'development' && getAppContext().environmentType === 'DEVELOPMENT'
 }
@@ -62,22 +61,18 @@ export async function reason<T extends z.ZodType>(opts: {
     throw new Unavailable('Analysis is already in progress. Retry shortly.')
   try {
     await reserve()
-    const response = await chat(prompt)
-    if (response.usage)
-      console.info(
-        'Tzu model usage',
-        model,
+    const result = await callModel(prompt, tool)
+    if (!result) throw new Unavailable('AI returned an incomplete analysis. Review the source.')
+    const parsed = schema.safeParse(result)
+    if (!parsed.success) {
+      // Only schema fields and issue codes are logged, never supplied values.
+      console.warn(
+        'Tzu tool validation',
         tool,
-        response.usage.input_tokens,
-        response.usage.output_tokens,
+        parsed.error.issues.slice(0, 5).map((i) => [i.code, i.path.join('.')]),
       )
-    const calls = response.choices[0]?.message.tool_calls
-    const call = calls?.[0]
-    if (!call || calls?.length !== 1 || call.function.name !== tool)
-      throw new Unavailable('AI returned an incomplete analysis. Review the source.')
-    const parsed = schema.safeParse(call.function.arguments)
-    if (!parsed.success)
       throw new Unavailable('AI could not verify this interpretation. Review the source.')
+    }
     await kvs.set(key, { data: parsed.data, expires }, { ttl: ttl(expires) })
     return parsed.data
   } finally {
