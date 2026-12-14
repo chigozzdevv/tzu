@@ -1,4 +1,5 @@
 import type { Snapshot, Terms } from '@/engine/types'
+import type { PlanRecord, Watch } from '@/shared/portfolio'
 
 export type Passage = {
   id: string
@@ -64,6 +65,7 @@ export type Analysis = {
   engine: string
 }
 export type Decision = {
+  notify?: boolean
   id: string
   run: string
   selected: number
@@ -86,6 +88,8 @@ export type Report = {
   revision: number
 }
 export type ReviewData = {
+  watch?: Watch
+  plan?: PlanRecord
   source: Source
   review: RecordRef
   canEdit: boolean

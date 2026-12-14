@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { monthStart, months } from '@/engine/clock'
+import { enrollment, plan, policy } from '@/server/portfolio'
 import type { Input, Method } from '@/shared/invoke'
 
 export const id = z.string().regex(/^[a-f0-9-]{24,64}$/)
@@ -89,6 +90,19 @@ export const reportSettings = z.strictObject({
 })
 export const schemas = {
   welcome: z.strictObject({}),
+  alerts: z.strictObject({ ...ref, watch: id, policy }),
+  readAlerts: z.strictObject({ ...ref, ids: z.array(id).min(1).max(100) }),
+  live: z.strictObject(ref),
+  refresh: z.strictObject(ref),
+  plan: z.strictObject({
+    ...ref,
+    plan,
+    revision: z.int().nonnegative(),
+    choice: z.enum(['approve', 'defer', 'revise']).optional(),
+    reason: z.string().trim().max(500),
+    notify: z.boolean(),
+  }),
+  confirmPlan: z.strictObject({ ...ref, id, enrollment }),
   find: z.strictObject({ query: z.string().trim().max(120) }),
   intake: z
     .strictObject({
@@ -125,7 +139,9 @@ export const schemas = {
   decide: z.strictObject({
     ...run,
     selected: z.int().min(0).max(4),
-    reason: z.string().trim().min(1).max(500),
+    reason: z.string().trim().max(500),
+    notify: z.boolean().optional(),
+    enrollment: enrollment.optional(),
     status: z.enum(['revise', 'defer', 'approve', 'active']),
     revision: z.int().nonnegative(),
   }),

@@ -25,7 +25,10 @@ type Batch = {
   gaps: string[]
 }
 
-async function collectOne(issue: Issue, state: Batch): Promise<Ticket | null> {
+export async function collectOne(
+  issue: Issue,
+  state: Pick<Batch, 'settings' | 'cutoff'>,
+): Promise<Ticket | null> {
   const { scope } = state.settings
   const { id, key, fields } = issue
   const history = await changes(id)

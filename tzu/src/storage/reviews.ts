@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { kvs } from '@forge/kvs'
 import { getPage } from '@/integrations/confluence/page'
+import { planFor, statusFor, tracking } from '@/monitor/store'
 import { registerPeople } from '@/privacy/cleanup'
 import { access, checkMember, installation } from '@/server/access'
 import { ReviewError } from '@/server/errors'
-import type { IndexItem } from '@/shared/invoke'
+import type { IndexItem, Output } from '@/shared/invoke'
 import type { Intake, Review, ReviewData, Source } from '@/shared/review'
 import { digest } from '@/storage/digest'
 import { activeRules } from '@/storage/effective'
@@ -21,17 +22,19 @@ const index = (r: Review): IndexItem => ({
 })
 
 export async function welcome(actor: string) {
-  const recent: (IndexItem & { title: string; changed: boolean })[] = []
+  const recent: Output<'welcome'>['recent'] = []
   const entries = await list<IndexItem>(actorKey(actor))
-  for (const item of entries.sort((a, b) => b.created - a.created).slice(0, 12)) {
+  for (const item of entries.sort((a, b) => b.created - a.created)) {
     const review = await kvs.get<Review>(keyFor(item.id, 'info'))
     if (review?.owner !== actor || review.expires <= Date.now()) continue
     try {
       const current = await reviewSource(review)
+      const changed = review.digest !== current.digest || review.version !== current.version
       recent.push({
+        ...(!changed ? await statusFor(item.id) : {}),
         ...item,
         title: current.title,
-        changed: review.digest !== current.digest || review.version !== current.version,
+        changed,
       })
     } catch {
       /* No title or identifier if the source cannot be verified. */
@@ -88,6 +91,9 @@ export async function open(id: string, actor: string): Promise<ReviewData> {
     ...installation(),
     review: ref,
     canEdit: owner === actor,
+    ...(!changed && owner === actor
+      ? { watch: (await tracking(id))?.watch, plan: await planFor(id) }
+      : {}),
     changed,
     rules: !changed && owner === actor ? await activeRules(id) : [],
     runs: records
@@ -111,6 +117,7 @@ export async function remove(id: string, actor: string) {
   checkMember(await kvs.get<Review>(keyFor(id, 'info')), actor, true)
   await kvs.delete(keyFor(id, 'info'))
   await kvs.delete(actorKey(actor) + id)
+  await kvs.delete('watch:' + id)
   await kvs.set(`erase:${id}`, { id })
   return { removed: true }
 }

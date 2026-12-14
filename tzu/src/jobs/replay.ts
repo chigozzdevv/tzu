@@ -1,5 +1,6 @@
 import { kvs } from '@forge/kvs'
 import { engineVersion, replay } from '@/engine/replay'
+import { activity } from '@/monitor/store'
 import type { Ready } from '@/shared/invoke'
 import type { Analysis, Review } from '@/shared/review'
 import { getBlob, keyFor, putBlob, ttl } from '@/storage/records'
@@ -25,6 +26,7 @@ export async function calculate({ review, id }: Job) {
     results: analysis.scenarios.map((t) => replay(analysis.snapshot, t)),
   }
   await putBlob(keyFor(review, `ready:${id}`), ready, expires)
+  await activity(review, expires, { latest: id })
   await kvs.set(
     keyFor(review, `run:${id}`),
     { id, created: analysis.created, expires },

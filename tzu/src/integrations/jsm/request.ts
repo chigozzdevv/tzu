@@ -1,5 +1,6 @@
-import api, { route } from '@forge/api'
+import { route } from '@forge/api'
 import { z } from 'zod'
+import { caller } from '@/integrations/identity'
 import { pages, read } from '@/integrations/request'
 import { denied } from '@/server/errors'
 
@@ -31,7 +32,7 @@ export async function recentRequests() {
         z.object({ issueKey: z.string(), createdDate: z.object({ epochMillis: z.int() }) }),
       ),
     })
-    .parse(await read(() => api.asUser().requestJira(route`/rest/servicedeskapi/request?limit=10`)))
+    .parse(await read(() => caller().requestJira(route`/rest/servicedeskapi/request?limit=10`)))
   return page.values
     .slice(0, 10)
     .map((row) => ({ key: row.issueKey, created: row.createdDate.epochMillis }))
@@ -39,7 +40,7 @@ export async function recentRequests() {
 
 export async function request(key: string) {
   const item = shape.parse(
-    await read(() => api.asUser().requestJira(route`/rest/servicedeskapi/request/${key}`)),
+    await read(() => caller().requestJira(route`/rest/servicedeskapi/request/${key}`)),
   )
   if (item.issueId !== key && item.issueKey !== key) denied()
   return item
@@ -48,9 +49,9 @@ export async function comments(id: string) {
   return pages(async (start) => {
     const result = list.parse(
       await read(() =>
-        api
-          .asUser()
-          .requestJira(route`/rest/servicedeskapi/request/${id}/comment?start=${start}&limit=50`),
+        caller().requestJira(
+          route`/rest/servicedeskapi/request/${id}/comment?start=${start}&limit=50`,
+        ),
       ),
     )
     if (result.start !== start) denied()

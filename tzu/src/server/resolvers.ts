@@ -4,6 +4,8 @@ import { collect } from '@/evidence/collect'
 import { examples, probe } from '@/evidence/probe'
 import { getPage } from '@/integrations/confluence/page'
 import { discover } from '@/integrations/confluence/search'
+import { confirmPlan, getLive, readAlerts, savePlan, updatePolicy } from '@/monitor/store'
+import { refresh } from '@/monitor/worker'
 import { decide, exportReport, report, revisions } from '@/reports/revisions'
 import { requireRun, result, save } from '@/results/runs'
 import { access } from '@/server/access'
@@ -41,6 +43,12 @@ function route<K extends Method>(
 }
 export const handler = makeResolver<Bridge>({
   welcome: route('welcome', (actor) => welcome(actor)),
+  alerts: route('alerts', updatePolicy),
+  readAlerts: route('readAlerts', readAlerts),
+  refresh: route('refresh', refresh),
+  live: route('live', getLive),
+  plan: route('plan', savePlan),
+  confirmPlan: route('confirmPlan', confirmPlan),
   find: route('find', (_, p) => discover(p.query)),
   examples: route('examples', examples),
   probe: route('probe', probe),

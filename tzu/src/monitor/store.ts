@@ -1,0 +1,194 @@
+import { kvs } from '@forge/kvs'
+import { keepUntil } from '@/monitor/rules'
+import { registerPeople } from '@/privacy/cleanup'
+import { access, verifyTickets } from '@/server/access'
+import { denied, ReviewError } from '@/server/errors'
+import type { Input } from '@/shared/invoke'
+import type { Choice, Enrollment, LiveResult, Notice, PlanRecord, Watch } from '@/shared/portfolio'
+import type { Analysis, Decision, Intake, Review, Scope } from '@/shared/review'
+import { digest } from '@/storage/digest'
+import { claim, day, getBlob, keyFor, list, putBlob, ttl } from '@/storage/records'
+
+export type Tracking = { watch: Watch; scope?: Scope; expires: number }
+export const tracking = (id: string) => kvs.get<Tracking>(keyFor(id, 'tracking'))
+export async function planFor(id: string) {
+  const rows = await list<PlanRecord>(keyFor(id, 'plan:'))
+  return rows.sort((a, b) => b.revision - a.revision)[0]
+}
+export async function notices(id: string) {
+  return (await list<Notice & { expires: number }>(keyFor(id, 'notice:')))
+    .filter((n) => n.expires > Date.now())
+    .sort((a, b) => b.created - a.created)
+    .slice(0, 100)
+}
+export async function readAlerts(actor: string, { review, ids }: Input<'readAlerts'>) {
+  await access(review, actor, true)
+  const changed = []
+  for (const notice of await notices(review)) {
+    if (ids.includes(notice.id)) {
+      const read = { ...notice, read: true }
+      await kvs.set(keyFor(review, 'notice:' + notice.id), read, { ttl: ttl(notice.expires) })
+      changed.push(read)
+    }
+  }
+  return changed
+}
+export async function statusFor(id: string) {
+  const [state, activity, updates, health] = await Promise.all([
+    tracking(id),
+    kvs.get<{ latest?: string; decision?: Choice; plan?: boolean; expires: number }>(
+      keyFor(id, 'activity'),
+    ),
+    notices(id),
+    kvs.get<{ checked: number; issue: boolean }>(keyFor(id, 'health')),
+  ])
+  const active = state && state.expires > Date.now() ? { ...state.watch, ...health } : undefined
+  const visible = activity && activity.expires > Date.now() ? activity : undefined
+  return {
+    ...(visible?.latest ? { latest: visible.latest } : {}),
+    ...(visible?.decision ? { decision: visible.decision } : {}),
+    ...(visible?.plan ? { plan: true } : {}),
+    ...(active ? { watch: active } : {}),
+    notices: updates,
+  }
+}
+export async function activity(
+  review: string,
+  expires: number,
+  data: { latest?: string; decision?: Choice; plan?: boolean },
+) {
+  await kvs.set(keyFor(review, 'activity'), { ...data, expires }, { ttl: ttl(expires) })
+}
+export async function savePlan(actor: string, input: Input<'plan'>) {
+  const { review, source } = await access(input.review, actor, true)
+  if (await tracking(review.id)) throw new ReviewError('Start a new review to change active terms.')
+  if (!source.passages.some((p) => p.id === input.plan.passage)) denied()
+  const id = digest({ actor, input })
+  const record: PlanRecord = {
+    id,
+    revision: input.revision + 1,
+    created: Date.now(),
+    plan: input.plan,
+    reason: input.reason,
+    notify: input.notify,
+    ...(input.choice ? { choice: input.choice } : {}),
+  }
+  if (input.revision && !(await kvs.get(keyFor(review.id, 'plan:' + input.revision)))) denied()
+  const saved = await claim(keyFor(review.id, 'plan:' + record.revision), record, review.expires)
+  if (saved.value.id !== id) throw new ReviewError('Reopen the latest terms before making changes.')
+  await activity(review.id, review.expires, {
+    plan: true,
+    ...(input.choice ? { decision: input.choice } : {}),
+  })
+  return saved.value
+}
+
+export function validateEnrollment(enrollment: Enrollment, zone: string) {
+  const expires = keepUntil(enrollment.until, zone)
+  if (
+    expires < Date.now() + day ||
+    expires > Date.now() + 1094 * day ||
+    (enrollment.policy.renewal && enrollment.policy.renewal > enrollment.until)
+  )
+    throw new ReviewError(
+      'Keep active terms through the renewal date. Choose a future date within three years.',
+    )
+  return expires
+}
+async function enroll(review: Review, watch: Watch, scope?: Scope) {
+  const id = review.id
+  const expires = validateEnrollment(watch, watch.zone)
+  const existing = await tracking(id)
+  if (existing?.watch.id === watch.id) return existing.watch
+  if (existing)
+    throw new ReviewError('These terms are already active. Start a new review for changes.')
+  const retain = Math.max(review.expires, expires)
+  if (review.direct) {
+    const key = keyFor(id, 'source')
+    await putBlob(key, await getBlob<Intake['documents']>(key), retain)
+  }
+  await registerPeople(
+    id,
+    [review.owner, ...review.viewers, ...(scope ? [...scope.support, ...scope.bots] : [])],
+    retain,
+  )
+  const info = await kvs.get<Review>(keyFor(id, 'info'))
+  if (!info || info.owner !== review.owner) denied()
+  await kvs.set(keyFor(id, 'info'), { ...info, expires: retain }, { ttl: ttl(retain) })
+  await kvs.set(
+    'actor:' + digest(review.owner) + ':' + id,
+    { id, page: review.page, version: review.version, created: review.created },
+    { ttl: ttl(retain) },
+  )
+  const saved = await claim<Tracking>(
+    keyFor(id, 'tracking'),
+    { watch, expires, ...(scope ? { scope } : {}) },
+    expires,
+  )
+  if (saved.value.watch.id !== watch.id)
+    throw new ReviewError('Another activation is already in place.')
+  await kvs.set('watch:' + id, { id }, { ttl: ttl(expires) })
+  return saved.value.watch
+}
+export async function confirmPlan(actor: string, input: Input<'confirmPlan'>) {
+  const { review } = await access(input.review, actor, true)
+  const plan = await planFor(review.id)
+  if (
+    !plan ||
+    plan.id !== input.id ||
+    !plan.choice ||
+    plan.choice === 'defer' ||
+    (await kvs.get(keyFor(review.id, 'plan:' + (plan.revision + 1))))
+  )
+    throw new ReviewError('Record the agreed terms before activating.')
+  return enroll(review, {
+    ...input.enrollment,
+    plan,
+    id: plan.id,
+    started: Date.now(),
+    zone: plan.plan.zone,
+  })
+}
+export async function enrollRun(
+  actor: string,
+  analysis: Analysis,
+  decision: Decision,
+  enrollment: Enrollment,
+) {
+  const { review } = await access(analysis.review, actor, true)
+  const terms = analysis.scenarios[decision.selected]
+  if (!terms || decision.status !== 'active' || analysis.settings.single) denied()
+  const { scope } = analysis.settings
+  return enroll(
+    review,
+    {
+      ...enrollment,
+      id: decision.id,
+      started: decision.created,
+      terms,
+      zone: scope.zone,
+      run: analysis.id,
+    },
+    scope,
+  )
+}
+export async function updatePolicy(actor: string, { review, watch, policy }: Input<'alerts'>) {
+  await access(review, actor, true)
+  const state = await tracking(review)
+  if (!state || state.watch.id !== watch || state.expires <= Date.now()) denied()
+  if (policy.renewal && policy.renewal > state.watch.until)
+    throw new ReviewError('Renewal is after the monitoring period.')
+  const next = { ...state.watch, policy }
+  await kvs.set(keyFor(review, 'tracking'), { ...state, watch: next }, { ttl: ttl(state.expires) })
+  return next
+}
+export async function getLive(actor: string, { review }: Input<'live'>) {
+  await access(review, actor, true)
+  const state = await tracking(review)
+  const marker = await kvs.get<{ watch: string; expires: number }>(keyFor(review, 'observed'))
+  if (!state || !marker || marker.watch !== state.watch.id || marker.expires <= Date.now())
+    return null
+  const data = await getBlob<LiveResult>(keyFor(review, 'live'))
+  await verifyTickets(data.snapshot.tickets)
+  return data
+}

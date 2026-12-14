@@ -1,5 +1,16 @@
 import type { Run, Snapshot, Terms } from '@/engine/types'
 import type {
+  Choice,
+  Enrollment,
+  Entry,
+  LiveResult,
+  Notice,
+  Plan,
+  PlanRecord,
+  Policy,
+  Watch,
+} from '@/shared/portfolio'
+import type {
   Analysis,
   Configuration,
   Decision,
@@ -20,8 +31,21 @@ export type Api = {
   welcome: (input: Record<string, never>) => {
     jira: boolean
     installation: string
-    recent: (IndexItem & { title: string; changed: boolean })[]
+    recent: Entry[]
   }
+  alerts: (input: { review: string; watch: string; policy: Policy }) => Watch
+  readAlerts: (input: { review: string; ids: string[] }) => Notice[]
+  live: (input: { review: string }) => LiveResult | null
+  refresh: (input: { review: string }) => { queued: boolean }
+  plan: (input: {
+    review: string
+    plan: Plan
+    revision: number
+    choice?: Choice
+    reason: string
+    notify: boolean
+  }) => PlanRecord
+  confirmPlan: (input: { review: string; id: string; enrollment: Enrollment }) => Watch
   find: (input: { query: string }) => Discovery[]
   examples: (input: { review: string; project?: string }) => { key: string; created: number }[]
   probe: (input: { review: string; key: string }) => {
@@ -51,6 +75,8 @@ export type Api = {
     selected: number
     reason: string
     status: Decision['status']
+    notify?: boolean
+    enrollment?: Enrollment
     revision: number
   }) => Decision
   report: (input: {

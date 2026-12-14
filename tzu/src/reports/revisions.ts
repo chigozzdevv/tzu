@@ -1,4 +1,5 @@
 import { kvs } from '@forge/kvs'
+import { activity, enrollRun, tracking, validateEnrollment } from '@/monitor/store'
 import { reserveRevision } from '@/reports/sequence'
 import { requireRun } from '@/results/runs'
 import { denied, expired, ReviewError } from '@/server/errors'
@@ -15,6 +16,10 @@ export async function decide(actor: string, input: Input<'decide'>) {
   const data = await requireRun(actor, input, true)
   const chosen = data.results[selected]
   if (!chosen) denied()
+  if (input.enrollment) {
+    if (status !== 'active' || data.analysis.settings.single) denied()
+    validateEnrollment(input.enrollment, data.analysis.snapshot.zone)
+  }
   if (
     (status === 'active' || status === 'approve') &&
     chosen.monthly.some((m) => m.passed === null)
@@ -26,21 +31,38 @@ export async function decide(actor: string, input: Input<'decide'>) {
   if (revision && (!earlier || earlier.expires <= Date.now())) expired()
   if (
     status === 'active' &&
-    (earlier?.status !== 'approve' || earlier.run !== run || earlier.selected !== selected)
+    (!earlier ||
+      !['approve', 'revise'].includes(earlier.status) ||
+      earlier.run !== run ||
+      earlier.selected !== selected)
   )
     throw new ReviewError('Approve this proposal before confirming effective terms.')
   const id = digest({ input, actor })
+  if (input.enrollment) {
+    const enrolled = await tracking(review)
+    if (enrolled && enrolled.watch.id !== id)
+      throw new ReviewError('Active terms already exist for this review.')
+  }
+  async function finish(row: Stored<Decision>) {
+    if (input.enrollment) await enrollRun(actor, data.analysis, row, input.enrollment)
+    await activate(data.analysis, row)
+    await activity(review, data.expires, {
+      latest: run,
+      ...(row.status === 'active' ? {} : { decision: row.status }),
+    })
+    return strip(row)
+  }
   const key = keyFor(review, `decision:${run}:${revision + 1}`)
   const existing = await kvs.get<Stored<Decision>>(key)
   if (existing?.id === id) {
-    await activate(data.analysis, existing)
-    return strip(existing)
+    return finish(existing)
   }
   const next: Stored<Decision> = {
     id,
     run,
     revision: revision + 1,
     reason,
+    ...(input.notify === undefined ? {} : { notify: input.notify }),
     selected,
     status,
     created: Date.now(),
@@ -50,8 +72,7 @@ export async function decide(actor: string, input: Input<'decide'>) {
   const saved = await claim(key, next, data.expires)
   if (saved.value.id !== id)
     throw new ReviewError('This revision already exists. Reopen the review.', 'changed')
-  await activate(data.analysis, saved.value)
-  return strip(saved.value)
+  return finish(saved.value)
 }
 function strip<T extends { actor: string; expires: number }>(row: T) {
   const { actor: _, expires: __, ...result } = row

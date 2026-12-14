@@ -1,6 +1,7 @@
-import api, { route } from '@forge/api'
+import { route } from '@forge/api'
 import { z } from 'zod'
 import { monthStart } from '@/engine/clock'
+import { caller } from '@/integrations/identity'
 import { read } from '@/integrations/request'
 import { denied, ReviewError } from '@/server/errors'
 import type { Configuration } from '@/shared/review'
@@ -22,7 +23,7 @@ const date = (t: number) => new Date(t).toISOString().slice(0, 10)
 
 async function jiraSearch(body: string) {
   return read(() =>
-    api.asUser().requestJira(route`/rest/api/3/search/jql`, {
+    caller().requestJira(route`/rest/api/3/search/jql`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body,
@@ -43,7 +44,7 @@ export async function recentKeys(project: string) {
   return page.issues.filter((row) => row.fields.project.key === project).slice(0, 6)
 }
 
-export async function search({ scope, single }: Configuration, cutoff: number) {
+export async function search({ scope, single }: Configuration, cutoff: number, allowEmpty = false) {
   const { zone, from, through, project, customerField, serviceField } = scope
   const start = monthStart(from, zone)
   const end = Math.min(monthStart(through, zone, 1), cutoff + 1)
@@ -72,7 +73,7 @@ export async function search({ scope, single }: Configuration, cutoff: number) {
         'More than 100 requests in the project window. Narrow the period or select one request.',
       )
     if (!page.nextPageToken && page.isLast !== false) {
-      if (!pool.size)
+      if (!pool.size && !allowEmpty)
         throw new ReviewError('No visible requests in this window. Verify Jira access and dates.')
       return [...pool.values()]
     }

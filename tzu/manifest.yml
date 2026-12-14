@@ -12,7 +12,7 @@ modules:
     - key: tzu-shell
       resource: shell
       render: native
-      title: Tzu Contracts
+      title: Tzu
       icon: resource:brand;tzu-icon.svg
       resolver:
         function: resolver
@@ -24,6 +24,9 @@ modules:
       resolver:
         function: resolver
   consumer:
+    - key: check-consumer
+      queue: monitor
+      function: monitor
     - key: replay-consumer
       queue: replay
       function: worker
@@ -31,7 +34,16 @@ modules:
     - key: privacy-cleanup
       function: privacy
       interval: day
+    - key: contract-checks
+      function: schedule
+      interval: hour
   function:
+    - key: schedule
+      handler: bundle.schedule
+      timeoutSeconds: 240
+    - key: monitor
+      handler: bundle.monitor
+      timeoutSeconds: 600
     - key: resolver
       handler: bundle.handler
     - key: worker
@@ -161,11 +173,14 @@ resources:
     path: resources/rovo
 permissions:
   scopes:
-    - read:page:confluence
-    - search:confluence
-    - read:jira-work
-    - read:servicedesk-request
-    - storage:app
+    read:page:confluence:
+      allowImpersonation: true
+    search:confluence: {}
+    read:jira-work:
+      allowImpersonation: true
+    read:servicedesk-request:
+      allowImpersonation: true
+    storage:app: {}
   content:
     styles:
       - unsafe-inline

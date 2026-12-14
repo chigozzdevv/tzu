@@ -1,6 +1,7 @@
-import api, { route } from '@forge/api'
+import { route } from '@forge/api'
 import { z } from 'zod'
 import { passages } from '@/clauses/parse'
+import { caller } from '@/integrations/identity'
 import { read } from '@/integrations/request'
 import { denied, ReviewError } from '@/server/errors'
 import type { Source } from '@/shared/review'
@@ -15,12 +16,10 @@ const page = z.object({
   title: z.string(),
   body: z.object({ storage: z.object({ value: z.string() }) }),
 })
-export async function getPage(id: string, offlineOwner?: string): Promise<Source> {
+export async function getPage(id: string): Promise<Source> {
   const result = page.parse(
     await read(() =>
-      (offlineOwner ? api.asUser(offlineOwner) : api.asUser()).requestConfluence(
-        route`/wiki/api/v2/pages/${id}?body-format=storage`,
-      ),
+      caller().requestConfluence(route`/wiki/api/v2/pages/${id}?body-format=storage`),
     ),
   )
   if (result.id !== id) denied()

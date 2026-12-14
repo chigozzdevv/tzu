@@ -1,6 +1,7 @@
-import api, { route } from '@forge/api'
+import { route } from '@forge/api'
 import { z } from 'zod'
 import type { Change } from '@/evidence/history'
+import { caller } from '@/integrations/identity'
 import { pages, read } from '@/integrations/request'
 import { ReviewError } from '@/server/errors'
 
@@ -23,9 +24,9 @@ export async function changes(id: string): Promise<Change[]> {
   return pages(async (start) => {
     const result = batch.parse(
       await read(() =>
-        api
-          .asUser()
-          .requestJira(route`/rest/api/3/issue/${id}/changelog?startAt=${start}&maxResults=100`),
+        caller().requestJira(
+          route`/rest/api/3/issue/${id}/changelog?startAt=${start}&maxResults=100`,
+        ),
       ),
     )
     if (result.startAt !== start) throw new ReviewError('Unexpected history cursor.')

@@ -20,6 +20,7 @@ async function erase(review: string) {
   const info = await kvs.get<Review>(key)
   if (info) await kvs.delete(`actor:${digest(info.owner)}:${review}`)
   await kvs.delete(key)
+  await kvs.delete('watch:' + review)
   const { results } = await kvs
     .query()
     .where('key', WhereConditions.beginsWith(keyFor(review, '')))

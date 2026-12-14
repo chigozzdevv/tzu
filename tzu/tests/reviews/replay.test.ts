@@ -1,9 +1,11 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { handler } from '@/index'
 import { calculate, type Job } from '@/jobs/replay'
+import { checkContract, schedule } from '@/monitor/worker'
 import { gatherContext, generateReport, optimize, readContract, simulate } from '@/rovo'
 import { current, draft } from '@/samples/renewal'
 import type { Envelope, Input, Method, Output } from '@/shared/invoke'
+import { defaultPolicy } from '@/shared/portfolio'
 import type { Configuration } from '@/shared/review'
 import { getBlob, keyFor, list, putBlob } from '@/storage/records'
 
@@ -195,6 +197,50 @@ it('checks Confluence permissions on every read when extra text is attached', as
   flags.closed = true
   expect((await invoke('open', { review })).ok).toBe(false)
   expect((await ok('welcome', {})).recent).toHaveLength(0)
+})
+it('pins a delivery, checks it once per event, and keeps read state private', async () => {
+  const { review } = await ok('intake', {
+    documents: [{ title: 'Project terms', text: 'Rollout is due this week.', kind: 'text' }],
+  })
+  const due = new Date(Date.now() + 4 * 86400000).toISOString().slice(0, 10)
+  const until = new Date(Date.now() + 45 * 86400000).toISOString().slice(0, 10)
+  const price = { amount: 2000, charge: 500, due }
+  const record = await ok('plan', {
+    review,
+    plan: {
+      kind: 'delivery',
+      months: 1,
+      currency: 'USD',
+      zone: 'UTC',
+      passage: 'p1',
+      proposal: price,
+      offer: { ...price, amount: 1500 },
+      dates: [],
+    },
+    revision: 0,
+    choice: 'revise',
+    notify: true,
+    reason: '',
+  })
+  const policy = defaultPolicy(true)
+  const watch = await ok('confirmPlan', { review, id: record.id, enrollment: { policy, until } })
+  await schedule()
+  expect(jobs).toHaveLength(1)
+  await checkContract(review)
+  await checkContract(review)
+  const entry = (await ok('welcome', {})).recent[0]
+  expect(entry?.watch?.plan?.plan.offer.amount).toBe(1500)
+  expect(entry?.notices).toHaveLength(1)
+  const ids = [entry?.notices?.[0]?.id ?? '']
+  expect((await invoke('readAlerts', { review, ids }, 'stranger')).ok).toBe(false)
+  await ok('readAlerts', { review, ids })
+  await checkContract(review)
+  expect((await ok('welcome', {})).recent[0]?.notices?.[0]?.read).toBe(true)
+  await ok('alerts', { review, watch: watch.id, policy: defaultPolicy(false) })
+  await schedule()
+  expect(jobs).toHaveLength(1)
+  await ok('remove', { review })
+  expect(await list('watch:')).toHaveLength(0)
 })
 async function fixture() {
   const { review } = await ok('create', { page: '42', version: 1 })

@@ -28,8 +28,8 @@ export function composeSource(documents: Intake['documents'], page?: Source): So
     digest: digest({ page: page?.digest, documents }),
   }
 }
-export async function reviewSource(review: Review, offlineOwner?: string) {
-  const page = review.page !== 'direct' ? await getPage(review.page, offlineOwner) : undefined
+export async function reviewSource(review: Review) {
+  const page = review.page !== 'direct' ? await getPage(review.page) : undefined
   if (!review.direct && page) return page
   const documents = await getBlob<Intake['documents']>(keyFor(review.id, 'source'))
   return composeSource(documents, page)
