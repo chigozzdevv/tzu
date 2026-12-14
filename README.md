@@ -20,6 +20,10 @@ An active agreement can have several linked obligations. Owners can review an am
 
 Jira collection, permission checks and monitoring follow paginated results. Large snapshots use compressed storage and resumable transfers.
 
+## Payroll and shifts
+
+An optional company-run command reads payroll and workforce systems directly. Only signed monthly totals go to the chosen Tzu review. Confluence supplies contract wording. See [setup and scope](docs/engineering.md#payroll-and-shifts).
+
 ## Local preview
 
 Use Node 24.24.0 as pinned in `.nvmrc`. Run the following commands from the repository root, alongside `package.json` and `manifest.yml`.

@@ -15,7 +15,7 @@ Keep this record with changes to the product. Each entry should name the decisio
 | An extracted number belongs to a different clause | Verify quoted text and bind targets, clocks and deadlines to the relevant measure. Ask for confirmation on ambiguity. Joint counteroffers search across services and are replayed against all measured months. The bounded search can miss an optimum. | [Clause validation](../src/clauses/bind.ts) and [negotiation](../src/engine/negotiate.ts) |
 | Dates or projected expenses get treated as actuals | Store owner-confirmed evidence references and revision history. Compare only full closed months in the approved currency. An overdue alert indicates missing confirmation. | [Browser flows](../tests/browser/monitor.spec.ts) and [import tests](../tests/engine/expenses.test.ts) |
 
-Development checks used a separate fictional delivery agreement. Two manual checks produced one private inbox reminder. The original two reviews stayed in review. The site needs sufficient representative request history to measure forecast accuracy. An external payroll, roster or settlement system still needs its own authorized connection.
+Development checks used a separate fictional delivery agreement. Two manual checks produced one private inbox reminder. The original two reviews stayed in review. The site needs sufficient representative request history to measure forecast accuracy. Payroll and roster reads require separate provider credentials on a company-controlled machine.
 
 ## 14 December 2026 · Can the team deliver the proposed terms?
 
@@ -68,8 +68,41 @@ An owner who opts in at activation retains aggregate daily demand for monthly up
 - [Forge integration](../tests/reviews/replay.test.ts) uses simulated storage, queues, identity and Jira. It covers 183 requests through collection, scheduling, duplicate delivery, access loss, changed tickets, report isolation, activation, three month boundaries and queued cleanup.
 - [Browser](../tests/browser/forecast.spec.ts) uses an isolated Jira bridge and the actual forecasting engine. One scenario requires 31 extra hours with only 20 available. A two-hour counteroffer frees those 31 hours at the given rate. Tests verify the displayed difference, the 11-hour shortfall, narrow screens and recalculation after editing.
 - Run `npm run forecast:check -- daily.csv --detail` locally with columns `date,count`, one ISO date per row and at least eight complete months including zero days. The comparison uses the last closed month, skipping the open month.
-- On the [4TU help desk log](https://doi.org/10.4121/uuid:0c60edf1-6f83-4e75-9367-4c63b3e9d5bb), first events approximate demand. Tzu scored 7 of 38 eligible months with 17.59% weighted absolute percentage error against 8.49% for simple repetition on the same dates. Six outcomes fell in range. The remaining 31 forecasts were withheld.
-- Production-scale latency, real roster assumptions and out-of-sample accuracy on customer operations remain unverified.
+
+### Forecast evaluation
+
+The local command also accepts these unmodified public files. It recognizes each by SHA-256 and counts the first event per case. The first and last months of the two support logs are excluded because their boundaries are incomplete. Missing interior days count as zero recorded events. The application log covers all of 2016. None of these exports establishes staffing cost or time spent on a reply.
+
+| Public input | Months scored | Withheld | Tzu error | Repeat last closed month | Inside planning range |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Italian help desk](https://data.4tu.nl/file/94ee26c8-78f6-4387-b32b-f028f2103a2c/697ff9af-fca0-4363-bd84-e81735d27e9f) | 7 | 31 | 17.59% | 8.49% | 6 of 7 |
+| [Volvo IT incidents](https://data.4tu.nl/file/0fc5c579-e544-4fab-9143-fab1f5192432/aa51ffbb-25fd-4b5a-b0b8-9aba659b7e8c) | 0 | 18 | — | — | — |
+| [Dutch online applications](https://data.4tu.nl/file/34c3f44b-3101-4ea9-8281-e38905c68b8d/f3aec4f7-d52c-4217-82f4-57d719a8298c) | 2 | 3 | 19.03% | 1.37% | 2 of 2 |
+
+Each comparison uses the same months and lead time for both methods. Error is total absolute misses divided by total observed cases. The original model issued 20 forecasts for the first log with 31.55% error against 28.85% for repetition. The stricter checks change the set of months scored. The lower error on the remaining seven cannot establish an improvement on equal terms.
+
+The [help desk log](https://doi.org/10.4121/uuid:0c60edf1-6f83-4e75-9367-4c63b3e9d5bb) informed the changes. The [incident log](https://ais.win.tue.nl/bpi/2013/challenge.html) concentrated 5,201 of its 7,554 starts in the final partial month. The [application log](https://research.tue.nl/p/en/datasets/bpi-challenge-2017) provided an independent volume check on 31,509 cases. Repetition beat Tzu on both scored datasets. Use the team’s own daily history before relying on projected staffing. Production-scale latency and customer-specific accuracy remain unverified.
+
+## Payroll and shifts
+
+Development checks used fictional aggregates. The installed receiver rejected altered messages and a disconnected key. Sending the same signed receipt twice produced one preview. Provider reads were tested against API response fixtures. A live provider account is still required to verify provider-side permissions, payroll scope and shift data.
+
+Tzu accepts monthly totals through a [static Forge web trigger](https://developer.atlassian.com/platform/forge/manifest-reference/modules/web-trigger/). The company runs the provider calls on its own machine or scheduled runner. Keep provider access tokens in that runner’s secret manager. The app never needs provider passwords, employee IDs, bank details or pay slips.
+
+1. Use Node 24 and run `npm ci`. Set `TZU_SIGNING_KEY` to a private, persistent file path outside the checkout. Run `npm run operations -- keygen` once per connection. The command creates an Ed25519 private key with mode 600 and prints only the public key.
+2. In **Impact**, open the cost estimate or **Edit assumptions**, then **Payroll and shifts**. An active agreement with staffing also offers this panel. Enter the team and public key, connect, then store the displayed pairing code as `TZU_PAIRING` on the runner. Use one key per review. Confirm that the provider scope belongs to this team.
+3. Set only the provider variables you need. Run a single source and month without `--send` for a local preview. The preview prints aggregates, so keep logs private. The sending command prints a status only. The runner must supply a current access token for each run.
+4. Add `--send` to deliver a signed summary. Choose **Refresh totals** and verify the period and scope. Applying an estimate or saving a confirmation remains a separate owner action. A later sync replaces the preview for that source. Refresh operating results before changing the month on a recurring runner.
+
+| Command | Runner configuration | What the owner verifies |
+| --- | --- | --- |
+| `npm run operations -- gusto 2026-11 --send` | `GUSTO_COMPANY` UUID and `GUSTO_TOKEN` with payroll read access | [Gusto regular processed payrolls](https://docs.gusto.com/embedded-payroll/reference/get-v1-companies-company_id-payrolls) by check date. Gross pay plus employer payroll taxes in USD. Off-cycle payrolls, benefits and other overhead are outside this measure. Use only when the company total represents the assigned team and the period matches. For baseline estimates, exclude costs already charged to extra hours. |
+| `npm run operations -- roster 2027-01 --send` | `DEPUTY_HOST` such as `office.au.deputy.com`, `DEPUTY_TOKEN` and `DEPUTY_UNIT` | [Deputy assigned, published shifts](https://developer.deputy.com/docs/getting-shifts) by shift date. Only a work area dedicated to extra coverage can represent the total pool before commitments. Ordinary scheduled work does not establish spare capacity. |
+| `npm run operations -- timesheet 2026-11 --send` | Same Deputy variables, with a dedicated work area for the agreement's extra hours | [Deputy timesheets](https://developer.deputy.com/docs/timesheet) approved for both time and pay. The runner excludes leave and discarded rows. Open or unapproved working time blocks sync. |
+
+Estimates use last month’s payroll and next month’s shift pool in the review time zone. Confirm the rate per extra hour separately. Actuals use closed months wholly after activation. Payroll check dates can diverge from days worked. Reconcile any difference before saving. Tzu keeps missing cost or hours blank and never treats a scheduled hour as worked.
+
+The owner can disconnect to clear previews and revoke the connection. Confirmed records remain in history. The endpoint checks the review, connection, owner, signature, expiry and a five-minute timestamp tolerance. Retries with the same content and timestamp are idempotent. Newer receipts supersede older ones. Previews disappear after 30 days. Stored connection data expires with the review or is cleared on disconnect. A failed sync leaves the last accepted totals available with their original timestamp. Review the scope again if the team changes.
 
 ## Earlier capabilities retained
 
