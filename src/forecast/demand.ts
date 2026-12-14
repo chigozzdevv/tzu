@@ -3,7 +3,7 @@ import { monthAt, monthStart, months } from '@/engine/clock'
 import type { Snapshot, Ticket } from '@/engine/types'
 
 export const trials = 1000
-export const version = 'weekly-1'
+export const version = 'workload-2'
 export type Range = { low: number; median: number; high: number }
 export type Day = { date: string; weekday: number; count: number }
 export type Demand = {
@@ -13,6 +13,7 @@ export type Demand = {
   requests: Range
   tests: { month: string; predicted: number; actual: number }[]
   error: number
+  seasonal?: boolean
   window: number
 }
 export type Projection = { demand: Demand; draws: number[][] } | { problem: string }
@@ -64,8 +65,9 @@ function seed(month: string) {
 // intraday bursts. Randomize the first cut so the same weekday is not
 // always a boundary. No block can cross the information cutoff.
 function sample(history: Day[], month: string, window: number) {
-  const before = shiftMonth(month, -1)
-  const from = shiftMonth(before, -window)
+  const seasonal = window === 0
+  const before = shiftMonth(month, seasonal ? -11 : -1)
+  const from = shiftMonth(before, seasonal ? -1 : -window)
   const dates = calendarDays(month)
   const weekdays = dates.map((d) => d.dayOfWeek)
   const pools = new Map<number, number[]>()
@@ -140,7 +142,7 @@ export function project(history: Day[], asOf: string): Projection {
         'Too few requests. Use at least 60 requests across 30 days in the last six complete months.',
     }
   const checks = expected.slice(-Math.min(6, expected.length - 3))
-  const folds = [12, 3].map((window) => {
+  const folds = (expected.length >= 18 ? [12, 3, 0] : [12, 3]).map((window) => {
     const tests = checks.map((test) => {
       const { requests } = sample(history, test, window)
       const measured = history.filter((d) => d.date.startsWith(test))
@@ -158,9 +160,9 @@ export function project(history: Day[], asOf: string): Projection {
   // Model selection must not peek at the month being scored.
   function select(length: number) {
     if (!length) return folds[0] as (typeof folds)[number]
-    return folds.reduce((a, b) =>
-      error(b.tests.slice(0, length)) < error(a.tests.slice(0, length)) ? b : a,
-    )
+    return folds
+      .filter((f) => f.window !== 0 || length >= 3)
+      .reduce((a, b) => (error(b.tests.slice(0, length)) < error(a.tests.slice(0, length)) ? b : a))
   }
   const tests = checks.map((_, i) => select(i).tests[i] as Demand['tests'][number])
   const wape = error(tests)
@@ -182,7 +184,8 @@ export function project(history: Day[], asOf: string): Projection {
       through,
       tests,
       error: wape,
-      window: Math.min(window, expected.length),
+      window: Math.min(window || 12, expected.length),
+      ...(window === 0 && { seasonal: true }),
       requests,
     },
     draws,

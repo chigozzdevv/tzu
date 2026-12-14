@@ -47,6 +47,8 @@ export function forecastSection(result: Forecast) {
             : 'No tested schedule reached the ' + goal + '% goal.')
         )
       }),
+      ...(result.backlog ? ['Opening backlog of ' + result.backlog + ' requests.'] : []),
+      ...(demand.seasonal ? ['The simulation used the same month in the preceding year.'] : []),
       'Demand error was ' +
         pct(demand.error) +
         ' across ' +

@@ -114,7 +114,10 @@ export function Roster({
         totals.has(service) ? { service } : { service, minutes: Number(data.get('effort' + i)) },
       )
       apply({
-        handling,
+        handling: handling.map((h, i) => ({
+          ...h,
+          ...(data.get('backlog' + i) && { backlog: Number(data.get('backlog' + i)) }),
+        })),
         shifts: shifts.map((i) => slot(data, 'shift' + i)),
         ...(extra && { extra: slot(data, 'extra') }),
         closed: [...new Set(closed)],
@@ -163,11 +166,32 @@ export function Roster({
           })}
         </div>
       </fieldset>
+      <details className="adjust" open={!!plan?.handling.some((h) => h.backlog)}>
+        <summary>Opening backlog</summary>
+        <small>
+          Include unfinished requests that will use these shifts. Each consumes the entered or
+          recorded average handling time.
+        </small>
+        <div className="tc-fields">
+          {services.map((service, i) => (
+            <label key={service}>
+              {serviceName(service, snapshot)}
+              <input
+                name={'backlog' + i}
+                type="number"
+                min={0}
+                max={100000}
+                defaultValue={plan?.handling.find((h) => h.service === service)?.backlog}
+              />
+            </label>
+          ))}
+        </div>
+      </details>
       <div>
         <h3>Available coverage · {snapshot.zone}</h3>
         <small>
-          Use the people available after other work and backlog. Enter overnight coverage as two
-          shifts ending and starting at midnight.
+          Count people available after other work. Count any backlog once. Enter overnight coverage
+          as two shifts ending and starting at midnight.
         </small>
       </div>
       {shifts.map((i, index) => (

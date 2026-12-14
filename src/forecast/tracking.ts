@@ -48,7 +48,10 @@ export function roll(
 ): Ledger {
   if (asOf <= ledger.asOf) return ledger
   const month = shiftMonth(asOf, -1)
-  const prior = ledger.asOf === month && ledger.version === version ? ledger.history : []
+  const prior =
+    ledger.asOf === month && (ledger.version === version || ledger.version === 'weekly-1')
+      ? ledger.history
+      : []
   const complete =
     !gaps.length && !closed.some((t) => t.uncertainCustomer || !t.service || !t.complete)
   const limit = shiftMonth(asOf, -24)

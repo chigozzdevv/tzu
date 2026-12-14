@@ -5,7 +5,7 @@ export type Schedule = {
   shifts: Shift[]
   extra?: Shift
   closed: string[]
-  handling: { service: string; minutes?: number }[]
+  handling: { service: string; minutes?: number; backlog?: number }[]
   goal: number
 }
 type Interval = { start: number; end: number }

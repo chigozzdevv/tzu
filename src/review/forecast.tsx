@@ -198,6 +198,9 @@ export function ForecastPanel({
               </button>
             </div>
           )}
+          {!!result?.backlog && (
+            <small>{result.backlog} unfinished requests enter the queue first.</small>
+          )}
           {result && <Outcomes result={result} costs={costs} />}
           <details>
             <summary>Forecast accuracy</summary>
@@ -225,9 +228,13 @@ export function ForecastPanel({
               </tbody>
             </table>
             <small>
-              Each simulation draws blocks of matching weekdays from the last {window} complete
-              months. These tests measure demand only. Staffing results depend on the shifts and
-              handling times used.
+              {input.demand.seasonal
+                ? 'The same month last year performed best in earlier tests.'
+                : 'Simulations sample matching weekdays from the last ' +
+                  window +
+                  ' complete months.'}{' '}
+              These tests measure demand only. Staffing depends on coverage, handling time and
+              backlog.
             </small>
           </details>
         </>

@@ -198,3 +198,46 @@ it('uses the full history above ten thousand tickets without sampling away concu
   expect(result.result.demand.requests.median).toBe(1860)
   expect(result.result.rows[0]?.options[0]?.successes).toBe(0)
 }, 15000)
+
+it('withholds staffing even at zero volume error when the latest month moves to evenings', () => {
+  const shifted = {
+    ...history,
+    tickets: history.tickets.map((t) => ({
+      ...t,
+      created: t.created + (t.created >= Date.parse('2026-11-01T00:00Z') ? 36000000 : 0),
+    })),
+  }
+  const counts = prepare(shifted, now)
+  expect('demand' in counts && counts.demand.error).toBe(0)
+  expect(simulate(shifted, now, [strict], plan, [])).toMatchObject({
+    problem: expect.stringContaining('times shifted'),
+  })
+  const effort = history.tickets.map((t) => ({
+    id: t.id,
+    reply: t.created >= Date.parse('2026-11-01T00:00Z') ? 40 : 15,
+  }))
+  expect(simulate(history, now, [strict], plan, effort)).toMatchObject({
+    problem: expect.stringContaining('handling time changed'),
+  })
+})
+it('queues confirmed opening work before new requests and keeps it out of the denominator', () => {
+  const extra = {
+    ...plan,
+    handling: plan.handling.map((h) => ({ ...h, backlog: h.service === 'Core' ? 20 : 0 })),
+  }
+  const loaded = simulate(history, now, [loose], extra, [])
+  if ('problem' in loaded) throw Error(loaded.problem)
+  expect(loaded.result.backlog).toBe(20)
+  expect(loaded.result.rows[0]?.options[0]?.successes).toBe(0)
+  expect(loaded.result.demand.requests.median).toBe(62)
+})
+it('uses last year only if earlier matching months win on held-out demand', () => {
+  const days = dailyCounts('2025-01', '2026-12', 'UTC', []).map((day) => ({
+    ...day,
+    count: 1 + (Number(day.date.slice(5, 7)) % 4),
+  }))
+  const projected = project(days, '2027-01')
+  if ('problem' in projected) throw Error(projected.problem)
+  expect(projected.demand.seasonal).toBe(true)
+  expect(projected.demand.requests.median).toBe(28 * 3)
+})

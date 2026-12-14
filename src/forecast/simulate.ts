@@ -12,12 +12,14 @@ import {
   version,
 } from '@/forecast/demand'
 import { coverage, queue, type Schedule } from '@/forecast/roster'
+import { shiftRisk } from '@/forecast/stability'
 
 export type Effort = { id: string; reply?: number; resolution?: number }
 export type Trial = { extra: number; hours: number; successes: number; rate: Range }
 export type Forecast = {
   version: string
   demand: Demand
+  backlog?: number
   goal: number
   trials: number
   rows: { label: string; options: Trial[] }[]
@@ -93,6 +95,15 @@ export function simulate(
     )
   )
     return { problem: 'Confirm handling minutes for every request type.' }
+  const problem = shiftRisk(tickets, demand.through, zone, records)
+  if (problem) return { problem }
+  const backlog = plan.handling.reduce((n, h) => n + (h.backlog ?? 0), 0)
+  if (
+    plan.handling.some(
+      (h) => h.backlog !== undefined && (!Number.isSafeInteger(h.backlog) || h.backlog < 0),
+    )
+  )
+    return { problem: 'Confirm the backlog for each service.' }
   const limits = terms.map((t) => new Map(t.limits.map((l) => [l.service, l.minutes])))
   if (
     limits.some(
@@ -111,7 +122,7 @@ export function simulate(
   const budget = 120_000_000
   const width = plan.shifts.reduce((s, x) => s + x.people, 0) + (plan.extra?.people ?? 0)
   const factor = width * ((plan.extra?.people ?? 0) + 1)
-  let work = 0
+  let work = backlog * trials * factor
   for (const draw of draws) {
     for (const i of draw) work += (history[i]?.count ?? 0) * factor
     if (work > budget)
@@ -168,6 +179,19 @@ export function simulate(
     for (const sample of calendar) {
       if (stop()) return timeout
       const finish = queue(schedule)
+      for (const h of plan.handling) {
+        if (!h.backlog) continue
+        const recorded = totals.get(h.service)
+        const minutes = h.minutes ?? (recorded ? recorded.sum / recorded.count : 0)
+        if (!minutes) return { problem: 'Confirm handling time for outstanding requests.' }
+        for (let i = 0; i < h.backlog; i++) {
+          if (!Number.isFinite(finish(start, minutes * 60000)))
+            return {
+              problem:
+                'The opening backlog exceeds shift coverage. Check the roster before making a commitment.',
+            }
+        }
+      }
       const counts = terms.map(() => ({ covered: 0, met: 0 }))
       for (const date of sample)
         for (const job of date) {
@@ -200,5 +224,5 @@ export function simulate(
       })
     })
   }
-  return { result: { version, demand, rows, trials, goal: plan.goal } }
+  return { result: { version, demand, rows, trials, goal: plan.goal, ...(backlog && { backlog }) } }
 }

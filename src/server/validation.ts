@@ -99,7 +99,11 @@ const roster = z
     closed: z.array(date).max(100),
     handling: z
       .array(
-        z.strictObject({ service: label, minutes: z.number().positive().max(43200).optional() }),
+        z.strictObject({
+          service: label,
+          minutes: z.number().positive().max(43200).optional(),
+          backlog: z.int().min(0).max(100000).optional(),
+        }),
       )
       .min(1)
       .max(500),
