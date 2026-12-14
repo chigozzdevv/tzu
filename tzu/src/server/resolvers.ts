@@ -1,5 +1,7 @@
 import { makeResolver } from '@forge/resolver'
+import { analyze } from '@/agent/analysis'
 import { plan } from '@/agent/chat'
+import { interpretSource, matchServices } from '@/agent/read'
 import { collect } from '@/evidence/collect'
 import { examples, probe } from '@/evidence/probe'
 import { getPage } from '@/integrations/confluence/page'
@@ -54,6 +56,9 @@ function route<K extends Method>(
   }
 }
 export const handler = makeResolver<Bridge>({
+  interpret: route('interpret', interpretSource),
+  match: route('match', matchServices),
+  analyze: route('analyze', analyze),
   welcome: route('welcome', (actor) => welcome(actor)),
   alerts: route('alerts', updatePolicy),
   readAlerts: route('readAlerts', readAlerts),

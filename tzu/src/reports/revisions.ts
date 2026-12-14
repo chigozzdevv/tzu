@@ -1,4 +1,5 @@
 import { kvs } from '@forge/kvs'
+import { reportNote } from '@/agent/analysis'
 import { activity, enrollRun, tracking, validateEnrollment } from '@/monitor/store'
 import { reserveRevision } from '@/reports/sequence'
 import { requireRun } from '@/results/runs'
@@ -110,8 +111,10 @@ export async function report(actor: string, input: Input<'report'>): Promise<Rep
       'The decision changed. Reopen this review before saving a report.',
       'changed',
     )
+  const insight = await reportNote(ready, settings.audience)
   const revision = await reserveRevision(review, id, ready.analysis.source.expires)
   const record: Stored<Report> = {
+    ...(insight ? { insight } : {}),
     id,
     run,
     settings,

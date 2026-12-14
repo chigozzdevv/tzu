@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { kvs } from '@forge/kvs'
+import { enabled } from '@/agent/model'
 import { getPage } from '@/integrations/confluence/page'
 import { planFor, statusFor, tracking } from '@/monitor/store'
 import { registerPeople } from '@/privacy/cleanup'
@@ -103,6 +104,7 @@ export async function open(id: string, actor: string): Promise<ReviewData> {
     source,
     ...installation(),
     review: ref,
+    ai: enabled() && owner === actor,
     canEdit: owner === actor,
     ...(!changed && owner === actor
       ? { watch: (await tracking(id))?.watch, plan: await planFor(id) }

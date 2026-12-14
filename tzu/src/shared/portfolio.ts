@@ -47,7 +47,7 @@ export type Watch = Enrollment & {
   issue?: boolean
   summary?: string
 }
-export type LiveResult = { result: Run; snapshot: Snapshot }
+export type LiveResult = { investigation?: string; result: Run; snapshot: Snapshot }
 export type Entry = IndexItem & {
   title: string
   changed: boolean

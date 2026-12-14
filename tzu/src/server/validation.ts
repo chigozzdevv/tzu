@@ -89,6 +89,9 @@ export const reportSettings = z.strictObject({
   detailed: z.boolean(),
 })
 export const schemas = {
+  interpret: z.strictObject({ ...ref, offset: z.int().min(0).max(1000) }),
+  match: z.strictObject({ ...ref, snapshot: id }),
+  analyze: z.strictObject(run),
   welcome: z.strictObject({}),
   alerts: z.strictObject({ ...ref, watch: id, policy }),
   readAlerts: z.strictObject({ ...ref, ids: z.array(id).min(1).max(100) }),

@@ -159,9 +159,9 @@ export async function collect(
   const { scope, passage } = state.settings
   if (
     passage !== 'manual' &&
-    !source.passages.some((p) => p.id === passage && p.state === 'candidate')
+    !source.passages.some((p) => p.id === passage && p.text !== 'Embedded content requires review.')
   )
-    throw new ReviewError('Confirm a supported passage or use a manual scenario.')
+    throw new ReviewError('Choose a source passage or enter a manual scenario.')
   if ('settings' in options)
     await registerPeople(review, [...scope.support, ...scope.bots], state.cutoff + 7 * day)
   const done = await advanceBatch(state, cutoff + 12500, state.next ? 18 : 5)

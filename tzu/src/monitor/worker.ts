@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { type AsyncEvent, Queue } from '@forge/events'
 import { kvs } from '@forge/kvs'
+import { investigate } from '@/agent/analysis'
 import { replay } from '@/engine/replay'
 import { advanceBatch, type Batch, begin } from '@/evidence/collect'
 import { asOwner } from '@/integrations/identity'
@@ -118,6 +119,12 @@ export async function checkContract(id: string, cursor?: string) {
     if (!(await valid())) return
     if (live && !issue) {
       const end = Math.min(expires, now + day)
+      const notices = evaluate(watch, now, live)
+      if (notices.some((n) => ['risk', 'breach', 'miss'].includes(n.event))) {
+        const investigation = await investigate(id, live, end)
+        if (investigation) live.investigation = investigation
+      }
+      if (!(await valid())) return
       await putBlob(keyFor(id, 'live'), live, end)
       await kvs.set(keyFor(id, 'observed'), { watch: watch.id, expires: end }, { ttl: ttl(end) })
     } else await kvs.delete(keyFor(id, 'observed'))

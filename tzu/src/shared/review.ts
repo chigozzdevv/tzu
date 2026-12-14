@@ -83,6 +83,7 @@ export type ReportSettings = {
   detailed: boolean
 }
 export type Report = {
+  insight?: string
   decision?: Decision
   id: string
   run: string
@@ -91,6 +92,7 @@ export type Report = {
   revision: number
 }
 export type ReviewData = {
+  ai?: boolean
   watch?: Watch
   plan?: PlanRecord
   source: Source

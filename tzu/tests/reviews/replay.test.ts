@@ -1,3 +1,4 @@
+import { chat } from '@forge/llm'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { handler } from '@/index'
 import { calculate, type Job } from '@/jobs/replay'
@@ -78,6 +79,8 @@ vi.mock('@forge/api', () => {
           }),
     requestJira: async (url: string, options?: { body: string }) => {
       if (flags.denied) return denied
+      if (url.includes('/project/search'))
+        return response({ values: [{ key: 'HELP', name: 'Help Desk' }] })
       if (url.includes('search/jql')) {
         const { jql, nextPageToken } = JSON.parse(options?.body ?? '{}')
         const verifying = jql.startsWith('id in')
@@ -153,6 +156,7 @@ vi.mock('@forge/api', () => {
   }
   return {
     getAppContext: () => ({
+      environmentType: 'DEVELOPMENT',
       installationAri: { installationId: '123' },
       installation: { contexts: ['ari:cloud:jira:test'] },
     }),
@@ -270,6 +274,8 @@ async function fixture() {
   return { review, run, input }
 }
 beforeEach(() => {
+  vi.stubEnv('TZU_AI', '')
+  vi.mocked(chat).mockReset()
   db.clear()
   jobs.length = 0
   flags.count = 1
@@ -710,4 +716,100 @@ it('stores evidence above the previous three megabyte ceiling', async () => {
   const data = 'Jira ☀'.repeat(500000)
   await putBlob('large', data, Date.now() + 60000)
   expect((await getBlob<string>('large')).length).toBe(data.length)
+})
+function mockTool(name: string, args: object) {
+  vi.mocked(chat).mockResolvedValueOnce({
+    choices: [
+      {
+        finish_reason: 'tool_calls',
+        message: {
+          role: 'assistant',
+          content: '',
+          tool_calls: [
+            { type: 'function', index: 0, id: 'call', function: { name, arguments: args } },
+          ],
+        },
+      },
+    ],
+  })
+}
+const reading = {
+  summary: 'Support response terms',
+  project: 'HELP',
+  terms: [
+    {
+      passage: 'p1',
+      quote: 'First reply within 2 hours',
+      minutes: 120,
+      kind: 'reply',
+      subject: 'Support',
+    },
+  ],
+}
+const brief = {
+  impact: 'Public replies missed the deadline.',
+  evidence: 'Review late replies.',
+  negotiation: 'Discuss a longer response window.',
+  operations: 'Check staffing coverage.',
+  executive: 'Revisit the proposed deadline.',
+  focus: 'missed',
+  month: '2026-11',
+}
+it('presents supported AI terms, maps actual services and saves a reviewed report with advice', async () => {
+  vi.stubEnv('TZU_AI', 'development')
+  const { review, run, input } = await fixture()
+  mockTool('read_contract', reading)
+  expect(await ok('interpret', { review, offset: 0 })).toMatchObject({ reading })
+  expect(await ok('interpret', { review, offset: 0 })).toMatchObject({ reading })
+  expect(chat).toHaveBeenCalledTimes(1)
+  const row = { service: 'Core', minutes: 120, passage: 'p1', reason: 'All requests.' }
+  mockTool('match_services', { matches: [row] })
+  expect(await ok('match', { review, snapshot: input.snapshot })).toMatchObject({
+    mapping: { matches: [row] },
+  })
+  mockTool('investigate_impact', { ...brief, alternative: { service: 'Other', minutes: 100 } })
+  const analysis = await ok('analyze', { review, run })
+  expect(analysis.brief).toEqual(brief)
+  mockTool('write_report', { summary: 'Check coverage before agreeing.' })
+  const report = await ok('report', {
+    review,
+    run,
+    operation: crypto.randomUUID(),
+    settings: { audience: 'Operations', charts: false, detailed: false, evidence: true },
+  })
+  expect(report.insight).toBe('Check coverage before agreeing.')
+  expect((await ok('export', { review, report: report.id })).report.insight).toBe(report.insight)
+  expect(JSON.stringify(vi.mocked(chat).mock.calls)).not.toContain('Do not retain')
+  flags.denied = true
+  expect((await invoke('analyze', { review, run })).ok).toBe(false)
+})
+it('rejects invented citations, invented scores, unknown services and unapproved AI access', async () => {
+  const { review, run, input } = await fixture()
+  expect((await ok('interpret', { review, offset: 0 })).problem).toMatch(/off/)
+  vi.stubEnv('TZU_AI', 'development')
+  expect((await invoke('interpret', { review, offset: 0 }, 'other')).ok).toBe(false)
+  expect(chat).not.toHaveBeenCalled()
+  mockTool('read_contract', {
+    ...reading,
+    terms: [{ ...reading.terms[0], quote: 'Made up wording' }],
+  })
+  expect((await ok('interpret', { review, offset: 0 })).reading).toBeUndefined()
+  mockTool('investigate_impact', { ...brief, impact: '99% on time.' })
+  expect((await ok('analyze', { review, run })).brief).toBeUndefined()
+  mockTool('match_services', {
+    matches: [{ service: 'Wrong', passage: 'p1', minutes: 120, reason: 'Guess.' }],
+  })
+  expect((await ok('match', { review, snapshot: input.snapshot })).mapping).toBeUndefined()
+  expect((await ok('result', { review, run }))?.results[0]?.monthly[0]?.met).toBe(1)
+})
+it('fails closed at the development budget even if model calls fail', async () => {
+  vi.stubEnv('TZU_AI', 'development')
+  for (let i = 0; i < 10; i++) {
+    const { review } = await ok('create', { page: '42', version: 1 })
+    mockTool('read_contract', reading)
+    await ok('interpret', { review, offset: 0 })
+  }
+  const { review } = await ok('create', { page: '42', version: 1 })
+  expect((await ok('interpret', { review, offset: 0 })).problem).toContain('budget')
+  expect(chat).toHaveBeenCalledTimes(10)
 })

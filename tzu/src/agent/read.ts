@@ -1,0 +1,211 @@
+import { z } from 'zod'
+import { enabled, problem, reason, sentence, Unavailable } from '@/agent/model'
+import { serviceProjects } from '@/integrations/jira/projects'
+import { access, installation, verifyTickets } from '@/server/access'
+import { denied, ReviewError } from '@/server/errors'
+import type { Mapping, PageReading, Project, Reading } from '@/shared/insights'
+import type { Evidence, Input } from '@/shared/invoke'
+import type { Passage } from '@/shared/review'
+import { getBlob, keyFor } from '@/storage/records'
+import { serviceName } from '@/ui/format'
+
+const short = z.string().trim().min(1).max(100)
+const obligation = z.strictObject({
+  passage: short,
+  quote: z.string().trim().min(4).max(500),
+  kind: z.enum(['reply', 'resolution', 'lease', 'delivery', 'other']),
+  subject: short,
+  question: sentence.optional(),
+  minutes: z.int().positive().max(525600).optional(),
+  target: z.int().min(0).max(10000).optional(),
+  working: z.boolean().optional(),
+  currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .optional(),
+  amount: z.number().nonnegative().max(1e10).optional(),
+  charge: z.number().nonnegative().max(1e10).optional(),
+  due: z.iso.date().optional(),
+  months: z.int().positive().max(600).optional(),
+})
+const reading = z.strictObject({
+  summary: sentence,
+  terms: z.array(obligation).max(18),
+  customer: short.optional(),
+  project: short.optional(),
+})
+function text(s: string) {
+  return s.replace(/\s+/g, ' ').trim().toLowerCase()
+}
+export function grounded(value: Reading, passages: Passage[], projects: Project[]): Reading {
+  const source = passages.map((p) => text(p.text)).join(' ')
+  const terms = value.terms.map((t) => {
+    const p = passages.find((p) => p.id === t.passage)
+    if (
+      !p ||
+      !text(p.text).includes(text(t.quote)) ||
+      t.quote === 'Embedded content requires review.'
+    )
+      throw new Unavailable('An AI citation did not match the document. Check the wording.')
+    const quote = text(t.quote).replace(/(\d),(?=\d{3})/g, '$1')
+    const nums = Array.from(quote.matchAll(/\d+(?:\.\d+)?/g), (m) => Number(m[0]))
+    const verified = { ...t }
+    if (
+      t.target !== undefined &&
+      !Array.from(quote.matchAll(/(\d+(?:\.\d+)?)\s*%/g)).some(
+        (m) => Math.round(Number(m[1]) * 100) === t.target,
+      )
+    )
+      delete verified.target
+    if (
+      t.minutes &&
+      !Array.from(
+        quote.matchAll(
+          /(\d+(?:\.\d+)?|one|two|three|four|five|six|eight|twelve|twenty-four)\s*[- ]?\s*(?:business |working )?(hours?|hrs?|h\b|minutes?|mins?)\b/g,
+        ),
+      ).some((m) => {
+        const units: Record<string, number> = {
+          one: 1,
+          two: 2,
+          three: 3,
+          four: 4,
+          five: 5,
+          six: 6,
+          eight: 8,
+          twelve: 12,
+          'twenty-four': 24,
+        }
+        const n = units[m[1] ?? ''] ?? Number(m[1])
+        return n * (m[2]?.startsWith('h') ? 60 : 1) === t.minutes
+      })
+    )
+      delete verified.minutes
+    for (const key of ['amount', 'charge', 'months'] as const)
+      if (t[key] !== undefined && !nums.includes(t[key])) delete verified[key]
+    if (t.due && !quote.includes(t.due)) {
+      const d = new Date(t.due + 'T12:00:00Z')
+      const pattern = (locale: string) =>
+        d
+          .toLocaleDateString(locale, {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+            timeZone: 'UTC',
+          })
+          .toLowerCase()
+      if (!quote.includes(pattern('en-GB')) && !quote.includes(pattern('en-US')))
+        delete verified.due
+    }
+    if (t.currency && !quote.includes(t.currency.toLowerCase())) delete verified.currency
+    if ((t.kind === 'reply' || t.kind === 'resolution') && !verified.minutes && !t.question)
+      verified.question = 'Confirm the deadline before testing this clause.'
+    return verified
+  })
+  return {
+    summary: value.summary,
+    terms,
+    ...(value.customer && source.includes(text(value.customer))
+      ? { customer: value.customer }
+      : {}),
+    ...(projects.some((p) => p.key === value.project) ? { project: value.project } : {}),
+  }
+}
+
+export async function interpretSource(
+  actor: string,
+  { review, offset }: Input<'interpret'>,
+): Promise<PageReading> {
+  const { source, review: ref } = await access(review, actor, true)
+  const projects =
+    offset === 0 && installation().jira ? await serviceProjects().catch(() => []) : []
+  if (!enabled()) return { projects, problem: 'AI is off for this workspace.' }
+  const passages: Passage[] = []
+  let size = 0
+  for (const p of source.passages.slice(offset)) {
+    const n = Buffer.byteLength(JSON.stringify(p.text)) + 50
+    if (passages.length && size + n > 11900) break
+    size += n
+    passages.push(p)
+  }
+  if (!passages.length) throw new ReviewError('No contract passage found.')
+  const end = offset + passages.length
+  try {
+    const value = await reason({
+      review,
+      expires: ref.expires,
+      tool: 'read_contract',
+      task: 'Identify explicit commitments in this section. Return an empty terms list for a status page or unrelated material. Separate service deadlines, resolutions, payment schedules, delivery and other obligations. Quote each exactly, including conditions and exclusions. Include the passage ID. Minutes are whole minutes; target is monthly percentage in basis points. Use working only for business hours. Never invent amounts, dates, coverage or current terms. Flag exceptions, incomplete clocks or conflicts in question. Suggest a project key only from plausible matches. Summarize scope in one sentence.',
+      facts: {
+        projects: projects.map((p) => [p.key, p.name.slice(0, 60)]),
+        passages: passages.map((p) => [p.id, p.text]),
+      },
+      schema: reading,
+    })
+    const result = grounded(value, passages, projects)
+    return { projects, reading: result, ...(end < source.passages.length ? { next: end } : {}) }
+  } catch (error) {
+    return { projects, problem: problem(error) }
+  }
+}
+
+const mapping = z.strictObject({
+  matches: z
+    .array(
+      z.strictObject({
+        service: short,
+        passage: short,
+        minutes: z.int().positive().max(525600),
+        reason: sentence,
+      }),
+    )
+    .max(100),
+  question: sentence.optional(),
+})
+
+export async function matchServices(
+  actor: string,
+  { review, snapshot }: Input<'match'>,
+): Promise<{ mapping?: Mapping; problem?: string }> {
+  const { source } = await access(review, actor, true)
+  const data = await getBlob<Evidence>(keyFor(review, 'evidence:' + snapshot))
+  if (data.review !== review || data.snapshot.id !== snapshot) denied()
+  const passage = source.passages.find((p) => p.id === data.settings.passage)
+  if (!passage) return {}
+  await verifyTickets(data.snapshot.tickets)
+  const services = [
+    ...new Set(data.snapshot.tickets.flatMap((t) => (t.service ? [t.service] : []))),
+  ]
+  try {
+    const response = await reason({
+      review,
+      expires: data.expires,
+      tool: 'match_services',
+      schema: mapping,
+      task: 'Map only services supported by this clause to their explicit deadlines in minutes. Use each supplied Jira service ID at most once. Explain briefly. Do not guess exclusions. Ask one concise question for ambiguous scope, conflicts or missing exceptions.',
+      facts: {
+        passage: passage.id,
+        text: passage.text,
+        services: services.map((id) => ({ id, name: serviceName(id, data.snapshot) })),
+      },
+    })
+    const seen = new Set<string>()
+    for (const row of response.matches) {
+      if (seen.has(row.service) || !services.includes(row.service) || row.passage !== passage.id)
+        throw new Unavailable('Check the service mapping against the clause.')
+      seen.add(row.service)
+      const test = grounded(
+        {
+          summary: 'Mapping',
+          terms: [{ ...row, kind: 'reply', subject: row.service, quote: passage.text }],
+        },
+        [passage],
+        [],
+      )
+      if (!test.terms[0]?.minutes)
+        throw new Unavailable('Check the suggested deadlines against the clause.')
+    }
+    return { mapping: response }
+  } catch (error) {
+    return { problem: problem(error) }
+  }
+}

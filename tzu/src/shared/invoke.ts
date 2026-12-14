@@ -1,4 +1,5 @@
 import type { Run, Snapshot, Terms } from '@/engine/types'
+import type { Finding, Mapping, PageReading } from '@/shared/insights'
 import type {
   Choice,
   Enrollment,
@@ -28,6 +29,9 @@ export type Ready = { analysis: Analysis; results: Run[]; expires: number }
 export type Saved = { id: string; ready: boolean }
 export type IndexItem = { id: string; page: string; version: number; created: number }
 export type Api = {
+  interpret: (input: { review: string; offset: number }) => PageReading
+  match: (input: { review: string; snapshot: string }) => { mapping?: Mapping; problem?: string }
+  analyze: (input: { review: string; run: string }) => Finding
   welcome: (input: Record<string, never>) => {
     jira: boolean
     installation: string
