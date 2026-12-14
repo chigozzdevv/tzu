@@ -2,7 +2,7 @@ import { movement } from '@/engine/movement'
 import { changeLimit } from '@/engine/optimize'
 import type { Run, Terms } from '@/engine/types'
 import type { Analysis, Suggestion } from '@/shared/review'
-import { fraction, pct, period } from '@/ui/format'
+import { fraction, pct, period, requestCount } from '@/ui/format'
 import type { Filter, Tab } from '@/ui/types'
 
 type Context = {
@@ -53,8 +53,8 @@ export function respond(
       ' to ' +
       snapshot.through +
       ' · ' +
-      snapshot.tickets.length +
-      ' requests. ' +
+      requestCount(snapshot.tickets.length) +
+      '. ' +
       (snapshot.gaps.join(' ') || 'Check the table for unknown or pending rows.')
     )
   if (s.tool === 'generate_report') {
@@ -101,7 +101,9 @@ export function respond(
   return [
     after.terms.label,
     period(month),
-    m ? fraction(m) + ' on time (' + pct(m.rate) + ').' : '',
+    m
+      ? fraction(m) + ' on time (' + pct(m.rate) + ').' + (m.provisional ? ' Provisional.' : '')
+      : '',
     changed.left.length +
       ' left coverage, ' +
       changed.entered.length +

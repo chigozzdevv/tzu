@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { replay } from '@/engine/replay'
 import { buildModel } from '@/reports/model'
 import { makePdf } from '@/reports/pdf'
 import { counter, current, draft, retained } from '@/samples/renewal'
@@ -31,6 +32,22 @@ describe('Private report model', () => {
     const pdf = makePdf(model)
     expect(pdf.output().slice(0, 5)).toBe('%PDF-')
     expect(pdf.getNumberOfPages()).toBeGreaterThan(1)
+  })
+  it('separates unresolved months from misses in the web and PDF summary', () => {
+    const preview = structuredClone(exampleState)
+    const { snapshot } = preview.analysis
+    snapshot.tickets = snapshot.tickets.slice(0, 1)
+    snapshot.gaps = ['Single request preview. No monthly recommendation.']
+    preview.results = preview.analysis.scenarios.map((terms) => replay(snapshot, terms))
+    const model = buildModel(preview, report)
+    expect(model.context).toMatch(/1 request$/)
+    expect(model.warning).toContain('Withhold recommendations')
+    const summary = model.sections.find((s) => s.heading === 'Monthly performance')
+    expect(summary?.lines[0]).toContain('0 met the target, 0 below target, 1 unresolved.')
+    const full = buildModel(exampleState, report)
+    expect(full.sections.find((s) => s.heading === 'Monthly performance')?.lines[2]).toContain(
+      '0 met the target, 1 below target, 0 unresolved.',
+    )
   })
   it('includes scoped event references only on request', () => {
     const model = buildModel(exampleState, {

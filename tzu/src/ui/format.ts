@@ -1,5 +1,6 @@
 import type { Tally, Terms } from '@/engine/types'
 
+export const requestCount = (n: number) => `${n} ${n === 1 ? 'request' : 'requests'}`
 export const pct = (n: number | null) =>
   n === null ? 'No measured rate' : (n * 100).toFixed(1) + '%'
 export const goal = (basis: number) => Number((basis / 100).toFixed(2)) + '%'

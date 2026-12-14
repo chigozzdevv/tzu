@@ -2,7 +2,7 @@ import { movement } from '@/engine/movement'
 import { roles, statuses, type Tally } from '@/engine/types'
 import type { Ready } from '@/shared/invoke'
 import type { Report } from '@/shared/review'
-import { fraction, pct, period, timestamp, verdict, wording } from '@/ui/format'
+import { fraction, pct, period, requestCount, timestamp, verdict, wording } from '@/ui/format'
 
 export type Section = {
   heading: string
@@ -54,16 +54,8 @@ export function buildModel(data: Ready, report: Report) {
     lines: results.map((r) => {
       const passed = r.monthly.filter((m) => m.passed === true).length
       const incomplete = r.monthly.filter((m) => m.passed === null).length
-      return (
-        r.terms.label +
-        ' · ' +
-        passed +
-        ' of ' +
-        r.monthly.length +
-        ' months met the target. ' +
-        incomplete +
-        ' unresolved.'
-      )
+      const failed = r.monthly.length - passed - incomplete
+      return `${r.terms.label} · ${passed} met the target, ${failed} below target, ${incomplete} unresolved.`
     }),
   }
   const sections: Section[] =
@@ -183,8 +175,7 @@ export function buildModel(data: Ready, report: Report) {
       ' to ' +
       snapshot.through +
       ' · ' +
-      snapshot.tickets.length +
-      ' requests',
+      requestCount(snapshot.tickets.length),
     warning: warning
       ? 'Incomplete evidence or coverage. Withhold recommendations for unresolved months.'
       : '',

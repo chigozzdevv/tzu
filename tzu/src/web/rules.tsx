@@ -53,8 +53,9 @@ export function Rules({ client, review, snapshot, source, settings, previous, re
         </button>
       </div>
       <p>
-        {settings.scope.customer} · {snapshot.tickets.length} matching requests · {unknown}{' '}
-        uncertain · cutoff {timestamp(snapshot.cutoff, snapshot.zone)} {snapshot.zone}
+        {settings.scope.customer} · {snapshot.tickets.length} matching{' '}
+        {snapshot.tickets.length === 1 ? 'request' : 'requests'} · {unknown} uncertain · cutoff{' '}
+        {timestamp(snapshot.cutoff, snapshot.zone)} {snapshot.zone}
       </p>
       <p>
         Request preview ·{' '}

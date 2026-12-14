@@ -1,6 +1,6 @@
 import { ArrowLeft, ChevronRight, Copy, MessageCircle } from 'lucide-react'
 import { useActivity } from '@/ui/activity'
-import { period, timestamp } from '@/ui/format'
+import { period, requestCount, timestamp } from '@/ui/format'
 import type { Actions, Session } from '@/ui/types'
 
 type Props = {
@@ -71,7 +71,8 @@ export function ReviewHead({
       </div>
       <div className="tc-row tc-meta">
         <span>
-          {snapshot.tickets.length} requests · {snapshot.zone} · 24/7 · {settings.scope.project}
+          {requestCount(snapshot.tickets.length)} · {snapshot.zone} · 24/7 ·{' '}
+          {settings.scope.project}
         </span>
         <select
           value={month}
