@@ -24,6 +24,7 @@ import type {
   Source,
   Suggestion,
 } from '@/shared/review'
+import type { JiraStaffing } from '@/shared/staffing'
 
 export type Ready = { analysis: Analysis; results: Run[]; expires: number }
 export type Saved = { id: string; ready: boolean }
@@ -76,7 +77,9 @@ export type Api = {
   result: (input: {
     review: string
     run: string
-  }) => (Ready & { reports: Report[]; decisions: Decision[]; brief?: Brief }) | null
+  }) =>
+    | (Ready & { reports: Report[]; decisions: Decision[]; brief?: Brief; staffing?: JiraStaffing })
+    | null
   decide: (input: {
     review: string
     run: string

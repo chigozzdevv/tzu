@@ -2,6 +2,7 @@ import { route } from '@forge/api'
 import { z } from 'zod'
 import { monthStart } from '@/engine/clock'
 import { caller } from '@/integrations/identity'
+import type { StaffingScan } from '@/integrations/jira/staffing'
 import { read } from '@/integrations/request'
 import { denied, ReviewError } from '@/server/errors'
 import type { Configuration } from '@/shared/review'
@@ -90,11 +91,13 @@ export function remember(seen: Set<string>, next?: string) {
 }
 
 const verified = z.object({
-  issues: z.array(z.object({ id: z.string(), fields: z.object({ updated: z.string() }) })),
+  issues: z.array(
+    z.object({ id: z.string(), fields: z.object({ updated: z.string() }).catchall(z.unknown()) }),
+  ),
   nextPageToken: z.string().nullish(),
   isLast: z.boolean().optional(),
 })
-export async function verifyIssues(ids: string[]) {
+export async function verifyIssues(ids: string[], scan?: StaffingScan) {
   if (!ids.length || ids.some((id) => !/^\d+$/.test(id))) denied()
   const found = new Map<string, string>()
   for (let start = 0; start < ids.length; start += 100) {
@@ -104,12 +107,16 @@ export async function verifyIssues(ids: string[]) {
     do {
       const body = JSON.stringify({
         jql: 'id in (' + group.join(',') + ')',
-        fields: ['updated'],
+        fields: ['updated', ...(scan?.fields ?? [])],
         maxResults: 100,
         nextPageToken,
       })
       const page = verified.parse(await jiraSearch(body))
-      for (const i of page.issues) if (group.includes(i.id)) found.set(i.id, i.fields.updated)
+      for (const i of page.issues) {
+        if (!group.includes(i.id)) continue
+        found.set(i.id, i.fields.updated)
+        scan?.inspect(i.id, i.fields)
+      }
       nextPageToken = continuation(page)
       remember(tokens, nextPageToken)
     } while (nextPageToken)

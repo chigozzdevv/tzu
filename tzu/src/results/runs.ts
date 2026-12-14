@@ -55,7 +55,12 @@ export async function save(actor: string, { review, snapshot, scenarios }: Input
   return { id, ready: false }
 }
 
-export async function loadRun(actor: string, { review, run }: Input<'result'>, write = false) {
+export async function loadRun(
+  actor: string,
+  { review, run }: Input<'result'>,
+  write = false,
+  costs = false,
+) {
   const membership = await access(review, actor, write)
   const marker = await kvs.get<{ expires: number }>(keyFor(review, `run:${run}`))
   if (!marker) return null
@@ -63,16 +68,20 @@ export async function loadRun(actor: string, { review, run }: Input<'result'>, w
   const data = await getBlob<Ready>(keyFor(review, `ready:${run}`))
   if (data.analysis.review !== review || data.analysis.id !== run) denied()
   if (data.expires <= Date.now()) expired()
-  await verifyTickets(
+  const owner = membership.review.owner === actor
+  const staffing = await verifyTickets(
     data.analysis.snapshot.tickets,
     data.analysis.settings.scope.serviceField === 'requestType',
+    owner &&
+      costs &&
+      !data.analysis.settings.single &&
+      data.analysis.scenarios.some((t) => !t.staffing),
   )
-  const owner = membership.review.owner === actor
   if (!owner) {
     data.analysis.settings.scope.support = []
     data.analysis.settings.scope.bots = []
   }
-  return { ready: data, owner }
+  return { ready: data, owner, staffing }
 }
 export async function requireRun(actor: string, ids: Input<'result'>, write = false) {
   const run = await loadRun(actor, ids, write)

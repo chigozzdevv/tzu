@@ -25,6 +25,9 @@ const flags = vi.hoisted(() => ({
   closed: false,
   moved: false,
   count: 1,
+  rateFields: false,
+  failRates: false,
+  fieldCalls: 0,
   updated: 'stable',
   delay: 150,
   created: Date.UTC(2026, 10, 5, 10),
@@ -85,10 +88,24 @@ vi.mock('@forge/api', () => {
           }),
     requestJira: async (url: string, options?: { body: string }) => {
       if (flags.denied) return denied
+      if (url.endsWith('/field')) {
+        flags.fieldCalls++
+        return flags.rateFields
+          ? response([
+              { id: 'customfield_11', name: 'Staffing team' },
+              { id: 'customfield_12', name: 'Cost per extra hour' },
+              { id: 'customfield_13', name: 'Customer invoice' },
+              { id: 'customfield_14', name: 'Base monthly staffing cost' },
+              { id: 'customfield_15', name: 'Proposal extra hours per month' },
+            ])
+          : response([])
+      }
       if (url.includes('/project/search'))
         return response({ values: [{ key: 'HELP', name: 'Help Desk' }] })
       if (url.includes('search/jql')) {
-        const { jql, nextPageToken } = JSON.parse(options?.body ?? '{}')
+        const { jql, nextPageToken, fields } = JSON.parse(options?.body ?? '{}')
+        if (fields?.includes('customfield_13')) throw Error('Requested unrelated invoice field')
+        if (flags.failRates && fields?.includes('timespent')) return { ok: false, status: 400 }
         const verifying = jql.startsWith('id in')
         const ids = verifying
           ? jql.match(/\d+/g).map(Number)
@@ -106,6 +123,15 @@ vi.mock('@forge/api', () => {
                 project: { key: 'HELP' },
                 created: new Date(flags.created).toISOString(),
                 updated: flags.updated,
+                ...(flags.rateFields && fields?.includes('customfield_11')
+                  ? {
+                      timespent: 5400,
+                      customfield_11: { value: 'Service team' },
+                      customfield_12: 'USD 40',
+                      customfield_14: 10000,
+                      customfield_15: 10,
+                    }
+                  : {}),
               },
             }
           }),
@@ -285,6 +311,9 @@ beforeEach(() => {
   db.clear()
   jobs.length = 0
   flags.count = 1
+  flags.rateFields = false
+  flags.failRates = false
+  flags.fieldCalls = 0
   flags.repeated = false
   flags.created = epoch
   flags.delay = 150
@@ -408,6 +437,36 @@ it('travels from page to verified results to one private report on retry', async
   expect(await simulate({ review_id: review, run_id: run }, { accountId: 'owner' })).toMatchObject({
     status: 'forbidden',
   })
+})
+it('reads staffing fields on verified Jira issues for the owner only and leaves the replay untouched', async () => {
+  flags.rateFields = true
+  const { review, run } = await fixture()
+  expect(flags.fieldCalls).toBe(0)
+  const session = await ok('result', { review, run })
+  expect(session?.staffing).toEqual({
+    values: { pool: 'Service team', currency: 'USD', base: 10000, hourly: 40, proposal: 10 },
+    conflicts: [],
+    logged: { seconds: 5400, count: 1, total: 1 },
+  })
+  expect(JSON.stringify(session?.analysis)).not.toContain('Service team')
+  expect(session?.results[0]?.terms.staffing).toBeUndefined()
+  await ok('invite', { review, account: 'reader', remove: false })
+  expect((await ok('result', { review, run }, 'reader'))?.staffing).toBeUndefined()
+  expect(flags.fieldCalls).toBe(1)
+  flags.failRates = true
+  expect((await ok('result', { review, run }))?.staffing).toMatchObject({
+    unavailable: true,
+    values: {},
+  })
+  flags.failRates = false
+  flags.updated = 'changed'
+  expect((await ok('result', { review, run }))?.staffing).toEqual({
+    unavailable: true,
+    values: {},
+    conflicts: [],
+  })
+  flags.denied = true
+  expect((await invoke('result', { review, run })).ok).toBe(false)
 })
 it('denies uninvited people and blocks shared results after source revocation', async () => {
   const { review, run } = await fixture()

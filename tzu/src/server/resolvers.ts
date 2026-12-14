@@ -79,14 +79,19 @@ export const handler = makeResolver<Bridge>({
   resume: route('resume', (actor, p) => collect(p.review, actor, p)),
   save: route('save', save),
   result: route('result', async (actor, p) => {
-    const run = await loadRun(actor, p)
+    const run = await loadRun(actor, p, false, true)
     if (!run) return null
     // A cache miss can be filled by the owner after the results are on screen.
     const [history, brief] = await Promise.all([
       revisions(actor, p.review, p.run),
       run.owner && enabled() ? savedBrief(p.review, p.run).catch(() => undefined) : undefined,
     ])
-    return { ...run.ready, ...history, ...(brief && { brief }) }
+    return {
+      ...run.ready,
+      ...history,
+      ...(brief && { brief }),
+      ...(run.staffing && { staffing: run.staffing }),
+    }
   }),
   decide: route('decide', decide),
   report: route('report', report),
