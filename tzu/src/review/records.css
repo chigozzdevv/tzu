@@ -1,0 +1,106 @@
+.desk .report-tools {
+  margin-bottom: 16px;
+}
+.desk .report-tools select {
+  font-size: 13px;
+  font-weight: 520;
+  min-height: 39px;
+  border-color: #d6d6dc;
+}
+.desk .paper {
+  padding: clamp(16px, 3.2cqw, 26px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.desk .paper > h2 {
+  font-size: 21px;
+}
+.desk .paper > small {
+  margin-top: 6px;
+}
+.desk .paper h3 {
+  font-size: 14px;
+  margin-top: 21px;
+  font-weight: 570;
+}
+.desk .paper p {
+  font-size: 13px;
+  color: #41424d;
+  margin: 6px 0 0;
+  max-width: none;
+}
+.desk .paper table {
+  margin-top: 17px;
+}
+.desk .paper .comparison :is(th, td) {
+  font-size: 13px;
+  padding-block: 9px;
+}
+.desk .start-review {
+  margin: 20px 0;
+}
+.desk .plan-form legend {
+  font-weight: 590;
+  margin-bottom: 12px;
+}
+.desk .date-line {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 10px;
+}
+.desk .date-line .bare {
+  min-width: 36px;
+  height: 38px;
+}
+.desk .date-line label {
+  min-width: 0;
+}
+.desk .obligation {
+  padding: 16px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  gap: 10px;
+}
+.desk .obligation small {
+  margin-top: 4px;
+}
+.desk .obligation b {
+  flex: none;
+  max-width: 36%;
+  text-align: right;
+  font-weight: 500;
+}
+.desk .obligation p {
+  margin: 5px 0 0;
+}
+.desk label.obligation {
+  justify-content: flex-start;
+}
+.desk .reminder {
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: start;
+  padding: 14px 0;
+}
+@container (max-width: 600px) {
+  .desk .date-line {
+    grid-template-columns: 1fr auto;
+  }
+  .desk .date-line label:first-child {
+    grid-column: span 2;
+  }
+  .desk .paper .comparison {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .desk .segmented button.bare,
+  .desk button.tc-link,
+  .desk .switch,
+  .desk .legend button.bare {
+    min-height: 44px;
+  }
+}

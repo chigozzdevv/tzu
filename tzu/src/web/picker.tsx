@@ -2,7 +2,7 @@ import { FileText, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Discovery, Source } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
-import { Heading, useDesk } from '@/web/desk'
+import { Heading, useDesk } from '@/ui/desk'
 
 function pageId(value: string, origin: string) {
   if (/^\d+$/.test(value)) return value

@@ -6,9 +6,9 @@ import { percent, time } from '@/review/summary'
 import { dateLabel, type EventKind, type LiveResult, money, type Watch } from '@/shared/portfolio'
 import type { ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
+import { reviewPath } from '@/ui/client'
+import { Heading, useDesk } from '@/ui/desk'
 import { clockName, goal, metricName, period, serviceName, timestamp } from '@/ui/format'
-import { reviewPath } from '@/web/client'
-import { Heading, useDesk } from '@/web/desk'
 
 const rules: Record<EventKind, string> = {
   breach: 'Missed monthly target',

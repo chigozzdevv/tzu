@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { availableHours, costGap, monthlyCost } from '@/engine/options'
 import type { Run, Staffing, Terms } from '@/engine/types'
 import { money, poolMembers } from '@/shared/portfolio'
-import { useDesk } from '@/web/desk'
+import { useDesk } from '@/ui/desk'
 
 export function costCell(staff?: Staffing, base?: Staffing, first = false) {
   if (!staff) return '—'

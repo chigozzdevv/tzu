@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useActivity } from '@/ui/activity'
-import type { Client } from '@/web/client'
+import type { Client } from '@/ui/client'
 
 export function Access({ client, review }: { client: Client; review: string }) {
   const [account, set] = useState('')

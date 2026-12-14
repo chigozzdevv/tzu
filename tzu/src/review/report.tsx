@@ -5,7 +5,7 @@ import type { Model } from '@/reports/model'
 import { Comparison } from '@/review/impact'
 import type { Report, ReportSettings } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
-import { useDesk } from '@/web/desk'
+import { useDesk } from '@/ui/desk'
 
 export function ReportView({
   snapshot,

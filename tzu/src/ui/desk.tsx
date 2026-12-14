@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronLeft } from 'lucide-react'
 import { createContext, type ReactNode, useContext } from 'react'
 import type { Entry } from '@/shared/portfolio'
-import type { Client } from '@/web/client'
+import type { Client } from '@/ui/client'
 
 type Desk = {
   client: Client

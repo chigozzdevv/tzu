@@ -9,8 +9,8 @@ import {
   type Ticket,
   type Verdict,
 } from '@/engine/types'
+import { useDesk } from '@/ui/desk'
 import { elapsed, serviceName, timestamp } from '@/ui/format'
-import { useDesk } from '@/web/desk'
 
 const labels = {
   all: 'All requests',

@@ -1,0 +1,99 @@
+.desk .decision {
+  display: grid;
+  gap: 19px;
+}
+.desk .decision :is(.clause, .actions) {
+  margin: 0;
+}
+.desk .decision .clause h3 {
+  font-size: 18px;
+}
+.desk .decision .clause p {
+  color: var(--sub);
+}
+.desk .segmented {
+  background: var(--shade);
+  display: inline-flex;
+  justify-self: start;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 11px;
+  max-width: 100%;
+}
+.desk .segmented button.bare {
+  min-height: 36px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--sub);
+  font-weight: 460;
+}
+.desk .segmented button[aria-pressed="true"] {
+  background: white;
+  box-shadow: 0 1px 5px #17171a14;
+  color: var(--ink);
+  font-weight: 615;
+}
+.desk .decision textarea {
+  border-radius: 10px;
+  padding: 11px 13px;
+  min-height: 78px;
+}
+.desk label.switch {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 470;
+  min-height: 34px;
+  cursor: pointer;
+}
+.desk .switch input[type="checkbox"] {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  border: none;
+  border-radius: 15px;
+  background: #8b8b94;
+  width: 34px;
+  height: 20px;
+  padding: 3px;
+  flex: none;
+  transition: background 0.16s;
+}
+.desk .switch input:checked {
+  background: var(--accent);
+}
+.desk .switch input:before {
+  content: "";
+  background: white;
+  border-radius: 50%;
+  width: 14px;
+  height: 14px;
+  transition: transform 0.16s;
+}
+.desk .switch input:checked:before {
+  transform: translateX(14px);
+}
+@container (max-width: 600px) {
+  .desk .decision {
+    gap: 15px;
+  }
+  .desk .decision .clause h3 {
+    font-size: 16px;
+  }
+  .desk .segmented {
+    width: 100%;
+    justify-content: space-between;
+    gap: 0;
+  }
+  .desk .segmented button.bare {
+    padding: 6px 7px;
+    font-size: clamp(11px, 3.6cqw, 13px);
+  }
+}
+@media (forced-colors: active) {
+  .desk .switch input[type="checkbox"] {
+    appearance: auto;
+  }
+}

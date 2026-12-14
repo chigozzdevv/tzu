@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Output } from '@/shared/invoke'
 import { useActivity } from '@/ui/activity'
-import type { Client } from '@/web/client'
+import type { Client } from '@/ui/client'
 
 type Props = {
   review: string

@@ -1,6 +1,6 @@
 import { CalendarDays } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
-import { Heading, useDesk } from '@/web/desk'
+import { Heading, useDesk } from '@/ui/desk'
 
 const names = ['Impact', 'Evidence', 'Counteroffer', 'Decision', 'Report'] as const
 export type Tab = (typeof names)[number]

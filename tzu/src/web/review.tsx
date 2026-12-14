@@ -5,11 +5,11 @@ import { Schedule } from '@/review/schedule'
 import { Service } from '@/review/service'
 import type { Effective, ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
+import { type Client, collectResult, reviewPath } from '@/ui/client'
+import { Heading, useDesk } from '@/ui/desk'
 import { wording } from '@/ui/format'
 import type { Session } from '@/ui/types'
 import { Access } from '@/web/access'
-import { type Client, collectResult, reviewPath } from '@/web/client'
-import { Heading, useDesk } from '@/web/desk'
 import { ScopeForm } from '@/web/scope'
 
 type Props = { client: Client; review: string; run?: string; report?: string; mode?: string }

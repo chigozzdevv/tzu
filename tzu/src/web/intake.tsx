@@ -10,8 +10,8 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import type { Intake as Input, Source } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
-import { reviewPath } from '@/web/client'
-import { Heading, useDesk } from '@/web/desk'
+import { reviewPath } from '@/ui/client'
+import { Heading, useDesk } from '@/ui/desk'
 import { fileText } from '@/web/file-text'
 import { Picker } from '@/web/picker'
 

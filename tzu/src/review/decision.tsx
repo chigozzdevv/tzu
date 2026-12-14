@@ -7,8 +7,8 @@ import {
   type Watch,
 } from '@/shared/portfolio'
 import { useActivity } from '@/ui/activity'
-import { reviewPath } from '@/web/client'
-import { useDesk } from '@/web/desk'
+import { reviewPath } from '@/ui/client'
+import { useDesk } from '@/ui/desk'
 
 const choices: Record<Choice, string> = {
   approve: 'Accept proposal',

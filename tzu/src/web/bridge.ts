@@ -1,6 +1,6 @@
 import { invoke, router, view } from '@forge/bridge'
 import type { Envelope, Input, Method, Output } from '@/shared/invoke'
-import type { Client } from '@/web/client'
+import type { Client } from '@/ui/client'
 
 export async function connect(onLock: (message: string) => void) {
   const context = await view.getContext()

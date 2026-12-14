@@ -1,8 +1,8 @@
 import { Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { dateLabel, type Entry } from '@/shared/portfolio'
-import { reviewPath } from '@/web/client'
-import { useDesk } from '@/web/desk'
+import { reviewPath } from '@/ui/client'
+import { useDesk } from '@/ui/desk'
 
 export function entryPath(item: Entry) {
   if (item.changed) return reviewPath(item.id)

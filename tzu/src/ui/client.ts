@@ -44,24 +44,9 @@ export async function saveRun(
   return saved.id
 }
 export function actionsFor(client: Client, initial: Session, installation: string): Actions {
-  const { review, snapshot } = initial.analysis
+  const { review } = initial.analysis
   const { call } = client
   return {
-    run: async (scenarios) => {
-      await saveRun(client, review, snapshot.id, scenarios)
-      // Navigation loads and authorises the new result. Never mutate the prior run.
-      return undefined
-    },
-    ask: (prompt, run) => call('chat', { review, prompt, run }),
-    decide: (state, selected, reason, status) =>
-      call('decide', {
-        review,
-        run: state.analysis.id,
-        revision: state.decisions.at(-1)?.revision ?? 0,
-        selected,
-        reason,
-        status,
-      }),
     report: (state, settings, operation) =>
       call('report', {
         review,
@@ -80,7 +65,6 @@ export function actionsFor(client: Client, initial: Session, installation: strin
         throw Error('Reopen the saved revision.')
       return ready
     },
-    issue: (key) => client.open('/browse/' + encodeURIComponent(key)),
     copy: (run, report) =>
       navigator.clipboard.writeText(
         client.origin + '/apps/' + installation + reviewPath(review, run, report),

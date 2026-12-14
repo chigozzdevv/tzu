@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import type { Notice } from '@/shared/portfolio'
 import { useActivity } from '@/ui/activity'
-import { reviewPath } from '@/web/client'
-import { Heading, useDesk } from '@/web/desk'
+import { reviewPath } from '@/ui/client'
+import { Heading, useDesk } from '@/ui/desk'
 
 export function Inbox() {
   const { client, reload, items } = useDesk()

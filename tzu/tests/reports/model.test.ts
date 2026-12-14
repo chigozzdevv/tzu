@@ -3,14 +3,17 @@ import { replay } from '@/engine/replay'
 import { buildModel } from '@/reports/model'
 import { makePdf } from '@/reports/pdf'
 import { counter, current, draft, retained } from '@/samples/renewal'
-import { example, sandboxActions } from '@/samples/session'
+import { example } from '@/samples/session'
+import type { Report } from '@/shared/review'
 
 const exampleState = example([current, draft, retained, counter])
-const report = await sandboxActions.report(
-  exampleState,
-  { audience: 'Negotiation', detailed: true, evidence: false, charts: true },
-  'report',
-)
+const report: Report = {
+  id: 'report',
+  run: exampleState.analysis.id,
+  created: Date.now(),
+  revision: 1,
+  settings: { audience: 'Negotiation', detailed: true, evidence: false, charts: true },
+}
 describe('Private report model', () => {
   it('carries all four scored alternatives and no request keys by default', () => {
     const model = buildModel(exampleState, report)

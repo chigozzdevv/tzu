@@ -13,8 +13,8 @@ import {
   type Watch,
 } from '@/shared/portfolio'
 import type { Decision, Report, ReviewData, Source } from '@/shared/review'
+import type { Client } from '@/ui/client'
 import type { Session } from '@/ui/types'
-import type { Client } from '@/web/client'
 
 const uuid = () => crypto.randomUUID()
 const pages = [

@@ -2,8 +2,8 @@ import { MessageSquare, Plus } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Output } from '@/shared/invoke'
 import { Brand } from '@/ui/brand'
-import type { Client } from '@/web/client'
-import { DeskContext } from '@/web/desk'
+import type { Client } from '@/ui/client'
+import { DeskContext } from '@/ui/desk'
 import { Home } from '@/web/home'
 import { Inbox } from '@/web/inbox'
 import { Intake } from '@/web/intake'
@@ -131,7 +131,8 @@ export function Workspace({ preview = false }: { preview?: boolean }) {
           if (next === path || pathRef.current !== path) return
           tabs.current.set(next, tabs.current.get(path) ?? 'Impact')
           replacing.current = next
-          ;(client.replace ?? client.navigate)(next)
+          const apply = client.replace ?? client.navigate
+          apply(next)
         },
         reload,
         path,

@@ -4,9 +4,9 @@ import type { Snapshot, Terms } from '@/engine/types'
 import { ClockFields } from '@/review/clock-fields'
 import type { Configuration, Source } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
+import { type Client, saveRun } from '@/ui/client'
 import { goal, serviceName, timestamp } from '@/ui/format'
 import { TermCard } from '@/ui/terms'
-import { type Client, saveRun } from '@/web/client'
 
 type Props = {
   client: Client

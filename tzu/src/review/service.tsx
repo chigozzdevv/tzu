@@ -13,10 +13,10 @@ import { count, margin, recommendation, selectedMonth, time } from '@/review/sum
 import { Tabs, useTabs } from '@/review/tabs'
 import type { Report, ReportSettings, ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
+import { actionsFor, collectResult, reviewPath } from '@/ui/client'
+import { useDesk } from '@/ui/desk'
 import { goal, period, requestCount, serviceName, wording } from '@/ui/format'
 import type { Session } from '@/ui/types'
-import { actionsFor, collectResult, reviewPath } from '@/web/client'
-import { useDesk } from '@/web/desk'
 
 function options(initial: Session) {
   const { snapshot, scenarios } = initial.analysis
@@ -324,7 +324,7 @@ export function Service({
                 : undefined
             }
             open={savedModel}
-            share={async (item) => actions.copy?.(item.run, item.id)}
+            share={async (item) => actions.copy(item.run, item.id)}
           />
         ) : (
           <p role="alert">This report has expired or is private to its owner.</p>
