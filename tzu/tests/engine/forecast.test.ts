@@ -4,6 +4,7 @@ import type { Snapshot, Terms } from '@/engine/types'
 import { dailyCounts, prepare, project } from '@/forecast/demand'
 import { coverage, queue, type Schedule } from '@/forecast/roster'
 import { recommended, recordedEffort, simulate } from '@/forecast/simulate'
+import { initialize, roll } from '@/forecast/tracking'
 
 const now = Date.parse('2026-12-14T00:00Z')
 const time = (s: string) => Date.parse(s + 'Z')
@@ -143,3 +144,57 @@ it('compares the exact working calendar, including the deadline boundary', () =>
   if ('problem' in result) throw Error(result.problem)
   expect(result.result.rows[0]?.options[1]?.successes).toBe(1000)
 })
+it('keeps date blocks contiguous, aligns local weekdays and never sees the holdout when training', () => {
+  const data = prepare(history, now)
+  if ('problem' in data) throw Error(data.problem)
+  for (const trial of data.draws.slice(0, 10)) {
+    expect(trial.every((index, i) => data.history[index]?.weekday === ((i + 4) % 7) + 1)).toBe(true)
+    expect(trial.filter((index, i) => i && trial[i - 1] !== index - 1).length).toBeLessThanOrEqual(
+      5,
+    )
+  }
+  const perturbed = project(
+    data.history.map((d) =>
+      d.date.startsWith('2026-11') && d.weekday === 3 ? { ...d, count: 4 } : d,
+    ),
+    '2026-12',
+  )
+  if ('problem' in perturbed) throw Error(perturbed.problem)
+  expect(perturbed.demand.tests.at(-1)?.predicted).toBe(data.demand.tests.at(-1)?.predicted)
+  expect(perturbed.demand.error).toBeGreaterThan(0)
+})
+it('withholds on a new service, impossible inputs or exhausted processing time', () => {
+  const tickets = history.tickets.map((t, i) => (i < 4 ? { ...t, service: 'New' } : t))
+  expect(simulate({ ...history, tickets }, now, [strict], plan, [])).toMatchObject({
+    problem: expect.stringContaining('three recent'),
+  })
+  expect(
+    simulate(
+      history,
+      now,
+      [strict],
+      { ...plan, handling: plan.handling.map((h) => ({ ...h, minutes: 0 })) },
+      [],
+    ),
+  ).toHaveProperty('problem')
+  expect(simulate(history, now, [strict], plan, [], () => true)).toHaveProperty('problem')
+})
+it('resets after a monitoring gap and keeps duplicate and older observations from rewriting a forecast', () => {
+  const ledger = initialize(history, now)
+  if (!ledger) throw Error('No forecast')
+  const interrupted = roll(ledger, '2027-02', 'UTC', [], [])
+  expect(interrupted.problem).toBeDefined()
+  expect(interrupted.history).toHaveLength(31)
+  expect(roll(interrupted, '2027-02', 'UTC', [], ['failed'])).toBe(interrupted)
+  expect(roll(interrupted, '2027-01', 'UTC', [], [])).toBe(interrupted)
+  expect(roll(ledger, '2027-01', 'UTC', [], ['unverified']).history).toEqual([])
+})
+it('uses the full history above ten thousand tickets without sampling away concurrent arrivals', () => {
+  const tickets = Array.from({ length: 30 }, (_, i) =>
+    history.tickets.map((t) => ({ ...t, id: i + '-' + t.id })),
+  ).flat()
+  const result = simulate({ ...history, tickets }, now, [strict], { ...plan, extra: undefined }, [])
+  if ('problem' in result) throw Error(result.problem)
+  expect(result.result.demand.requests.median).toBe(1860)
+  expect(result.result.rows[0]?.options[0]?.successes).toBe(0)
+}, 15000)

@@ -878,7 +878,35 @@ it('queues once, verifies the owner, rechecks Jira, and binds projections to dea
     })
     expect((await continued('result', { review, run }))?.roster).toEqual(plan)
     expect(await continued('forecast', args)).toEqual(completed)
-    expect((await continued('forecast', { review, run, plan })).id).not.toBe(id)
+    const latest = await continued('forecast', { review, run, plan })
+    expect(latest.id).not.toBe(id)
+    await runForecast(jobs[1] as ForecastJob)
+    const report = {
+      review,
+      run,
+      operation: crypto.randomUUID(),
+      forecast: latest.id,
+      settings: {
+        audience: 'Operations' as const,
+        charts: false,
+        evidence: false,
+        detailed: false,
+      },
+    }
+    await expect(continued('report', { ...report, forecast: id })).rejects.toThrow('saved terms')
+    const pinned = await continued('report', report)
+    expect(pinned.outlook?.heading).toBe('January 2027 forecast')
+    expect(pinned.outlook?.lines.join(' ')).toContain('No tested schedule')
+    const external = await continued('report', {
+      ...report,
+      operation: crypto.randomUUID(),
+      settings: { ...report.settings, audience: 'Negotiation' },
+    })
+    expect(external.outlook).toBeUndefined()
+    expect((await continued('export', { review, report: pinned.id })).report.outlook).toEqual(
+      pinned.outlook,
+    )
+    await continued('forecast', { review, run, plan: { ...plan, goal: 80 } })
     flags.updated = 'changed'
     await expect(continued('projection', poll)).rejects.toThrow('Jira data changed')
     flags.updated = 'stable'
@@ -938,7 +966,7 @@ it('queues once, verifies the owner, rechecks Jira, and binds projections to dea
     expect(third?.forecast?.problem).toContain('unpredictable')
     expect(third?.forecast?.next).toBeUndefined()
     await ok('remove', { review })
-    const pending = jobs[1] as ForecastJob
+    const pending = jobs[2] as ForecastJob
     await runForecast(pending)
     expect(db.has(keyFor(review, 'forecast:' + pending.id))).toBe(false)
     expect((await invoke('projection', poll)).ok).toBe(false)

@@ -109,6 +109,7 @@ export type Api = {
     run: string
     settings: ReportSettings
     decision?: number
+    forecast?: string
     operation: string
   }) => Report
   export: (input: { review: string; report: string }) => { report: Report; ready: Ready }

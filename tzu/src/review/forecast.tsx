@@ -223,9 +223,9 @@ export function ForecastPanel({
               </tbody>
             </table>
             <small>
-              Each simulated day uses a matching weekday from the last {window} complete months.
-              These tests measure demand only. Staffing results depend on the shifts and handling
-              times used.
+              Each simulation draws blocks of matching weekdays from the last {window} complete
+              months. These tests measure demand only. Staffing results depend on the shifts and
+              handling times used.
             </small>
           </details>
         </>

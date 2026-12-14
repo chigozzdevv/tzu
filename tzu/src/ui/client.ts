@@ -47,8 +47,9 @@ export function actionsFor(client: Client, initial: Session, installation: strin
   const { review } = initial.analysis
   const { call } = client
   return {
-    report: (state, settings, operation) =>
+    report: (state, settings, operation, forecast) =>
       call('report', {
+        ...(forecast && settings.audience !== 'Negotiation' && { forecast }),
         review,
         run: state.analysis.id,
         settings,

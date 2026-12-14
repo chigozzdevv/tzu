@@ -1,6 +1,7 @@
 import { movement } from '@/engine/movement'
 import { monthlyCost } from '@/engine/options'
 import { roles, statuses, type Tally } from '@/engine/types'
+import { type Forecast, recommended } from '@/forecast/simulate'
 import type { Ready } from '@/shared/invoke'
 import type { Report } from '@/shared/review'
 import {
@@ -18,6 +19,43 @@ export type Section = {
   heading: string
   lines: string[]
   chart?: { names: string[]; rows: Tally[] }
+}
+export function forecastSection(result: Forecast) {
+  const { demand, rows, trials, goal, version } = result
+  const { median, low, high } = demand.requests
+  return {
+    heading: period(demand.month) + ' forecast',
+    lines: [
+      median +
+        ' requests expected, with ' +
+        low +
+        ' to ' +
+        high +
+        ' in the middle 80% of simulations.',
+      ...rows.map((row) => {
+        const extra = recommended(row.options, goal)
+        const regular = row.options[0]
+        return (
+          row.label +
+          ' · Regular shifts met the monthly target in ' +
+          regular?.successes +
+          ' of ' +
+          trials +
+          ' simulations. ' +
+          (extra
+            ? extra.hours + ' extra hours to reach the ' + goal + '% goal.'
+            : 'No tested schedule reached the ' + goal + '% goal.')
+        )
+      }),
+      'Demand error was ' +
+        pct(demand.error) +
+        ' across ' +
+        demand.tests.length +
+        ' historical tests. Staffing depends on the supplied coverage and handling time. Model ' +
+        version +
+        '.',
+    ],
+  }
 }
 export function buildModel(data: Ready, report: Report) {
   const { analysis, results } = data
@@ -102,6 +140,8 @@ export function buildModel(data: Ready, report: Report) {
       ],
     })
   }
+  if (report.outlook && audience !== 'Negotiation')
+    sections.push({ heading: report.outlook.heading, lines: report.outlook.lines })
   const expense = results.flatMap((r) => {
     const s = r.terms.staffing
     if (!s) return []

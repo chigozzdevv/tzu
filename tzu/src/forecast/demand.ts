@@ -3,7 +3,7 @@ import { monthAt, monthStart, months } from '@/engine/clock'
 import type { Snapshot, Ticket } from '@/engine/types'
 
 export const trials = 1000
-export const version = 'weekday-1'
+export const version = 'weekly-1'
 export type Range = { low: number; median: number; high: number }
 export type Day = { date: string; weekday: number; count: number }
 export type Demand = {
@@ -60,14 +60,48 @@ function seed(month: string) {
   }
 }
 
-function groups(history: Day[], before: string, window: number) {
+// Sample contiguous blocks, preserving busy stretches, quiet days and
+// intraday bursts. Randomize the first cut so the same weekday is not
+// always a boundary. No block can cross the information cutoff.
+function sample(history: Day[], month: string, window: number) {
+  const before = shiftMonth(month, -1)
   const from = shiftMonth(before, -window)
-  const byDay = Array.from({ length: 8 }, (): number[] => [])
-  history.forEach((d, i) => {
-    const m = d.date.slice(0, 7)
-    if (m >= from && m < before) byDay[d.weekday]?.push(i)
+  const dates = calendarDays(month)
+  const weekdays = dates.map((d) => d.dayOfWeek)
+  const pools = new Map<number, number[]>()
+  const random = seed(month)
+  function pick(offset: number, size: number) {
+    const weekday = weekdays[offset] as number
+    const key = weekday * 8 + size
+    let pool = pools.get(key)
+    if (!pool) {
+      pool = []
+      for (const [i, d] of history.entries()) {
+        const last = history[i + size - 1]
+        if (d.weekday === weekday && d.date >= from && last && last.date < before) pool.push(i)
+      }
+      pools.set(key, pool)
+    }
+    return pool[Math.floor(random() * pool.length)] as number
+  }
+  const totals: number[] = []
+  const draws = Array.from({ length: trials }, () => {
+    const draw: number[] = []
+    let count = 0
+    while (draw.length < dates.length) {
+      const size = draw.length
+        ? Math.min(7, dates.length - draw.length)
+        : 1 + Math.floor(random() * 7)
+      const start = pick(draw.length, size)
+      for (let i = start; i < start + size; i++) {
+        draw.push(i)
+        count += (history[i] as Day).count
+      }
+    }
+    totals.push(count)
+    return draw
   })
-  return byDay
+  return { requests: range(totals), draws }
 }
 
 // At each origin we know data only through the previous month. Simulate
@@ -108,15 +142,11 @@ export function project(history: Day[], asOf: string): Projection {
   const checks = expected.slice(-Math.min(6, expected.length - 3))
   const folds = [12, 3].map((window) => {
     const tests = checks.map((test) => {
-      const data = groups(history, shiftMonth(test, -1), window)
-      const average = data.map(
-        (indexes) =>
-          indexes.reduce((s, i) => s + (history[i]?.count ?? 0), 0) / Math.max(1, indexes.length),
-      )
+      const { requests } = sample(history, test, window)
       const measured = history.filter((d) => d.date.startsWith(test))
       return {
         month: test,
-        predicted: measured.reduce((s, d) => s + (average[d.weekday] ?? 0), 0),
+        predicted: requests.median,
         actual: measured.reduce((s, d) => s + d.count, 0),
       }
     })
@@ -143,18 +173,7 @@ export function project(history: Day[], asOf: string): Projection {
   )
     return { problem: 'Recent demand was too unpredictable for a reliable forecast.' }
   const window = select(tests.length).window
-  const data = groups(history, asOf, window)
-  const dates = calendarDays(month)
-  const random = seed(month)
-  const draws = Array.from({ length: trials }, () =>
-    dates.map((date) => {
-      const pool = data[date.dayOfWeek] as number[]
-      return pool[Math.floor(random() * pool.length)] as number
-    }),
-  )
-  const requests = range(
-    draws.map((trial) => trial.reduce((s, i) => s + (history[i]?.count ?? 0), 0)),
-  )
+  const { draws, requests } = sample(history, month, window)
   if (!requests.low) return { problem: 'Too few active days to estimate monthly demand.' }
   return {
     demand: {

@@ -32,6 +32,7 @@ type Cached = {
   owner: string
   version: string
   month: string
+  comparison: string
   effort: string
   expires: number
   output: Prediction
@@ -167,7 +168,10 @@ export async function runForecast({ review, id }: ForecastJob) {
     return
   const now = Date.now()
   if (month !== monthAt(now, analysis.snapshot.zone)) return
-  const output = simulate(analysis.snapshot, now, options(ready, offer), plan, effort)
+  const tested = options(ready, offer)
+  const comparison = signature(ready, tested)
+  const deadline = Date.now() + 85000
+  const output = simulate(analysis.snapshot, now, tested, plan, effort, () => Date.now() > deadline)
   const latest = await current()
   if (
     latest?.owner !== owner ||
@@ -178,9 +182,35 @@ export async function runForecast({ review, id }: ForecastJob) {
     return
   await claim<Cached>(
     resultKey(review, id),
-    { run, owner, version, month, effort: digest(effort), output, expires },
+    { run, owner, version, month, comparison, effort: digest(effort), output, expires },
     expires,
   )
+}
+function signature(ready: Ready, terms: Terms[]) {
+  return digest({
+    snapshot: ready.analysis.snapshot.id,
+    terms: terms.map(({ limits, metric, target, calendar }) => ({
+      limits,
+      metric,
+      target,
+      calendar,
+    })),
+  })
+}
+export async function reportForecast(ready: Ready, owner: string, effort: Effort[], id: string) {
+  const cached = await kvs.get<Cached>(resultKey(ready.analysis.review, id))
+  if (
+    !cached ||
+    cached.owner !== owner ||
+    cached.expires <= Date.now() ||
+    cached.version !== version ||
+    cached.comparison !== signature(ready, ready.analysis.scenarios) ||
+    cached.month !== monthAt(Date.now(), ready.analysis.snapshot.zone) ||
+    cached.effort !== digest(effort.slice().sort((a, b) => a.id.localeCompare(b.id))) ||
+    !('result' in cached.output)
+  )
+    throw new ReviewError('Run a forecast for the saved terms before adding it to this report.')
+  return cached.output.result
 }
 export async function baseline(
   ready: Ready,

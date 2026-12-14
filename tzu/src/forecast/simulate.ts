@@ -1,5 +1,5 @@
 import { Temporal } from '@js-temporal/polyfill'
-import { monthStart } from '@/engine/clock'
+import { monthAt, monthStart } from '@/engine/clock'
 import { dueAt } from '@/engine/schedule'
 import type { Snapshot, Terms, Ticket } from '@/engine/types'
 import {
@@ -54,7 +54,11 @@ export function simulate(
   terms: Terms[],
   plan: Schedule,
   readings: Effort[],
+  stop: () => boolean = () => false,
 ): Prediction {
+  const timeout = {
+    problem: 'This simulation exceeded the processing window. Test a smaller roster.',
+  }
   const input = prepare(snapshot, now)
   if ('problem' in input) return { problem: input.problem }
   const { demand, draws, history, tickets } = input
@@ -63,13 +67,29 @@ export function simulate(
   if (!terms.length || terms.some((t) => t.metric !== metric))
     return { problem: 'Compare one service metric at a time.' }
   const services = new Set(tickets.map((t) => t.service))
+  const represented = new Map<string, Set<string>>()
+  const recent = monthStart(demand.through, zone, 1 - Math.min(6, demand.window))
+  for (const { created, service } of tickets) {
+    if (!service || created < recent) continue
+    const periods = represented.get(service) ?? new Set<string>()
+    periods.add(monthAt(created, zone))
+    represented.set(service, periods)
+  }
+  if (represented.size !== services.size || [...represented.values()].some((set) => set.size < 3))
+    return {
+      problem: 'Staffing needs at least three recent months of activity for each request type.',
+    }
   const handling = new Map(plan.handling.map((h) => [h.service, h.minutes]))
   const { totals, records } = recordedEffort(tickets, readings, metric)
   if (
     handling.size !== services.size ||
     plan.handling.length !== services.size ||
     plan.handling.some(
-      (h) => !services.has(h.service) || (h.minutes === undefined && !totals.has(h.service)),
+      (h) =>
+        !services.has(h.service) ||
+        (h.minutes === undefined
+          ? !totals.has(h.service)
+          : !Number.isFinite(h.minutes) || h.minutes <= 0 || h.minutes > 43200),
     )
   )
     return { problem: 'Confirm handling minutes for every request type.' }
@@ -100,6 +120,7 @@ export function simulate(
       }
   }
   for (const ticket of tickets) {
+    if (stop()) return timeout
     const date = Temporal.Instant.fromEpochMilliseconds(ticket.created).toZonedDateTimeISO(zone)
     const key = date.toPlainDate().toString()
     const rows = days.get(key) ?? []
@@ -131,7 +152,11 @@ export function simulate(
     patterns.set(key, result)
     return result
   }
-  const calendar = draws.map((draw) => draw.map(arrivals))
+  const calendar: Arrival[][][] = []
+  for (const draw of draws) {
+    if (stop()) return timeout
+    calendar.push(draw.map(arrivals))
+  }
   if (until < start || until > end + 370 * 86400000)
     return { problem: 'The deadline is outside the supported forecast horizon.' }
   const schedules = coverage(demand.month, zone, plan, until)
@@ -141,6 +166,7 @@ export function simulate(
   for (const schedule of schedules) {
     const scores = terms.map(() => ({ rates: [] as number[], successes: 0 }))
     for (const sample of calendar) {
+      if (stop()) return timeout
       const finish = queue(schedule)
       const counts = terms.map(() => ({ covered: 0, met: 0 }))
       for (const date of sample)

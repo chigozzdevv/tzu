@@ -181,6 +181,7 @@ export const schemas = {
     ...run,
     settings: reportSettings,
     decision: z.int().nonnegative().optional(),
+    forecast: id.optional(),
     operation: id,
   }),
   export: z.strictObject({ ...ref, report: id }),

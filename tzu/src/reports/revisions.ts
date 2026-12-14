@@ -1,7 +1,8 @@
 import { kvs } from '@forge/kvs'
 import { reportNote } from '@/agent/analysis'
-import { baseline } from '@/jobs/forecast'
+import { baseline, reportForecast } from '@/jobs/forecast'
 import { activity, enrollRun, tracking, validateEnrollment } from '@/monitor/store'
+import { forecastSection } from '@/reports/model'
 import { reserveRevision } from '@/reports/sequence'
 import { loadRun, requireRun } from '@/results/runs'
 import { denied, expired, ReviewError } from '@/server/errors'
@@ -91,12 +92,19 @@ function strip<T extends { actor: string; expires: number }>(row: T) {
 }
 export async function report(actor: string, input: Input<'report'>): Promise<Report> {
   const { review, run, settings, operation } = input
-  const ready = await requireRun(actor, input, true)
+  const forecast = settings.audience === 'Negotiation' ? undefined : input.forecast
+  const session = await loadRun(actor, input, true, !!forecast)
+  if (!session) expired()
+  const { ready, staffing } = session
   const id = digest({ review, operation, actor })
   const key = keyFor(review, `report:${id}`)
   function check(existing: Stored<Report>) {
     if (existing.actor !== actor || existing.id !== id) denied()
-    if (existing.run !== run || digest(existing.settings) !== digest(settings))
+    if (
+      existing.run !== run ||
+      existing.outlook?.id !== forecast ||
+      digest(existing.settings) !== digest(settings)
+    )
       throw new ReviewError('Report settings changed. Start a new revision.')
     if (existing.expires <= Date.now()) expired()
     return strip(existing)
@@ -120,9 +128,18 @@ export async function report(actor: string, input: Input<'report'>): Promise<Rep
       'The decision changed. Reopen this review before saving a report.',
       'changed',
     )
+  if (forecast && staffing?.changed)
+    throw new ReviewError('Collect fresh evidence before reporting forecast results.')
+  const outlook = forecast
+    ? {
+        id: forecast,
+        ...forecastSection(await reportForecast(ready, actor, staffing?.effort ?? [], forecast)),
+      }
+    : undefined
   const insight = await reportNote(ready, settings.audience)
   const revision = await reserveRevision(review, id, ready.analysis.source.expires)
   const record: Stored<Report> = {
+    ...(outlook && { outlook }),
     ...(insight ? { insight } : {}),
     id,
     run,

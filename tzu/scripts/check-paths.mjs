@@ -17,6 +17,11 @@ async function inspect(dir) {
         /(?:@forge\/|@\/(?!engine\/)|node:|\bfetch\()/.test(content)
       )
         throw Error('Keep engine dependencies pure in ' + p)
+      if (
+        p.startsWith('src/forecast/') &&
+        /@forge\/|@\/(?!engine\/|forecast\/)|node:|\bfetch\(/.test(content)
+      )
+        throw Error('Keep the forecasting model pure in ' + p)
       files.push(p)
     }
   }

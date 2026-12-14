@@ -4,7 +4,7 @@ import { changeLimit } from '@/engine/optimize'
 import { fits, restoreCoverage, scenariosFor, suggest } from '@/engine/options'
 import { replay } from '@/engine/replay'
 import type { Run, Terms } from '@/engine/types'
-import { buildModel } from '@/reports/model'
+import { buildModel, forecastSection } from '@/reports/model'
 import { useBrief } from '@/review/assistant'
 import { Decision, type Selection } from '@/review/decision'
 import { costPlan } from '@/review/estimates'
@@ -252,6 +252,8 @@ export function Service({
       { heading: 'Coverage', lines: [lead.detail || lead.title] },
       ...(!noOffer ? [{ heading: 'Counteroffer', lines: [wording(offer.terms, snapshot)] }] : []),
     ]
+    if (forecast.result && options.audience !== 'Negotiation')
+      sections.push(forecastSection(forecast.result))
     if (options.audience === 'Negotiation')
       sections.splice(0, 2, { heading: 'Proposed wording', lines: [original] })
     if (manual)
@@ -459,7 +461,12 @@ export function Service({
               canEdit
                 ? async (options, operation) => {
                     const state = await persist()
-                    const item = await actions.report(state, options, operation)
+                    const item = await actions.report(
+                      state,
+                      options,
+                      operation,
+                      forecast.result ? forecast.id : undefined,
+                    )
                     store({
                       ...state,
                       reports: [...state.reports.filter((r) => r.id !== item.id), item],
