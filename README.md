@@ -1,8 +1,18 @@
 # Tzu Contracts
 
-Test a proposed first-response commitment against the same past requests before agreeing to it. The first release connects a published Confluence page with one Jira Service Management project on the same site.
+Tzu lets a team test a proposed contract against past Jira Service Management requests, compare a counteroffer and monitor the terms they put into effect. Teams can also compare recurring lease payments and one-time delivery commitments against a schedule.
 
-**Forge development build.** Tzu Contracts is registered and installed on a temporary Atlassian development site with Confluence and Jira Service Management. The [live verification record](tzu/tests/live/roundtrip.md) covers the checks against seeded data, the manual assumptions and the remaining production checks.
+**Development installation** — Forge hosts the workspace, storage, scheduled checks and queues on a temporary Atlassian development site with Confluence and Jira. [Installation and scope](tzu/docs/install.md) explains what the owner must verify. The [workspace verification record](tzu/tests/live/workspace.md) separates installed checks from local tests.
+
+## How a review works
+
+1. Start a review with pasted wording, local PDF, DOCX or TXT files, or a published Confluence page.
+2. Confirm a measurable obligation. For service reviews, map the customer, time zone, project, roster and request types. For a schedule, confirm dates, currency and amounts.
+3. **Impact** compares coverage, targets and known costs. **Evidence** shows the source or the underlying requests. **Counteroffer** recalculates alternatives and prepares revised wording.
+4. **Decision** records a choice. The owner separately confirms when agreed terms take effect. **Report** produces a copy or PDF. Saved service reports belong to a specific run.
+5. The dashboard lists reviews owned by the current user. After opt-in, Forge checks active commitments hourly. Notifications go to the owner's Tzu inbox.
+
+The replay engine calculates the figures. Rovo tools can inspect a permitted run, explore deadlines and create a private negotiation report on request. Only the owner can approve or activate terms. Tzu cannot sign or send a contract.
 
 ## Local preview
 
@@ -14,18 +24,18 @@ npm ci
 npm run dev
 ```
 
-Open [the workspace](http://localhost:3001/) for the fictional Northwind renewal. When loaded directly it uses memory only. An Atlassian Frame connects the interface to the Forge backend. Run `npm run dev:site` inside `tzu/` in a second terminal for the [public preview](http://localhost:5173/) and [guided demo](http://localhost:5173/demo.html).
+Open the [empty dashboard](http://localhost:3001/) or the [populated workspace](http://localhost:3001/sample). Both keep local work in browser memory until reload. Real Jira and Confluence calls require the embedded Forge app. Run `npm run dev:site` inside `tzu/` for the [public preview](http://localhost:5173/) and [isolated renewal walkthrough](http://localhost:5173/demo.html).
 
 ## Check the fictional sample
 
 | Terms | On time | Outside scope | What changed |
 | --- | --- | --- | --- |
 | Current, four hours for each service | 95/100 | 0 | Five Integrations replies were late. |
-| Draft, two hours for Core alone | 88/90 | 10 | Both three-hour Core replies now miss. |
+| Proposal, two hours for Core alone | 88/90 | 10 | Both three-hour Core replies now miss. |
 | Two hours for Core, four for Integrations | 93/100 | 0 | Seven replies miss. |
 | Counteroffer, three hours for Core and four for Integrations | 95/100 | 0 | The rate meets the 95% target exactly. |
 
-Open the ten exclusions and two new misses. Inspect the event times. Re-enable Integrations and run the comparison, then choose **Find a counteroffer**. Generate a report from the saved run. Reloading clears sample work.
+Choose **Northwind renewal**. Open **Excluded** and switch the outcome to **Late**. Then decrease the Core deadline to two hours on **Counteroffer** and watch the rate drop to 93%. Restore it to three hours and save. The example uses fictional staffing figures. Real estimates require the team's own inputs.
 
 ## Verify the build
 
@@ -44,11 +54,13 @@ Browser tests use locally installed Chrome. With Playwright Chromium installed, 
 | Path inside `tzu/` | Responsibility |
 | --- | --- |
 | `src/app`, `src/web` | Native shell, Confluence action, authenticated React screens and navigation |
+| `src/review`, `src/ui` | Shared review tabs, schedule editing, comparisons and reports |
+| `src/monitor` | Activation, hourly monitoring, live results and private alerts |
 | `src/engine`, `src/clauses` | Deterministic calculations and cited passage extraction |
 | `src/integrations`, `src/evidence` | Authenticated reads, historical fields, event classification and resumable batches |
 | `src/server`, `src/shared` | Server validation, caller access and typed transport |
 | `src/storage`, `src/results`, `src/jobs`, `src/privacy` | Scoped records, saved runs, queue handling and lifecycle |
-| `src/agent`, `src/reports`, `src/ui` | Validated agent tools, decisions, shared report model and reusable views |
+| `src/agent`, `src/reports` | Validated agent tools, decisions, shared report model and reusable views |
 | `src/samples`, `site` | Fictional data, separate public page and walkthrough |
 | `tests` | Engine, adapter, transport and browser checks |
 
@@ -57,7 +69,8 @@ The backend entry is `src/index.ts`. An esbuild step resolves `@/` imports to th
 ## Guides
 
 - [Installation and configuration](tzu/docs/install.md)
-- [Live verification record](tzu/tests/live/roundtrip.md)
+- [Workspace verification](tzu/tests/live/workspace.md)
+- [Earlier replay checks](tzu/tests/live/roundtrip.md)
 - [Public page review](tzu/docs/design.md)
 - [Product and simulation rules](tzu.md)
 - [Original layout proposal](STRUCTURE.md)
