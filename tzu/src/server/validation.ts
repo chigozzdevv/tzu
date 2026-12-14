@@ -42,9 +42,28 @@ const settings = z.strictObject({
   assumption: z.string().trim().min(1).max(1200),
   single: ticketKey.optional(),
 })
+export const date = z.iso.date()
+const amount = z.number().min(0).max(1e10)
+export const staffing = z.strictObject({
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  base: amount,
+  hourly: amount,
+  hours: amount,
+  pool: label.optional(),
+  capacity: amount.optional(),
+})
 export const scenario = z
   .strictObject({
     label,
+    metric: z.literal('resolution').optional(),
+    calendar: z
+      .strictObject({
+        start: z.int().min(0).max(1439),
+        end: z.int().min(1).max(1440),
+        holidays: z.array(date).max(100),
+      })
+      .optional(),
+    staffing: staffing.optional(),
     limits: z
       .array(z.strictObject({ service: label, minutes: z.int().min(1).max(525600).nullable() }))
       .min(1)
@@ -53,6 +72,12 @@ export const scenario = z
   })
   .refine(
     (t) =>
+      (!t.calendar ||
+        (t.calendar.start < t.calendar.end &&
+          t.limits.every(
+            (l) =>
+              !l.minutes || l.minutes <= 60 * ((t.calendar?.end ?? 0) - (t.calendar?.start ?? 0)),
+          ))) &&
       t.limits.some((l) => l.minutes !== null) &&
       new Set(t.limits.map((l) => l.service)).size === t.limits.length,
   )

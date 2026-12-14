@@ -52,6 +52,7 @@ export async function search({ scope, single }: Configuration, cutoff: number) {
   const fields = [
     'created',
     'updated',
+    'resolutiondate',
     'project',
     ...[customerField, serviceField].filter((f) => f.startsWith('customfield_')),
   ]

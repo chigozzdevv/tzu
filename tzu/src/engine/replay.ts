@@ -2,7 +2,7 @@ import { monthStart, months } from '@/engine/clock'
 import { firstReply } from '@/engine/first-reply'
 import type { Comparison, Run, Snapshot, Tally, Terms, Verdict } from '@/engine/types'
 
-export const engineVersion = '1.0'
+export const engineVersion = '2.0'
 function checkTerms({ target, limits, label }: Terms) {
   if (!label.trim() || !Number.isInteger(target) || target < 0 || target > 10000)
     throw new Error('Provide a label and a target between 0 and 100%.')

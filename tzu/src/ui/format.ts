@@ -23,15 +23,46 @@ export const timestamp = (ms: number, zone: string) =>
   })
 export const duration = (minutes: number | null) =>
   minutes === null ? 'Excluded' : minutes % 60 ? minutes + ' min' : minutes / 60 + ' hr'
-export const wording = (t: Terms) =>
-  t.limits
-    .map((l) =>
-      l.minutes === null
-        ? l.service + ' is excluded.'
-        : `For ${l.service}, a human support agent will post a public reply within ${l.minutes} minutes of request creation.`,
-    )
-    .join(' ') +
-  ` The target is ${goal(t.target)} of covered requests each calendar month, measured 24/7.`
+export const metricName = (t: Terms) => (t.metric === 'resolution' ? 'Resolution' : 'First reply')
+export const hour = (n: number) =>
+  String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0')
+export const clockName = (t: Terms) =>
+  t.calendar
+    ? 'Mon–Fri ' +
+      hour(t.calendar.start) +
+      '–' +
+      hour(t.calendar.end) +
+      (t.calendar.holidays.length ? ' excluding ' + t.calendar.holidays.join(', ') : '')
+    : '24/7'
+export const wording = (t: Terms) => {
+  const requirement =
+    t.metric === 'resolution' ? 'be resolved' : 'receive a first public support reply'
+  const format = (minutes: number) =>
+    minutes % 60
+      ? minutes + (minutes === 1 ? ' minute' : ' minutes')
+      : minutes / 60 + (minutes === 60 ? ' hour' : ' hours')
+  const deadlines = t.limits.flatMap((l) =>
+    l.minutes ? [format(l.minutes) + ' for ' + l.service] : [],
+  )
+  const excluded = t.limits.filter((l) => l.minutes === null).map((l) => l.service)
+  return (
+    'Each month, at least ' +
+    goal(t.target) +
+    ' of covered requests must ' +
+    requirement +
+    ' within ' +
+    new Intl.ListFormat('en').format(deadlines) +
+    '. ' +
+    (excluded.length
+      ? new Intl.ListFormat('en').format(excluded) +
+        (excluded.length === 1 ? ' is' : ' are') +
+        ' excluded. '
+      : '') +
+    'Measured ' +
+    clockName(t) +
+    '.'
+  )
+}
 export const fraction = (m: Tally) => m.met + ' / ' + (m.met + m.missed)
 export const verdict = (m: Tally) =>
   m.provisional

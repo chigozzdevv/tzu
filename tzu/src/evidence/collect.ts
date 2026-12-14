@@ -52,6 +52,12 @@ async function collectOne(issue: Issue, state: Batch): Promise<Ticket | null> {
     key,
     created: item.createdDate.epochMillis,
     updated: fields.updated,
+    ...(fields.resolutiondate === null
+      ? { resolved: null }
+      : typeof fields.resolutiondate === 'string' &&
+          Number.isFinite(Date.parse(fields.resolutiondate))
+        ? { resolved: Date.parse(fields.resolutiondate) }
+        : {}),
     service,
     events,
     complete: complete && raw.length > 0,

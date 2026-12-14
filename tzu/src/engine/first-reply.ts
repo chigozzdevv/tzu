@@ -1,4 +1,5 @@
 import { monthAt } from '@/engine/clock'
+import { dueAt } from '@/engine/schedule'
 import type { Terms, Ticket, Verdict } from '@/engine/types'
 
 export function firstReply(ticket: Ticket, terms: Terms, cutoff: number, zone: string): Verdict {
@@ -11,7 +12,27 @@ export function firstReply(ticket: Ticket, terms: Terms, cutoff: number, zone: s
     return { id, month, status: 'scope', reason: 'These terms have no rule for this service.' }
   if (rule.minutes === null)
     return { id, month, status: 'excluded', reason: 'This service is explicitly excluded.' }
-  const deadline = created + rule.minutes * 60000
+  const deadline = dueAt(created, rule.minutes, zone, terms.calendar)
+  if (terms.metric === 'resolution') {
+    const { resolved } = ticket
+    const base = { id, month, deadline }
+    if (
+      resolved === undefined ||
+      (resolved !== null && (!Number.isFinite(resolved) || resolved < created || resolved > cutoff))
+    )
+      return { ...base, status: 'unknown', reason: 'Resolution time is unverified.' }
+    if (resolved === null)
+      return cutoff <= deadline
+        ? { ...base, status: 'pending', reason: 'Resolution is still due.' }
+        : { ...base, status: 'missed', reason: 'Unresolved at the deadline.' }
+    return {
+      ...base,
+      resolved,
+      elapsed: resolved - created,
+      status: resolved <= deadline ? 'met' : 'missed',
+      reason: resolved <= deadline ? 'Resolved by the deadline.' : 'Resolved after the deadline.',
+    }
+  }
   const ordered = ticket.events
     .filter((e) => e.at >= created && e.at <= cutoff)
     .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))

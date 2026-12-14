@@ -5,6 +5,7 @@ export type Ticket = {
   key: string
   created: number
   updated?: string
+  resolved?: number | null
   service: string | null
   events: Reply[]
   complete: boolean
@@ -20,7 +21,23 @@ export type Snapshot = {
   gaps: string[]
 }
 export type Limit = { service: string; minutes: number | null }
-export type Terms = { label: string; limits: Limit[]; target: number }
+export type Calendar = { start: number; end: number; holidays: string[] }
+export type Staffing = {
+  currency: string
+  base: number
+  hourly: number
+  hours: number
+  pool?: string
+  capacity?: number
+}
+export type Terms = {
+  calendar?: Calendar
+  metric?: 'resolution'
+  staffing?: Staffing
+  label: string
+  limits: Limit[]
+  target: number
+}
 export type Outcome = 'met' | 'missed' | 'pending' | 'unknown' | 'excluded' | 'scope'
 export type Verdict = {
   id: string
@@ -30,6 +47,7 @@ export type Verdict = {
   deadline?: number
   reply?: Reply
   elapsed?: number
+  resolved?: number
 }
 export type Tally = Record<Outcome, number> & {
   month: string

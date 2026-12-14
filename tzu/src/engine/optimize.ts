@@ -2,8 +2,9 @@ import { replay } from '@/engine/replay'
 import type { Snapshot, Terms } from '@/engine/types'
 
 export function changeLimit(terms: Terms, service: string, minutes: number | null): Terms {
+  const { staffing: _, ...basis } = terms
   return {
-    ...terms,
+    ...basis,
     limits: terms.limits.map((l) => (l.service === service ? { service, minutes } : l)),
   }
 }

@@ -1,4 +1,5 @@
 import { movement } from '@/engine/movement'
+import { monthlyCost } from '@/engine/options'
 import { roles, statuses, type Tally } from '@/engine/types'
 import type { Ready } from '@/shared/invoke'
 import type { Report } from '@/shared/review'
@@ -47,7 +48,7 @@ export function buildModel(data: Ready, report: Report) {
         snapshot.zone +
         ' · observed through ' +
         time(snapshot.cutoff),
-      'First verified public support reply from creation. The deadline is inclusive. Requests count in the month they were opened. Excluded requests stay visible. Unknown and pending rows have no observed outcome.',
+      'Measured from creation. The deadline is inclusive. Requests count in the month they were opened. Excluded requests stay visible. Unknown and pending rows have no observed outcome.',
       ...snapshot.gaps,
     ],
   }
@@ -66,6 +67,26 @@ export function buildModel(data: Ready, report: Report) {
       : audience === 'Executive'
         ? [summary, provenance, terms]
         : [provenance, summary, terms]
+  const expense = results.flatMap((r) => {
+    const s = r.terms.staffing
+    if (!s) return []
+    return [
+      r.terms.label +
+        ' · ' +
+        s.currency +
+        ' ' +
+        monthlyCost(s) +
+        ' per month (' +
+        s.base +
+        ' base + ' +
+        s.hours +
+        ' extra hours × ' +
+        s.hourly +
+        ').',
+    ]
+  })
+  if (expense.length && audience !== 'Negotiation')
+    sections.splice(1, 0, { heading: 'Estimated operating cost', lines: expense })
   for (const [index, entry] of first.monthly.entries()) {
     const lines: string[] = []
     const rows: Tally[] = []
