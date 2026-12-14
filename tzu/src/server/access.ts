@@ -1,12 +1,12 @@
 import { getAppContext } from '@forge/api'
 import { kvs } from '@forge/kvs'
 import type { Ticket } from '@/engine/types'
-import { getPage } from '@/integrations/confluence/page'
 import { verifyIssues } from '@/integrations/jira/search'
 import { comments, request } from '@/integrations/jsm/request'
 import { denied, expired, ReviewError } from '@/server/errors'
 import type { Review } from '@/shared/review'
 import { keyFor } from '@/storage/records'
+import { reviewSource } from '@/storage/source'
 
 export function installation() {
   const { installationAri, installation } = getAppContext()
@@ -24,7 +24,7 @@ export function checkMember(review: Review | undefined, actor: string, write: bo
 }
 export async function access(id: string, actor: string, write = false, allowChanged = false) {
   const review = checkMember(await kvs.get<Review>(keyFor(id, 'info')), actor, write)
-  const source = await getPage(review.page)
+  const source = await reviewSource(review)
   const changed = source.version !== review.version || source.digest !== review.digest
   if (changed && !allowChanged)
     throw new ReviewError(

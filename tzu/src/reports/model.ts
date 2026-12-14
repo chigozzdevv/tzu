@@ -32,11 +32,13 @@ export function buildModel(data: Ready, report: Report) {
   const provenance: Section = {
     heading: 'Source and assumptions',
     lines: [
-      (sample ? 'Fictional page' : 'Confluence page') +
-        ' ' +
-        source.page +
-        ' · version ' +
-        source.version +
+      (source.page === 'direct'
+        ? 'Provided document'
+        : (sample ? 'Fictional page' : 'Confluence page') +
+          ' ' +
+          source.page +
+          ' · version ' +
+          source.version) +
         ' · ' +
         settings.passage,
       settings.assumption,

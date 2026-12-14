@@ -10,7 +10,7 @@ import { access } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
 import { schemas } from '@/server/validation'
 import type { Bridge, Envelope, Input, Method, Output } from '@/shared/invoke'
-import { create, invite, open, remove, welcome } from '@/storage/reviews'
+import { create, intake, invite, open, remove, welcome } from '@/storage/reviews'
 
 function route<K extends Method>(
   name: K,
@@ -45,6 +45,7 @@ export const handler = makeResolver<Bridge>({
   examples: route('examples', examples),
   probe: route('probe', probe),
   preview: route('preview', (_, p) => getPage(p.page)),
+  intake: route('intake', intake),
   create: route('create', (actor, p) => create(actor, p.page, p.version)),
   open: route('open', (actor, p) => open(p.review, actor)),
   start: route('start', (actor, p) => collect(p.review, actor, p)),

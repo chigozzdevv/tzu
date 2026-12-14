@@ -9,7 +9,7 @@ function interpret(text: string): Pick<Passage, 'state' | 'minutes' | 'target'> 
   )
     return { state: 'unsupported' }
   const reply =
-    /first (?:human |public )*(?:reply|response)|initial (?:response|reply)|respond (?:within|in)/i.test(
+    /first (?:human |public |support )*(?:reply|response)|initial (?:response|reply)|respond (?:within|in)/i.test(
       text,
     )
   const durations = [...text.matchAll(/\b(\d+)\s*(minutes?|min|hours?|hrs?|h)\b/gi)]
@@ -29,6 +29,26 @@ function interpret(text: string): Pick<Passage, 'state' | 'minutes' | 'target'> 
   const target = goals.length ? Math.round(Number(goals[0]?.[1]) * 100) : undefined
   if (target !== undefined && target > 10000) return { state: 'clarify' }
   return { state: 'candidate', minutes, ...(target === undefined ? {} : { target }) }
+}
+
+// Input documents are inert text, never Confluence markup or instructions.
+export function textPassages(text: string, title: string, offset = 0): Passage[] {
+  const rows: Passage[] = []
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/\s+/g, ' ').trim()
+    if (!line) continue
+    for (let start = 0; start < line.length; start += 5000) {
+      const section = line.slice(start, start + 5000)
+      if (offset + rows.length >= 500) throw Error('Too many passages.')
+      rows.push({
+        id: 'p' + (offset + rows.length + 1),
+        location: title + ' · ' + (rows.length + 1),
+        text: section,
+        ...(line.length > 5000 ? { state: 'clarify' as const } : interpret(section)),
+      })
+    }
+  }
+  return rows
 }
 
 // Parse text only. Embedded resources and active markup never become obligations.

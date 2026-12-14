@@ -165,6 +165,37 @@ async function ok<K extends Method>(key: K, input: Input<K>, actor?: string) {
   if (!response.ok) throw Error(key + ' ' + response.message)
   return response.data
 }
+it('stores plain text as private data, parses reply terms and denies a removed source', async () => {
+  const documents = [
+    {
+      kind: 'text' as const,
+      title: 'Contract',
+      text: '95% first public support reply in 3 hours.\n<script>user text</script>',
+    },
+  ]
+  const { review } = await ok('intake', { documents })
+  expect((await ok('open', { review })).source.passages).toMatchObject([
+    { minutes: 180, target: 9500 },
+    { text: '<script>user text</script>' },
+  ])
+  expect((await invoke('open', { review }, 'other')).ok).toBe(false)
+  expect((await ok('welcome', {})).recent[0]?.title).toBe('Contract')
+  await ok('remove', { review })
+  expect((await invoke('open', { review })).ok).toBe(false)
+  expect((await invoke('intake', { documents: [] })).ok).toBe(false)
+})
+it('checks Confluence permissions on every read when extra text is attached', async () => {
+  const { review } = await ok('intake', {
+    page: { id: '42', version: 1 },
+    documents: [{ kind: 'file', title: 'Schedule', text: 'Fee increase' }],
+  })
+  expect((await ok('open', { review })).source.passages).toHaveLength(2)
+  flags.version++
+  expect((await ok('open', { review })).changed).toBe(true)
+  flags.closed = true
+  expect((await invoke('open', { review })).ok).toBe(false)
+  expect((await ok('welcome', {})).recent).toHaveLength(0)
+})
 async function fixture() {
   const { review } = await ok('create', { page: '42', version: 1 })
   const { snapshot } = await ok('start', { review, settings })

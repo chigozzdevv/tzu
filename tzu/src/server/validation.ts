@@ -64,7 +64,22 @@ export const reportSettings = z.strictObject({
 })
 export const schemas = {
   welcome: z.strictObject({}),
-  find: z.strictObject({ query: label }),
+  find: z.strictObject({ query: z.string().trim().max(120) }),
+  intake: z
+    .strictObject({
+      documents: z
+        .array(
+          z.strictObject({
+            title: z.string().trim().min(1).max(180),
+            text: z.string().trim().min(1).max(120000),
+            kind: z.enum(['file', 'text']),
+          }),
+        )
+        .min(1)
+        .max(6),
+      page: z.strictObject({ id: page, version: z.int().positive() }).optional(),
+    })
+    .refine((d) => d.documents.reduce((n, entry) => n + entry.text.length, 0) <= 120000),
   examples: z.strictObject({ ...ref, project: project.optional() }),
   probe: z.strictObject({ ...ref, key: ticketKey }),
   preview: z.strictObject({ page }),

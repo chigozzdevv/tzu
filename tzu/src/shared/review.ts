@@ -8,7 +8,12 @@ export type Passage = {
   minutes?: number
   target?: number
 }
+export type Intake = {
+  documents: { title: string; text: string; kind: 'text' | 'file' }[]
+  page?: { id: string; version: number }
+}
 export type Source = {
+  kind?: 'text' | 'file' | 'combined'
   id: string
   title: string
   version: number
@@ -34,7 +39,12 @@ export type RecordRef = {
   digest: string
   expires: number
 }
-export type Review = RecordRef & { owner: string; created: number; viewers: string[] }
+export type Review = RecordRef & {
+  direct?: boolean
+  owner: string
+  created: number
+  viewers: string[]
+}
 export type Effective = { id: string; terms: Terms; created: number; run: string; passage: string }
 export type Configuration = {
   scope: Scope
@@ -95,7 +105,13 @@ export type Progress = {
   snapshot?: Snapshot
   settings?: Configuration
 }
-export type Discovery = { id: string; title: string; version: number }
+export type Discovery = {
+  id: string
+  title: string
+  version: number
+  space?: string
+  updated?: string
+}
 export type Suggestion = {
   tool: 'read_contract' | 'gather_context' | 'simulate' | 'optimize' | 'generate_report'
   view: 'summary' | 'changes' | 'table' | 'chart' | 'timeline'

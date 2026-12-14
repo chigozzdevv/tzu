@@ -4,6 +4,7 @@ import type {
   Configuration,
   Decision,
   Discovery,
+  Intake,
   Progress,
   Report,
   ReportSettings,
@@ -34,6 +35,7 @@ export type Api = {
     authors: string[]
   }
   preview: (input: { page: string }) => Source
+  intake: (input: Intake) => { review: string; installation: string }
   create: (input: { page: string; version: number }) => { review: string; installation: string }
   open: (input: { review: string }) => ReviewData
   start: (input: { review: string; settings: Configuration }) => Progress

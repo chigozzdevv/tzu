@@ -15,10 +15,12 @@ const page = z.object({
   title: z.string(),
   body: z.object({ storage: z.object({ value: z.string() }) }),
 })
-export async function getPage(id: string): Promise<Source> {
+export async function getPage(id: string, offlineOwner?: string): Promise<Source> {
   const result = page.parse(
     await read(() =>
-      api.asUser().requestConfluence(route`/wiki/api/v2/pages/${id}?body-format=storage`),
+      (offlineOwner ? api.asUser(offlineOwner) : api.asUser()).requestConfluence(
+        route`/wiki/api/v2/pages/${id}?body-format=storage`,
+      ),
     ),
   )
   if (result.id !== id) denied()
