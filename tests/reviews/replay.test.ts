@@ -707,7 +707,9 @@ it('checks new requests only after activation, deduplicates alerts and stops on 
       late: true,
       issue: true,
     })
-    expect(await ok('live', { review })).toBeNull()
+    const empty = await ok('live', { review })
+    expect(empty?.snapshot).toMatchObject({ tickets: [], gaps: [] })
+    expect(empty?.result.monthly[0]).toMatchObject({ covered: 0, rate: null, passed: null })
     flags.created = now + 60000
     flags.count = 3
     flags.empty = true

@@ -109,6 +109,15 @@ for (const isPlan of [false, true])
                   },
                 ],
               }
+            case 'refresh':
+              watch.checked = Date.now()
+              watch.origin = 'manual'
+              return { queued: true }
+            case 'live':
+              return {
+                result: { monthly: [] },
+                snapshot: { tickets: [], gaps: [], from: '2026-12', through: '2026-12' },
+              }
             case 'actuals':
               return journal
             case 'recordActuals':
@@ -150,6 +159,14 @@ for (const isPlan of [false, true])
         await app.getByLabel('Revised contract wording').fill('Updated terms')
         await app.getByRole('button', { name: 'Review wording' }).click()
       } else {
+        await expect(app.getByText('Awaiting the first check.')).toBeVisible()
+        await app.getByRole('button', { name: 'Check now' }).click()
+        await expect(app.getByText('Check queued.')).toBeVisible()
+        await expect(app.getByRole('heading', { name: 'No matching requests' })).toBeVisible({
+          timeout: 10000,
+        })
+        await expect(app.getByText(/Manual check/)).toBeVisible()
+        await expect(app.getByText('Check queued.')).toHaveCount(0)
         await app.getByText('Payroll and shifts').click()
         await app.getByRole('button', { name: /Review February 2024/ }).click()
         await expect(app.getByLabel('Operating cost (USD)')).toHaveValue('10350')

@@ -109,13 +109,33 @@ export function Alerts({ title, review, watch }: { title: string; review: string
   )
 }
 export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
-  const { client, items, tabs } = useDesk()
+  const { client, items, tabs, reload } = useDesk()
   const { id } = data.review
   const { task, busy, error, note, setNote } = useActivity()
   const [live, setLive] = useState<LiveResult | null>(null)
   const [problem, warn] = useState('')
   const status = items.find((r) => r.id === id)?.watch
   const checked = status?.checked
+  const [queued, queue] = useState<{ after: number; waiting?: boolean }>()
+  const [pending, wait] = useState(false)
+  useEffect(() => {
+    if (!queued) return
+    if (checked && checked > queued.after) {
+      queue(undefined)
+      setNote('')
+      return
+    }
+    if (queued.waiting) return
+    const timers = [4000, 12000, 30000].map((delay) => window.setTimeout(reload, delay))
+    const stop = window.setTimeout(() => {
+      queue({ ...queued, waiting: true })
+      setNote('Check still pending. This page refreshes automatically.')
+    }, 45000)
+    return () => {
+      for (const timer of timers) window.clearTimeout(timer)
+      window.clearTimeout(stop)
+    }
+  }, [checked, queued, reload, setNote])
   const [detail, expand] = useState(false)
   const latest = live?.result.monthly.at(-1)
   const next = live?.forecast?.next
@@ -124,25 +144,37 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
   const price = watch.plan?.choice === 'revise' ? plan?.offer : plan?.proposal
   useEffect(() => {
     let active = true
-    if (watch.terms && (checked || client.local))
+    if (watch.terms && (checked || client.local)) {
+      wait(true)
+      setLive(null)
       client
         .call('live', { review: id })
         .then((data) => {
           if (active) {
             warn('')
+            wait(false)
             setLive(data)
           }
         })
         .catch(() => {
           if (active) {
+            wait(false)
             setLive(null)
             warn('Unable to verify the latest requests.')
           }
         })
+    }
     return () => {
       active = false
     }
   }, [client, id, watch.terms, checked])
+  const verifiedEmpty =
+    live && !live.snapshot.tickets.length && !live.snapshot.gaps.length ? live : undefined
+  const limits = watch.terms?.limits ?? []
+  const summarized =
+    limits.length > 1 &&
+    limits.every((l) => /^\d+$/.test(l.service) && l.minutes === limits[0]?.minutes) &&
+    !live?.snapshot.tickets.length
   const run = watch.run && data.runs.includes(watch.run) ? watch.run : undefined
   function decision() {
     const dest = run ? reviewPath(id, run) : reviewPath(id) + '/schedule'
@@ -176,7 +208,19 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           results.
         </p>
       )}
-      {watch.terms && latest ? (
+      {watch.terms && verifiedEmpty ? (
+        <div className="monitor-lead">
+          <h2>No matching requests</h2>
+          <p>
+            {verifiedEmpty.snapshot.from === verifiedEmpty.snapshot.through
+              ? period(verifiedEmpty.snapshot.through)
+              : period(verifiedEmpty.snapshot.from) +
+                ' – ' +
+                period(verifiedEmpty.snapshot.through)}{' '}
+            · Monitoring began {dateLabel(todayAt(watch.started, watch.zone).toString())}
+          </p>
+        </div>
+      ) : watch.terms && latest ? (
         <div className="monitor-lead">
           <h2>
             {latest.unknown || latest.scope || live?.snapshot.gaps.length
@@ -193,7 +237,7 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           </h2>
           <p>
             {period(latest.month)} ·{' '}
-            {latest.rate === null ? 'No measured replies' : percent(latest.rate) + ' on time'} ·{' '}
+            {latest.rate === null ? 'No measured rate' : percent(latest.rate) + ' on time'} ·{' '}
             {goal(watch.terms.target)} target
           </p>
           <ReviewNote text={live?.investigation} />
@@ -206,9 +250,13 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           <div>
             <strong>{metricName(watch.terms)}</strong>
             <small>
-              {watch.terms.limits
-                .map((l) => serviceName(l.service, live?.snapshot) + ' ' + time(l.minutes, true))
-                .join(' · ')}
+              {summarized
+                ? limits.length + ' request types · ' + time(limits[0]?.minutes)
+                : watch.terms.limits
+                    .map(
+                      (l) => serviceName(l.service, live?.snapshot) + ' ' + time(l.minutes, true),
+                    )
+                    .join(' · ')}
             </small>
             {watch.terms.calendar && <small>{clockName(watch.terms)}</small>}
           </div>
@@ -229,20 +277,21 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           </b>
         </div>
       )}
-      {live?.result.monthly.map((m) => (
-        <div key={m.month} className="obligation">
-          <span>
-            <strong>{period(m.month)}</strong>
-            <small>
-              {m.covered} covered · {m.missed} missed{m.provisional ? ' · Provisional' : ''}
-            </small>
-          </span>
-          <b>
-            {percent(m.rate)}
-            {m.rate === null ? '' : ' on time'}
-          </b>
-        </div>
-      ))}
+      {!verifiedEmpty &&
+        live?.result.monthly.map((m) => (
+          <div key={m.month} className="obligation">
+            <span>
+              <strong>{period(m.month)}</strong>
+              <small>
+                {m.covered} covered · {m.missed} missed{m.provisional ? ' · Provisional' : ''}
+              </small>
+            </span>
+            <b>
+              {percent(m.rate)}
+              {m.rate === null ? '' : ' on time'}
+            </b>
+          </div>
+        ))}
       {previous && (
         <div className="obligation">
           <span>
@@ -303,7 +352,18 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           {detail && <Evidence run={live.result} snapshot={live.snapshot} initial="missed" />}
         </>
       )}
-      {watch.terms && !live && <p>{problem || 'No verified results since activation.'}</p>}
+      {watch.terms && !live && (
+        <p>
+          {pending
+            ? 'Checking requests…'
+            : problem ||
+              (!watch.policy.enabled
+                ? 'Monitoring is off.'
+                : !checked
+                  ? 'Awaiting the first check.'
+                  : 'No current results. Run another check.')}
+        </p>
+      )}
       {data.canEdit && !client.local && (watch.plan || watch.terms?.staffing) && (
         <Actuals key={watch.id} review={id} watch={watch} />
       )}
@@ -355,10 +415,11 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
         {watch.policy.enabled && !client.local && (
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || (!!queued && !queued.waiting)}
             onClick={() =>
               task(async () => {
                 await client.call('refresh', { review: id })
+                queue({ after: checked ?? 0 })
                 setNote('Check queued.')
               })
             }

@@ -127,32 +127,30 @@ export async function checkContract(id: string, cursor?: string, origin?: Job['o
         const tickets = batch.tickets.filter((t) => t.created >= watch.started)
         if (await missingPending(id, last, tickets))
           throw new ReviewError('A pending request disappeared from the verified scope.')
-        if (tickets.length || prior) {
-          const snapshot = {
-            id: randomUUID(),
-            zone,
-            from,
-            through,
-            cutoff: now,
-            tickets,
-            gaps: batch.gaps,
+        const snapshot = {
+          id: randomUUID(),
+          zone,
+          from,
+          through,
+          cutoff: now,
+          tickets,
+          gaps: batch.gaps,
+        }
+        live = { snapshot, result: replay(snapshot, watch.terms, 38) }
+        if (prior) {
+          if (through > prior.asOf && from < through) {
+            const boundary = monthStart(through, zone)
+            learned = roll(
+              prior,
+              through,
+              zone,
+              batch.tickets.filter(
+                (t) => t.created >= monthStart(through, zone, -1) && t.created < boundary,
+              ),
+              batch.gaps,
+            )
           }
-          live = { snapshot, result: replay(snapshot, watch.terms, 38) }
-          if (prior) {
-            if (through > prior.asOf && from < through) {
-              const boundary = monthStart(through, zone)
-              learned = roll(
-                prior,
-                through,
-                zone,
-                batch.tickets.filter(
-                  (t) => t.created >= monthStart(through, zone, -1) && t.created < boundary,
-                ),
-                batch.gaps,
-              )
-            }
-            live.forecast = compareActual(learned ?? prior, snapshot, live.result, watch.started)
-          }
+          live.forecast = compareActual(learned ?? prior, snapshot, live.result, watch.started)
         }
       }
       await access(id, review.owner, true)
