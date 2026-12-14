@@ -36,12 +36,17 @@ export function evaluate(watch: Watch, now: number, live?: LiveResult, journal?:
   const { policy } = watch
   if (!policy.enabled) return notes
   const today = todayAt(now, watch.zone)
-  function due(event: 'renewal' | 'due' | 'payment', name: string, date: string) {
+  function due(
+    event: 'renewal' | 'due' | 'payment',
+    name: string,
+    date: string,
+    key = name + '-' + date,
+  ) {
     const days = today.until(Temporal.PlainDate.from(date)).days
     if (days < 0 || days > policy.lead || !policy.rules.includes(event)) return
     notes.push({
       event,
-      key: name + '-' + date,
+      key,
       message: name,
       detail:
         (days === 0 ? 'Due today' : days === 1 ? 'Due tomorrow' : 'Due in ' + days + ' days') +
@@ -70,7 +75,7 @@ export function evaluate(watch: Watch, now: number, live?: LiveResult, journal?:
         if (upcoming) continue
         upcoming = true
       }
-      due(item.event, item.name, item.date)
+      due(item.event, item.name, item.date, item.item)
     }
   }
   if (!live || !watch.terms) return notes

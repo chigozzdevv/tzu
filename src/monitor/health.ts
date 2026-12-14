@@ -22,10 +22,13 @@ export async function publish(
   expires: number,
 ) {
   const uuid = digest({ id, watch: watch.id, event: event.event, key: event.key })
-  const end = Math.min(expires, now + 30 * day)
+  const first = await claim(keyFor(id, 'notified:' + uuid), { created: now }, expires)
+  const created = first.value.created
+  const end = Math.min(expires, created + 30 * day)
+  if (end <= Date.now()) return
   await claim(
     keyFor(id, 'notice:' + uuid),
-    { ...event, id: uuid, review: id, created: now, read: false, expires: end },
+    { ...event, id: uuid, review: id, created, read: false, expires: end },
     end,
   )
 }

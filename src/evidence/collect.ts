@@ -179,7 +179,7 @@ export async function collect(
   const from = state.settings.single ? monthAt(first.created, scope.zone) : scope.from
   const snapshot = {
     id: collection,
-    population: digest(state.issues.map((i) => i.id).sort()),
+    population: digest(Object.fromEntries(state.issues.map((i) => [i.id, i.fields.updated]))),
     cutoff: state.cutoff,
     zone: scope.zone,
     from,

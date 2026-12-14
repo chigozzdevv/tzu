@@ -188,15 +188,16 @@ export async function reserveTeam(
       { ttl: ttl(expires) },
     )
     const next = { version: head.version + 1, members: [...members, ref] }
+    const keep = ttl(next.members.reduce((until, m) => Math.max(until, m.expires), ref.expires))
     const key = prefix + next.version
     try {
-      await kvs.set(key, next, { keyPolicy: 'FAIL_IF_EXISTS' })
+      await kvs.set(key, next, { keyPolicy: 'FAIL_IF_EXISTS', ttl: keep })
     } catch (e) {
       const winner = await kvs.get<Head>(key)
       if (!winner) throw e
       if (!winner.members.some((m) => m.operation === ref.operation && m.id === review)) continue
     }
-    await kvs.set(prefix + 'head', next)
+    await kvs.set(prefix + 'head', next, { ttl: keep })
     return
   }
   throw new ReviewError('Capacity changed during activation. Retry the check.', 'retry')

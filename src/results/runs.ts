@@ -79,18 +79,27 @@ export async function loadRun(
     owner && costs && !data.analysis.settings.single,
     fresh,
   )
-  if (fresh && data.analysis.snapshot.population) {
+  if (fresh) {
     const { snapshot, settings } = data.analysis
-    const ids = new Set<string>(),
+    const versions = new Map<string, string>(),
       tokens = new Set<string>()
     let cursor: string | undefined
     do {
       const page = await searchPage(settings, snapshot.cutoff, cursor)
-      for (const issue of page.issues) ids.add(issue.id)
+      for (const issue of page.issues) {
+        if (versions.has(issue.id) && versions.get(issue.id) !== issue.fields.updated)
+          throw new ReviewError('Jira changed during the check. Review again.', 'changed')
+        versions.set(issue.id, issue.fields.updated)
+      }
       cursor = page.next
       remember(tokens, cursor)
     } while (cursor)
-    if (digest([...ids].sort()) !== snapshot.population)
+    const expected =
+      snapshot.population ??
+      (settings.scope.customerField === 'project'
+        ? digest(Object.fromEntries(snapshot.tickets.map((t) => [t.id, t.updated])))
+        : undefined)
+    if (digest(Object.fromEntries(versions)) !== expected)
       throw new ReviewError(
         'The Jira request list changed. Review again before committing terms.',
         'changed',

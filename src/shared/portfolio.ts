@@ -60,7 +60,6 @@ export type LiveResult = {
 }
 export type Entry = IndexItem & {
   link?: import('@/shared/review').Link
-  replacedBy?: string
   title: string
   changed: boolean
   unavailable?: boolean

@@ -10,6 +10,7 @@ import { grounded } from '@/agent/read'
 import { handler } from '@/index'
 import { type ForecastJob, runForecast } from '@/jobs/forecast'
 import { calculate, type Job } from '@/jobs/replay'
+import { publish } from '@/monitor/health'
 import { checkContract, schedule } from '@/monitor/worker'
 import { cleanup } from '@/privacy/cleanup'
 import { gatherContext, generateReport, optimize, readContract, simulate } from '@/rovo'
@@ -1764,4 +1765,26 @@ it('prevents overlapping assignments even when two owners fit the monthly team b
     expect((await ok('open', { review: b.review }, 'second')).watch).toBeUndefined()
     await allocate(b.args, 'second', 960, 1200)
     expect((await ok('open', { review: b.review }, 'second')).watch?.allocation?.limit).toBe(1)
+  }))
+
+it('does not recreate an old alert after the private inbox copy has expired', () =>
+  fixedDate(async (change) => {
+    const { review, args } = await savedTerms()
+    await ok('decide', args)
+    await activateTerms(args)
+    const state = await ok('open', { review })
+    if (!state.watch) throw Error('Missing watch')
+    const event = {
+      event: 'breach' as const,
+      message: 'Test breach',
+      detail: 'October',
+      key: '2026-10',
+    }
+    await publish(review, state.watch, event, Date.now(), state.review.expires)
+    const id = (await ok('welcome', {})).recent[0]?.notices?.[0]?.id
+    expect(id).toBeTruthy()
+    db.delete(keyFor(review, 'notice:' + id))
+    change('2027-01-17T12:00Z')
+    await publish(review, state.watch, event, Date.now(), state.review.expires)
+    expect((await ok('welcome', {})).recent[0]?.notices).toEqual([])
   }))
