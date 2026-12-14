@@ -26,7 +26,7 @@ test('embedded review pins a passage, collects one request and locks the screen 
       },
     ],
   }
-  const snapshot = {
+  let snapshot = {
     ...sample,
     tickets: sample.tickets.slice(88, 89),
     gaps: ['Single request preview. No monthly recommendation.'],
@@ -68,6 +68,7 @@ test('embedded review pins a passage, collects one request and locks the screen 
         }
       case 'start':
         settings = input.settings
+        if (!settings.single) snapshot = { ...sample, tickets: sample.tickets.slice(88, 91) }
         return { collection: 'batch', done: 1, total: 1, gaps: [], settings, snapshot }
       case 'save':
         saved = input
@@ -143,6 +144,27 @@ test('embedded review pins a passage, collects one request and locks the screen 
     scope: { project: 'HELP', support: ['agent'] },
   })
   expect(saved?.scenarios).toHaveLength(1)
+  await app.getByRole('button', { name: 'Contract', exact: true }).click()
+  await app.getByRole('button', { name: 'Reuse mapping' }).click()
+  await expect(app.getByLabel('Customer name')).toHaveValue('Northwind')
+  await expect(app.getByLabel('Single request preview')).toHaveValue('')
+  await app.getByRole('button', { name: 'Preview matching requests' }).click()
+  await expect(app.getByText(/no rule for Integrations/)).toBeVisible()
+  await expect(app.getByRole('button', { name: 'Run comparison' })).toBeDisabled()
+  await expect(app.getByLabel('I verified')).toBeDisabled()
+  const extra = app.getByLabel('Integrations response minutes').first()
+  await expect(extra).toHaveValue('')
+  await extra.fill('240')
+  await app.getByLabel('I verified').check()
+  await app.getByRole('button', { name: 'Run comparison' }).click()
+  await expect(app.getByRole('button', { name: 'Ask Tzu' })).toBeVisible()
+  expect(saved?.scenarios[0]).toMatchObject({
+    label: 'Manual baseline',
+    limits: [
+      { service: 'Core', minutes: 120 },
+      { service: 'Integrations', minutes: 240 },
+    ],
+  })
   await app.getByRole('button', { name: 'Ask Tzu' }).click()
   await app.getByRole('button', { name: 'What changed?' }).click()
   await expect(app.getByText('Access unavailable')).toBeVisible()

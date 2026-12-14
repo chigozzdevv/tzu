@@ -252,6 +252,21 @@ it('requires a backend principal even when the browser supplies an account', asy
     }),
   ).toMatchObject({ ok: false, code: 'forbidden' })
 })
+it('requires a decision on every known service before saving any scenario', async () => {
+  const { input } = await fixture()
+  const missing = { ...current, limits: [{ service: 'Other', minutes: 120 }] }
+  for (const scenarios of [[missing], [draft, missing], [missing, draft]]) {
+    expect(await invoke('save', { ...input, scenarios })).toMatchObject({
+      ok: false,
+      code: 'invalid',
+      message: expect.stringContaining('explicitly exclude'),
+    })
+  }
+  const limits = [...missing.limits, { service: 'Core', minutes: null }]
+  const saved = await ok('save', { ...input, scenarios: [{ ...missing, limits }] })
+  const result = await ok('result', { review: input.review, run: saved.id })
+  expect(result?.results[0]?.rows[0]?.status).toBe('excluded')
+})
 it('travels from page to verified results to one private report on retry', async () => {
   const { review, run, input } = await fixture()
   const ready = await ok('result', { review, run })

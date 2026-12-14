@@ -29,6 +29,7 @@ export function TermCard({ value, onEdit, reset }: Props) {
                     type="number"
                     min="1"
                     max="525600"
+                    required
                     value={l.minutes || ''}
                     onChange={(e) => onEdit(changeLimit(value, l.service, Number(e.target.value)))}
                   />
@@ -62,6 +63,7 @@ export function TermCard({ value, onEdit, reset }: Props) {
               aria-label="Monthly target percent"
               type="number"
               step="0.01"
+              required
               min="0"
               max="100"
               value={value.target / 100}

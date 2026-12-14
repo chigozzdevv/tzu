@@ -4,9 +4,11 @@ import type { Terms, Ticket, Verdict } from '@/engine/types'
 export function firstReply(ticket: Ticket, terms: Terms, cutoff: number, zone: string): Verdict {
   const { id, created, service } = ticket
   const month = monthAt(created, zone)
-  const rule = terms.limits.find((x) => x.service === service)
-  if (!rule || ticket.uncertainCustomer)
+  if (!service || ticket.uncertainCustomer)
     return { id, month, status: 'scope', reason: 'Customer or service at creation is unverified.' }
+  const rule = terms.limits.find((x) => x.service === service)
+  if (!rule)
+    return { id, month, status: 'scope', reason: 'These terms have no rule for this service.' }
   if (rule.minutes === null)
     return { id, month, status: 'excluded', reason: 'This service is explicitly excluded.' }
   const deadline = created + rule.minutes * 60000

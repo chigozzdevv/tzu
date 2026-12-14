@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { missingServices, servicesIn } from '@/engine/coverage'
 import type { Snapshot, Terms } from '@/engine/types'
 import type { Configuration, Source } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
@@ -17,9 +18,8 @@ type Props = {
 }
 export function Rules({ client, review, snapshot, source, settings, previous, reset }: Props) {
   const clause = source.passages.find((p) => p.id === settings.passage)
-  const services = [
-    ...new Set(snapshot.tickets.flatMap((t) => (t.service ? [t.service] : []))),
-  ].sort()
+  const services = servicesIn(snapshot)
+  const added = previous ? missingServices(services, previous) : []
   const [using, enable] = useState(!!previous)
   const [proposal, setProposal] = useState<Terms>(() => ({
     label: clause ? 'Proposed terms' : 'Manual scenario',
@@ -30,12 +30,20 @@ export function Rules({ client, review, snapshot, source, settings, previous, re
     settings.effective && previous
       ? previous
       : previous
-        ? { ...previous, label: 'Previous terms' }
+        ? {
+            ...previous,
+            label: added.length ? 'Manual baseline' : 'Previous terms',
+            // Empty numeric inputs require an explicit deadline or exclusion.
+            limits: [...previous.limits, ...added.map((service) => ({ service, minutes: 0 }))],
+          }
         : { ...proposal, label: 'Manual baseline' },
   )
   const { task, error, busy } = useActivity()
   const unknown = snapshot.tickets.filter((t) => !t.service || t.uncertainCustomer).length
   const blocked = services.length === 0 || services.length > 20
+  const locked =
+    using && (baseline.limits.length > 20 || (!!settings.effective && added.length > 0))
+  const incomplete = using && baseline.limits.some((limit) => limit.minutes === 0)
   return (
     <section className="tc-card">
       <div className="tc-row">
@@ -73,6 +81,7 @@ export function Rules({ client, review, snapshot, source, settings, previous, re
           <form
             onSubmit={(e) => {
               e.preventDefault()
+              if (locked || incomplete) return
               task(() =>
                 saveRun(client, review, snapshot.id, using ? [baseline, proposal] : [proposal]),
               )
@@ -93,18 +102,35 @@ export function Rules({ client, review, snapshot, source, settings, previous, re
                 before running.
               </p>
             )}
+            {using && added.length > 0 && (
+              <p role="status">
+                The saved terms have no rule for {added.join(', ')}.{' '}
+                {settings.effective
+                  ? 'Effective terms are fixed. Use Reuse mapping to test a separate baseline.'
+                  : locked
+                    ? 'This comparison exceeds 20 services. Narrow the window or start a new baseline.'
+                    : 'Enter a baseline deadline for each new service or clear Cover to explicitly exclude it.'}
+              </p>
+            )}
             <div className="tc-two">
               {using && (
-                <TermCard value={baseline} onEdit={settings.effective ? undefined : setBaseline} />
+                <TermCard
+                  value={baseline}
+                  onEdit={
+                    settings.effective
+                      ? undefined
+                      : (next) => setBaseline({ ...next, label: 'Manual baseline' })
+                  }
+                />
               )}
               <TermCard value={proposal} onEdit={setProposal} />
             </div>
             <label className="tc-check">
-              <input type="checkbox" required />I verified the customer, coverage, public support
-              authors, targets and 24/7 clock.
+              <input type="checkbox" required disabled={locked || incomplete} />I verified the
+              customer, coverage, public support authors, targets and 24/7 clock.
             </label>
             <div>
-              <button type="submit" className="tc-primary" disabled={busy}>
+              <button type="submit" className="tc-primary" disabled={busy || locked || incomplete}>
                 {busy ? 'Saving…' : using ? 'Run comparison' : 'Run proposal'}
               </button>
             </div>

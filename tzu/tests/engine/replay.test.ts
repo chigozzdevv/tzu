@@ -43,6 +43,10 @@ describe('First verified reply', () => {
   })
   it('distinguishes unknown coverage from an explicit exclusion', () => {
     expect(run({ ...original, service: null }).status).toBe('scope')
+    expect(run({ ...original, service: 'Additional service' })).toMatchObject({
+      status: 'scope',
+      reason: 'These terms have no rule for this service.',
+    })
     expect(run({ ...original, uncertainCustomer: true }).status).toBe('scope')
     expect(firstReply(ticketAt(91), draft, sample.cutoff, sample.zone).status).toBe('excluded')
   })

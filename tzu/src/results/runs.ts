@@ -1,10 +1,11 @@
 import { Queue } from '@forge/events'
 import { kvs } from '@forge/kvs'
+import { missingServices, servicesIn } from '@/engine/coverage'
 import { engineVersion } from '@/engine/replay'
 import type { Job } from '@/jobs/replay'
 import { calculate } from '@/jobs/replay'
 import { access, verifyTickets } from '@/server/access'
-import { denied, expired } from '@/server/errors'
+import { denied, expired, ReviewError } from '@/server/errors'
 import type { Evidence, Input, Ready } from '@/shared/invoke'
 import type { Analysis } from '@/shared/review'
 import { digest } from '@/storage/digest'
@@ -17,6 +18,12 @@ export async function save(actor: string, { review, snapshot, scenarios }: Input
   if (evidence.review !== review || evidence.snapshot.id !== snapshot) denied()
   await verifyRule(review, evidence.settings, scenarios[0])
   await verifyTickets(evidence.snapshot.tickets)
+  const services = servicesIn(evidence.snapshot)
+  if (scenarios.some((terms) => missingServices(services, terms).length)) {
+    throw new ReviewError(
+      'Set a deadline or explicitly exclude each known service in every scenario.',
+    )
+  }
   const expires = Math.min(evidence.expires, ref.expires)
   if (expires <= Date.now()) expired()
   const source = {
