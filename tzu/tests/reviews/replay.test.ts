@@ -804,7 +804,6 @@ it('decodes structured and JSON encoded responses without parsing document strin
 })
 const reading = {
   summary: 'Support response terms',
-  project: 'HELP',
   terms: [
     {
       passage: 'p1',
@@ -827,9 +826,9 @@ const brief = {
 it('presents supported AI terms, maps actual services and saves a reviewed report with advice', async () => {
   vi.stubEnv('TZU_AI', 'development')
   const { review, run, input } = await fixture()
-  mockTool('read_contract', JSON.stringify(reading) as unknown as object)
-  expect(await ok('interpret', { review, offset: 0 })).toMatchObject({ reading })
-  expect(await ok('interpret', { review, offset: 0 })).toMatchObject({ reading })
+  mockTool('read_contract', JSON.stringify({ ...reading, project: 'HELP' }) as unknown as object)
+  expect((await ok('interpret', { review, offset: 0 })).reading).toEqual(reading)
+  expect((await ok('interpret', { review, offset: 0 })).reading).toEqual(reading)
   expect(chat).toHaveBeenCalledTimes(1)
   expect(vi.mocked(chat).mock.calls[0]?.[0].model).toBe('claude-haiku-5-5')
   const row = { service: 'Core', minutes: 120, passage: 'p1', reason: 'All requests.' }

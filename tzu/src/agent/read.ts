@@ -101,13 +101,17 @@ export function grounded(value: Reading, passages: Passage[], projects: Project[
       verified.question = 'Confirm the deadline before testing this clause.'
     return verified
   })
+  // A model can guess a plausible project unrelated to the agreement. Only
+  // preselect an unambiguous key the owner can access and the text actually names.
+  const keys = new Set(passages.flatMap((p) => p.text.match(/\b[A-Z][A-Z0-9_]{1,29}\b/g) ?? []))
+  const named = projects.filter((p) => keys.has(p.key))
   return {
     summary: value.summary,
     terms,
     ...(value.customer && source.includes(text(value.customer))
       ? { customer: value.customer }
       : {}),
-    ...(projects.some((p) => p.key === value.project) ? { project: value.project } : {}),
+    ...(named.length === 1 && named[0]?.key === value.project ? { project: value.project } : {}),
   }
 }
 
@@ -134,7 +138,7 @@ export async function interpretSource(
       review,
       expires: ref.expires,
       tool: 'read_contract',
-      task: 'Identify explicit commitments in this section. Return an empty terms list for a status page or unrelated material. Separate service deadlines, resolutions, payment schedules, delivery and other obligations. Quote each exactly, including conditions and exclusions. Include the passage ID. Minutes are whole minutes; target is monthly percentage in basis points. Use working only for business hours. Never invent amounts, dates, coverage or current terms. Flag exceptions, incomplete clocks or conflicts in question. Suggest a project key only from plausible matches. Summarize scope in one sentence.',
+      task: 'Identify explicit commitments in this section. Return an empty terms list for a status page or unrelated material. Separate service deadlines, resolutions, payment schedules, delivery and other obligations. Quote each exactly, including conditions and exclusions. Include the passage ID. Minutes are whole minutes; target is monthly percentage in basis points. Use working only for business hours. Never invent amounts, dates, coverage or current terms. Flag exceptions, incomplete clocks or conflicts in question. Only suggest a project when its exact uppercase key appears in the text. Summarize scope in one sentence.',
       facts: {
         projects: projects.map((p) => [p.key, p.name.slice(0, 60)]),
         passages: passages.map((p) => [p.id, p.text]),

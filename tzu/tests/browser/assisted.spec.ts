@@ -10,7 +10,7 @@ test('trace a quoted commitment through nine service types into the late replies
   const review = 'c'.repeat(30)
   const run = 'd'.repeat(30)
   const expires = Date.now() + 600000
-  const quote = 'For Juniper, all requests receive a first reply within two hours.'
+  const quote = 'For Juniper, all requests in HELP receive a first reply within two hours.'
   const source = {
     title: 'Juniper agreement',
     id: 'direct',
