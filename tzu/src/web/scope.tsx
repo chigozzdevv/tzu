@@ -40,7 +40,8 @@ export function ScopeForm({
     source,
     review: { id: review },
   } = data
-  const prev = prior?.analysis.settings
+  const [edited, remember] = useState<Configuration>()
+  const prev = edited ?? prior?.analysis.settings
   const key = 'tzu.cursor.' + review + (rule?.id ?? '')
   const [cursor, save] = useState(() => position(key))
   const [progress, setProgress] = useState<Progress>()
@@ -77,6 +78,13 @@ export function ScopeForm({
   const clause = source.passages.find((p) => p.id === passage)
   const effective = prior?.decisions.filter((d) => d.status === 'active').at(-1)
   function reset() {
+    const saved = progress?.settings
+    if (saved) {
+      remember(saved)
+      select(saved.passage)
+      setField(saved.scope.customerField)
+      setService(saved.scope.serviceField)
+    }
     save('')
     position(key, '')
     setProgress(undefined)
@@ -291,7 +299,7 @@ export function ScopeForm({
           </label>
           <label>
             Single request preview
-            <input name="single" placeholder="Optional · HELP-12" />
+            <input name="single" placeholder="Optional · HELP-12" defaultValue={edited?.single} />
           </label>
         </div>
         <label>
