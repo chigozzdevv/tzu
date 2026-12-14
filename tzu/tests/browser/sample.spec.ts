@@ -1,81 +1,148 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
+import { strToU8, zipSync } from 'fflate'
+import { jsPDF } from 'jspdf'
 
-test('trace the exclusions and new misses back to events', async ({ page }, info) => {
-  await page.goto('/')
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+async function renewal(page: Page) {
+  await page.goto('/sample')
+  await button(page, 'Northwind renewal').click()
+  await expect(page.getByRole('heading', { name: 'Hold off on signing' })).toBeVisible()
+}
+
+test('follow lost coverage into Jira and switch to the underlying late requests', async ({
+  page,
+}) => {
+  await renewal(page)
+  await expect(page.getByRole('img', { name: 'Tzu' })).toBeVisible()
   await expect(page.getByText('97.8%', { exact: true })).toBeVisible()
-  const logo = page.getByRole('img', { name: 'Tzu Contracts' })
-  await expect(logo).toBeVisible()
-  await expect
-    .poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
-    .toBeGreaterThan(0)
-  await page.screenshot({ path: info.outputPath('desktop.png'), fullPage: true })
-  await page.getByRole('button', { name: 'Draft, 10 Excluded' }).click()
-  await expect(page.getByRole('heading', { name: 'Requests (10)' })).toBeVisible()
-  await page.getByRole('button', { name: 'Comparison', exact: true }).click()
-  await page.getByRole('button', { name: /2 New misses/ }).click()
-  await expect(page.getByText('Late by 1h 0m')).toBeVisible()
-  await expect(page.getByText('Internal note · Ignored')).toBeVisible()
-  await expect(page.getByText('Public support reply · Counted')).toBeVisible()
-  await page.getByRole('button', { name: 'HELP-90' }).click()
-  await expect(page.getByRole('heading', { name: 'HELP-90' })).toBeVisible()
+  await expect(page.getByText(/4-hour deadline.*93%/)).toBeVisible()
+  await button(page, 'Excluded').click()
+  await expect(page.getByRole('heading', { name: /HELP-91 · Excluded/ })).toBeVisible()
+  await button(page, 'Next tickets').click()
+  await expect(page.getByRole('heading', { name: /HELP-95/ })).toBeVisible()
+  await page.getByLabel('Request outcome').selectOption('missed')
+  await expect(page.getByLabel('Find ticket')).toHaveValue('')
+  await expect(page.getByRole('heading', { name: /HELP-89.*late/ })).toBeVisible()
+  await expect(page.getByText('Internal note', { exact: true })).toBeVisible()
+  await expect(page.getByText('Public support reply', { exact: true })).toBeVisible()
+  await page.getByLabel('Find ticket').fill('HELP-90')
+  await expect(page.getByRole('heading', { name: /HELP-90/ })).toBeVisible()
 })
-test('rerun held coverage, choose counteroffer and export the saved facts', async ({
+
+test('recalculate, decide, save a PDF, then separately confirm activation and manage alerts', async ({
   page,
 }, info) => {
-  await page.goto('/')
-  await page.getByLabel('Cover Integrations').check()
-  await expect(page.getByText(/Previous run ·/)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Reports' })).toBeDisabled()
-  await page.getByRole('button', { name: 'Run comparison' }).click()
-  await expect(page.getByText('93.0%')).toBeVisible()
-  await page.locator('summary').filter({ hasText: 'Find a counteroffer' }).click()
-  await expect(page.getByText(/3 hr for Core is the fastest/)).toBeVisible()
-  await page.getByRole('button', { name: 'Use counteroffer' }).click()
-  await page.getByRole('button', { name: 'Run comparison' }).click()
-  await expect(page.getByText('95.0%', { exact: true })).toHaveCount(2)
-  await page.getByRole('button', { name: 'Decision', exact: true }).click()
-  await page.getByLabel('Reason').fill('Keep both services covered.')
-  await page.getByRole('button', { name: 'Save decision' }).click()
-  await expect(page.getByText(/Request changes · Counteroffer/)).toBeVisible()
-  await page.getByRole('button', { name: 'Reports' }).click()
-  await page.getByRole('button', { name: 'Generate report' }).click()
-  await expect(page.getByText(/Counteroffer · 95 \/ 100 on time/)).toBeVisible()
+  await renewal(page)
+  await button(page, 'Edit counteroffer').click()
+  await button(page, 'Decrease Core deadline').click()
+  await expect(page.getByText(/93% on time/)).toBeVisible()
+  await button(page, 'Increase Core deadline').click()
+  await expect(page.getByText(/95% on time/)).toBeVisible()
+  await button(page, 'Save counteroffer').click()
+  await page.getByLabel(/Reason/).fill('Keep both services covered.')
+  await page.getByRole('switch').click()
+  await button(page, 'Record decision').click()
+  await expect(button(page, 'Mark as active')).toBeVisible()
+  await page.getByRole('tab', { name: 'Report' }).click()
+  await button(page, 'Save report').click()
+  await expect(button(page, 'Export PDF')).toBeVisible()
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Export PDF' }).click()
+  await button(page, 'Export PDF').click()
   const file = info.outputPath('brief.pdf')
   await (await download).saveAs(file)
   expect((await readFile(file)).toString('ascii', 0, 5)).toBe('%PDF-')
+  await page.getByRole('tab', { name: 'Decision' }).click()
+  await button(page, 'Mark as active').click()
+  await button(page, 'Confirm active terms').click()
+  await button(page, 'Alerts').click()
+  await expect(page.getByRole('switch')).toBeChecked()
+  await page.getByRole('switch').click()
+  await page.getByRole('button', { name: /Save/ }).click()
+  await button(page, 'Alerts').click()
+  await expect(page.getByRole('switch')).not.toBeChecked()
 })
-test('chat only stages a named deadline for the intended covered service', async ({ page }) => {
+
+test('a blank workspace preserves typed terms across inbox and reads TXT, DOCX and PDF on device', async ({
+  page,
+}) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Ask Tzu' }).click()
-  async function ask(prompt: string) {
-    await page.getByLabel('Ask about this run').fill(prompt)
-    await page.getByRole('button', { name: 'Ask', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'No contracts yet' })).toBeVisible()
+  await button(page, 'New review').click()
+  await page.getByLabel('Contract or clause').fill('Milestone delivery')
+  await button(page, 'Inbox').click()
+  await expect(page.getByRole('heading', { name: 'No alerts yet' })).toBeVisible()
+  await button(page, 'Back').click()
+  await expect(page.getByLabel('Contract or clause')).toHaveValue('Milestone delivery')
+  const pdf = new jsPDF()
+  pdf.text('Delivery includes inspection.', 15, 15)
+  const xml =
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Collection at reception.</w:t></w:r></w:p></w:body></w:document>'
+  await page.getByLabel('Contract files').setInputFiles([
+    { name: 'due.txt', mimeType: 'text/plain', buffer: Buffer.from('Notify the recipients.') },
+    {
+      name: 'terms.docx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      buffer: Buffer.from(zipSync({ 'word/document.xml': strToU8(xml) })),
+    },
+    {
+      name: 'schedule.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from(pdf.output('arraybuffer')),
+    },
+  ])
+  await expect(button(page, 'Remove schedule.pdf')).toBeVisible()
+  await button(page, 'Continue').click()
+  const terms = page.locator('details.passages')
+  await terms.locator('summary').click()
+  for (const text of [
+    'Notify the recipients.',
+    'Collection at reception.',
+    'Delivery includes inspection.',
+    'Milestone delivery',
+  ])
+    await expect(terms).toContainText(text)
+})
+
+test('map a lease, compare its cost and keep the saved decision on the dashboard', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await button(page, 'New review').click()
+  await page
+    .getByLabel('Contract or clause')
+    .fill('Office lease. Rent is USD 500 per month for a year.')
+  await button(page, 'Continue').click()
+  await button(page, 'Review payments or delivery').click()
+  await page.getByLabel('Currency').fill('USD')
+  await page.getByLabel('Term in months').fill('12')
+  await page.locator('[name="Proposal-amount"]').fill('500')
+  await page.locator('[name="Proposal-due"]').fill('2027-01-01')
+  await button(page, 'Review impact').click()
+  await expect(page.getByRole('heading', { name: /6,000/ })).toBeVisible()
+  await page.getByRole('tab', { name: 'Counteroffer' }).click()
+  await page.getByLabel('Monthly rent').fill('450')
+  await button(page, 'Save counteroffer').click()
+  await button(page, 'Record decision').click()
+  await expect(page.getByText(/450.*12 months/)).toBeVisible()
+  await button(page, 'Tzu home').click()
+  await button(page, 'Office lease').click()
+  await page.getByRole('tab', { name: 'Decision' }).click()
+  await expect(button(page, 'Mark as active')).toBeVisible()
+})
+
+test('mobile inbox, home and all five review tabs fit a narrow viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 810 })
+  await renewal(page)
+  for (const name of ['Impact', 'Evidence', 'Counteroffer', 'Decision', 'Report']) {
+    await page.getByRole('tab', { name }).click()
+    await expect(page.getByRole('tabpanel', { name })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   }
-  await ask('Try 3h for Integrations')
-  await expect(page.getByText(/Integrations is excluded/)).toBeVisible()
-  await page.getByLabel('Cover Integrations').check()
-  await ask('Try 3h')
-  await expect(page.getByText(/Name one covered service/)).toBeVisible()
-  await ask('Try 3h for Integrations')
-  await expect(page.getByLabel('Integrations response minutes')).toHaveValue('180')
-  await expect(page.getByLabel('Core response minutes')).toHaveValue('120')
-  await expect(page.getByText(/Previous run ·/)).toBeVisible()
-})
-test('mobile chat navigates within one saved sample', async ({ page }, info) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Northwind renewal' })).toBeVisible()
-  await page.screenshot({ path: info.outputPath('mobile.png'), fullPage: true })
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-  await page.getByRole('button', { name: 'Ask Tzu' }).click()
-  await page.getByLabel('Ask about this run').fill('Why did HELP-89 miss?')
-  await page.getByRole('button', { name: 'Ask', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'HELP-89' })).toBeVisible()
-  await page.getByLabel('Ask about this run').fill('Show a table')
-  await page.getByRole('button', { name: 'Ask', exact: true }).click()
-  await expect(page.getByRole('cell', { name: /88 \/ 90/ })).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await button(page, 'Inbox, 2 unread').click()
+  await button(page, 'Mark all as read').click()
+  await button(page, 'Unread').click()
+  await expect(page.getByText('No unread alerts')).toBeVisible()
+  await button(page, 'Back').click()
+  await expect(page.getByRole('tab', { name: 'Report' })).toHaveAttribute('aria-selected', 'true')
 })

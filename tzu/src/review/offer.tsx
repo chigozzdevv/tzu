@@ -1,0 +1,285 @@
+import { ArrowRight, Copy, Minus, Plus } from 'lucide-react'
+import { useState } from 'react'
+import { changeLimit } from '@/engine/optimize'
+import type { Run, Snapshot, Terms } from '@/engine/types'
+import type { Inspect } from '@/review/impact'
+import { margin, percent, selectedMonth, time } from '@/review/summary'
+import { useActivity } from '@/ui/activity'
+import { metricName, wording } from '@/ui/format'
+
+export function RevisedClause({ text, original }: { text: string; original: string }) {
+  const [compare, toggle] = useState(false)
+  const { task, note, setNote, error } = useActivity()
+  return (
+    <div className="clause">
+      <div className="tc-row">
+        <h3>Revised clause</h3>
+        <div className="tc-actions">
+          <button
+            type="button"
+            className="bare"
+            aria-expanded={compare}
+            onClick={() => toggle(!compare)}
+          >
+            {compare ? 'Hide original' : 'Compare'}
+          </button>
+          <button
+            type="button"
+            className="bare"
+            onClick={() =>
+              task(async () => {
+                await navigator.clipboard.writeText(text)
+                setNote('Copied')
+                window.setTimeout(() => setNote(''), 1800)
+              })
+            }
+          >
+            <Copy size={14} />
+            {note || 'Copy'}
+          </button>
+        </div>
+      </div>
+      <p>{text}</p>
+      {compare && (
+        <div className="tc-record">
+          <h3>Proposed clause</h3>
+          <p>{original}</p>
+        </div>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  )
+}
+function Deadline({
+  minutes,
+  service,
+  edit,
+  canExclude,
+  max,
+}: {
+  minutes: number | null
+  service: string
+  edit: (n: number | null) => void
+  canExclude: boolean
+  max: number
+}) {
+  const [raw, set] = useState<string>()
+  const unit = minutes && minutes % 60 ? 1 : 60
+  const step = unit === 60 ? 60 : 15
+  if (!minutes)
+    return (
+      <button type="button" className="tc-link" onClick={() => edit(Math.min(240, max))}>
+        Include
+      </button>
+    )
+  function commit() {
+    const value = Number(raw) * unit
+    if (Number.isInteger(value) && value >= 1 && value <= max) edit(value)
+    set(undefined)
+  }
+  return (
+    <div className="step">
+      <button
+        type="button"
+        className="bare"
+        aria-label={'Decrease ' + service + ' deadline'}
+        disabled={minutes <= step && !canExclude}
+        onClick={() => edit(minutes <= step ? null : minutes - step)}
+      >
+        <Minus size={14} />
+      </button>
+      <label>
+        <input
+          aria-label={service + ' deadline in ' + (unit === 1 ? 'minutes' : 'hours')}
+          inputMode="decimal"
+          value={raw ?? minutes / unit}
+          onChange={(e) => set(e.target.value)}
+          onFocus={(e) => e.target.select()}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur()
+          }}
+          style={{ width: Math.max(1.3, String(raw ?? minutes / unit).length + 0.3) + 'ch' }}
+        />
+        {unit === 1 ? 'm' : 'h'}
+      </label>
+      <button
+        type="button"
+        className="bare"
+        aria-label={'Increase ' + service + ' deadline'}
+        disabled={minutes + step > max}
+        onClick={() => edit(minutes + step)}
+      >
+        <Plus size={14} />
+      </button>
+    </div>
+  )
+}
+export function Offer({
+  snapshot,
+  runs,
+  month,
+  inspect,
+  update,
+  commit,
+  original,
+  locked,
+  busy,
+  suggestion,
+}: {
+  snapshot: Snapshot
+  runs: Run[]
+  month: string
+  inspect: Inspect
+  update: (terms: Terms) => void
+  commit: () => void
+  original: string
+  locked: boolean
+  busy: boolean
+  suggestion?: Terms
+}) {
+  const offer = runs.at(-1) as Run
+  const proposal = runs.at(-2) as Run
+  const t = offer.terms
+  const m = selectedMonth(offer, month)
+  const rows = offer.rows.filter((row) => row.month === month)
+  const tickets = new Map(snapshot.tickets.map((ticket) => [ticket.id, ticket]))
+  const cap = t.calendar ? 60 * (t.calendar.end - t.calendar.start) : 525600
+  const canExclude = t.limits.filter((l) => l.minutes).length > 1
+  const evidence = (group: 'met' | 'missed') => inspect(runs.length - 1, group)
+  return (
+    <>
+      <div className="offer-top">
+        <div aria-live="polite">
+          <h2>
+            <strong>{percent(m.rate)}</strong> on time
+          </h2>
+          <p>{margin(m, t.target)}</p>
+        </div>
+        <div className="distribution" aria-hidden="true">
+          {rows.map((row) => (
+            <span key={row.id} className={row.status} />
+          ))}
+        </div>
+        <div className="legend">
+          <button type="button" className="bare" disabled={!m.met} onClick={() => evidence('met')}>
+            {m.met} on time
+          </button>
+          <button
+            type="button"
+            className="bare"
+            disabled={!m.missed}
+            onClick={() => evidence('missed')}
+          >
+            {m.missed} late
+          </button>
+          {!!m.excluded && (
+            <button
+              type="button"
+              className="bare"
+              onClick={() => inspect(runs.length - 1, 'excluded')}
+            >
+              {m.excluded} excluded
+            </button>
+          )}
+        </div>
+      </div>
+      <table className="deadlines">
+        <thead>
+          <tr>
+            <th>{metricName(t)}</th>
+            <th>Proposal</th>
+            <th>Counteroffer</th>
+            <th>On time</th>
+          </tr>
+        </thead>
+        <tbody>
+          {t.limits.map((l) => {
+            const list = rows.filter((v) => tickets.get(v.id)?.service === l.service)
+            const success = list.filter((v) => v.status === 'met').length
+            const seen = success + list.filter((v) => v.status === 'missed').length
+            const before = proposal.terms.limits.find((x) => x.service === l.service)?.minutes
+            return (
+              <tr key={l.service}>
+                <th>{l.service}</th>
+                <td data-limit={before || undefined}>{time(before, true)}</td>
+                <td>
+                  {locked ? (
+                    time(l.minutes, true)
+                  ) : (
+                    <Deadline
+                      service={l.service}
+                      minutes={l.minutes}
+                      max={cap}
+                      canExclude={canExclude}
+                      edit={(minutes) => update(changeLimit(t, l.service, minutes))}
+                    />
+                  )}
+                </td>
+                <td>
+                  <button
+                    className="bare"
+                    type="button"
+                    disabled={!list.length}
+                    onClick={() => inspect(runs.length - 1, 'all', l.service)}
+                  >
+                    {l.minutes ? success + ' / ' + seen : '—'}
+                  </button>
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      {!locked && (
+        <details className="adjust">
+          <summary>Coverage and target</summary>
+          <div className="tc-fields">
+            {t.limits.map((l) => (
+              <label key={l.service} className="tc-check">
+                <input
+                  type="checkbox"
+                  checked={!!l.minutes}
+                  disabled={!!l.minutes && !canExclude}
+                  onChange={(e) =>
+                    update(changeLimit(t, l.service, e.target.checked ? Math.min(cap, 240) : null))
+                  }
+                />
+                {l.service}
+              </label>
+            ))}
+            <label>
+              Monthly target (%)
+              <input
+                type="number"
+                step=".01"
+                min={0}
+                max={100}
+                defaultValue={t.target / 100}
+                onBlur={(e) => {
+                  if (e.target.value && e.target.checkValidity()) {
+                    const { staffing: _, ...terms } = t
+                    if (Math.round(Number(e.target.value) * 100) !== t.target)
+                      update({ ...terms, target: Math.round(Number(e.target.value) * 100) })
+                  } else e.target.value = String(t.target / 100)
+                }}
+              />
+            </label>
+          </div>
+        </details>
+      )}
+      <RevisedClause text={wording(t)} original={original} />
+      <div className="actions">
+        {!locked && suggestion && (
+          <button className="tc-link" type="button" onClick={() => update(suggestion)}>
+            Restore suggested terms
+          </button>
+        )}
+        <button type="button" className="tc-primary" disabled={busy} onClick={commit}>
+          {locked ? 'View decision' : 'Save counteroffer'}
+          <ArrowRight size={16} />
+        </button>
+      </div>
+    </>
+  )
+}

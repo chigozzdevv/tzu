@@ -1,0 +1,202 @@
+.desk .evidence-top {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 182px 165px;
+  gap: 12px;
+  margin-bottom: 21px;
+}
+.desk .evidence-top span {
+  color: var(--sub);
+  font-size: 13px;
+}
+.desk .evidence-top select {
+  border-color: var(--line);
+  font-size: 13px;
+  min-height: 39px;
+  font-weight: 560;
+}
+.desk .proof-grid {
+  display: grid;
+  grid-template-columns: 37% minmax(0, 1fr);
+  gap: clamp(15px, 4cqw, 40px);
+}
+.desk .ticket-list {
+  display: grid;
+  gap: 2px;
+}
+.desk button.ticket {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  padding: 12px;
+  border-radius: 9px;
+  min-height: 60px;
+  font-size: 14px;
+}
+.desk button.ticket[aria-pressed="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+  color: var(--accent);
+}
+.desk button.ticket:enabled:hover {
+  background: var(--shade);
+}
+.desk .ticket small {
+  margin-top: 3px;
+}
+.desk .ticket b {
+  font-weight: 560;
+}
+.desk .timeline {
+  border-left: 1px solid var(--line);
+  padding: 6px 0 5px 24px;
+}
+.desk .timeline h3 {
+  font-size: 18px;
+}
+.desk .timeline small {
+  margin-top: 5px;
+}
+.desk .timeline ol {
+  list-style: none;
+  padding-left: 4px;
+  margin-top: 20px;
+}
+.desk .timeline li {
+  display: flex;
+  position: relative;
+  padding-left: 17px;
+  gap: 12px;
+  font-size: 13px;
+}
+.desk .timeline li:not(:last-child) {
+  border-left: 1px solid var(--line);
+  padding-bottom: 17px;
+}
+.desk .timeline li:before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 6px;
+  width: 7px;
+  height: 7px;
+  background: #a0a1aa;
+  border-radius: 50%;
+}
+.desk .timeline li.counted:before {
+  background: var(--accent);
+}
+.desk .timeline li.deadline {
+  color: #964014;
+  font-weight: 590;
+}
+.desk .timeline time {
+  flex: none;
+  width: 66px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.desk .paging {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.desk .paging .bare {
+  width: 36px;
+  height: 36px;
+}
+.desk .mail-actions {
+  padding-bottom: 9px;
+}
+.desk .mail-actions .bare {
+  padding: 9px 13px;
+  color: var(--sub);
+}
+.desk .mail-actions .bare[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 9px;
+}
+.desk .mail-item.bare {
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 18px 4px;
+  gap: 12px;
+  font-size: 14px;
+}
+.desk .mail-item.bare:hover {
+  background: var(--shade);
+}
+.desk .mail-item span {
+  padding-left: 18px;
+  position: relative;
+}
+.desk .mail-item small {
+  margin-top: 4px;
+}
+.desk .mail-item > small {
+  white-space: nowrap;
+  align-self: flex-start;
+}
+.desk .mail-item.unread span:before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+@container (max-width: 630px) {
+  .desk .proof-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .desk .evidence-top {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 13px;
+  }
+  .desk .evidence-top > div:first-child {
+    grid-column: span 2;
+    font-size: 13px;
+  }
+  .desk .timeline {
+    padding: 14px 0 5px;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  .desk .ticket-list {
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .desk .ticket.bare {
+    font-size: 12px;
+    padding: 10px 8px;
+    gap: 4px;
+  }
+  .desk .ticket b {
+    font-size: 11.5px;
+  }
+  .desk .timeline li {
+    font-size: 12px;
+  }
+  .desk .paging {
+    margin: 0;
+  }
+  .desk .paging .bare {
+    width: 44px;
+    height: 44px;
+  }
+  .desk .evidence-top .search {
+    padding-inline: 9px;
+  }
+}

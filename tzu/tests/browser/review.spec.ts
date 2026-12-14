@@ -39,6 +39,8 @@ test('embedded review pins a passage, collects one request and locks the screen 
     switch (method) {
       case 'welcome':
         return { jira: true, installation: 'local', recent: [] }
+      case 'find':
+        return [source]
       case 'preview':
         return source
       case 'create':
@@ -88,7 +90,7 @@ test('embedded review pins a passage, collects one request and locks the screen 
             scenarios: saved?.scenarios,
           },
         }
-      case 'chat':
+      case 'report':
         revoked = true
         return { denied: true }
       default:
@@ -115,10 +117,14 @@ test('embedded review pins a passage, collects one request and locks the screen 
   )
   await page.goto('/frame')
   const app = page.frameLocator('iframe')
-  await app.getByLabel('Page title or ID').fill('42')
-  await app.getByRole('button', { name: 'Search' }).click()
-  await app.getByRole('button', { name: 'Start private review' }).click()
-  await expect(app.getByText('Published page 42 · pinned v7')).toBeVisible()
+  await app.getByRole('button', { name: 'New review' }).click()
+  await app.getByRole('button', { name: 'Upload', exact: true }).click()
+  await app.getByRole('button', { name: 'Import from Confluence' }).click()
+  await app.getByLabel('Page title or link').fill('42')
+  await app.getByRole('button', { name: /Private agreement/ }).click()
+  await app.getByRole('button', { name: 'Continue' }).click()
+  await expect(app.getByRole('heading', { name: 'Private agreement' })).toBeVisible()
+  await app.getByRole('button', { name: 'Test service levels' }).click()
   await app.getByLabel('Confirmed source').selectOption('p1')
   await app.getByText('Check access to a service request').click()
   await app.getByLabel('Request key to check').fill('HELP')
@@ -143,14 +149,14 @@ test('embedded review pins a passage, collects one request and locks the screen 
   await app.getByRole('button', { name: 'Preview matching requests' }).click()
   await app.getByLabel('I verified').check()
   await app.getByRole('button', { name: 'Run proposal' }).click()
-  await expect(app.getByText('Provisional', { exact: true })).toBeVisible()
+  await expect(app.getByText(/Provisional results/)).toBeVisible()
   expect(settings).toMatchObject({
     passage: 'p1',
     single: 'HELP-89',
     scope: { project: 'HELP', support: ['agent'] },
   })
   expect(saved?.scenarios).toHaveLength(1)
-  await app.getByRole('button', { name: 'Contract', exact: true }).click()
+  await app.getByRole('button', { name: 'Private agreement', exact: true }).click()
   await app.getByRole('button', { name: 'Reuse mapping' }).click()
   await expect(app.getByLabel('Customer name')).toHaveValue('Northwind')
   await expect(app.getByLabel('Single request preview')).toHaveValue('')
@@ -163,7 +169,7 @@ test('embedded review pins a passage, collects one request and locks the screen 
   await extra.fill('240')
   await app.getByLabel('I verified').check()
   await app.getByRole('button', { name: 'Run comparison' }).click()
-  await expect(app.getByRole('button', { name: 'Ask Tzu' })).toBeVisible()
+  await expect(app.getByRole('tab', { name: 'Impact' })).toBeVisible()
   expect(saved?.scenarios[0]).toMatchObject({
     label: 'Manual baseline',
     limits: [
@@ -171,8 +177,8 @@ test('embedded review pins a passage, collects one request and locks the screen 
       { service: 'Integrations', minutes: 240 },
     ],
   })
-  await app.getByRole('button', { name: 'Ask Tzu' }).click()
-  await app.getByRole('button', { name: 'What changed?' }).click()
+  await app.getByRole('tab', { name: 'Report' }).click()
+  await app.getByRole('button', { name: 'Save report' }).click()
   await expect(app.getByText('Access unavailable')).toBeVisible()
   await expect(app.getByText('Private agreement')).toHaveCount(0)
   expect(revoked).toBe(true)

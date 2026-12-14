@@ -1,7 +1,7 @@
 import { RotateCcw } from 'lucide-react'
 import { changeLimit } from '@/engine/optimize'
 import type { Terms } from '@/engine/types'
-import { duration, goal } from '@/ui/format'
+import { clockName, duration, goal } from '@/ui/format'
 
 type Props = { value: Terms; onEdit?: (terms: Terms) => void; reset?: () => void }
 export function TermCard({ value, onEdit, reset }: Props) {
@@ -14,7 +14,7 @@ export function TermCard({ value, onEdit, reset }: Props) {
             <RotateCcw size={14} /> Reset
           </button>
         ) : (
-          <span className="tc-sub">24/7 clock</span>
+          <span className="tc-sub">{clockName(value)}</span>
         )}
       </div>
       {value.limits.map((l) => (

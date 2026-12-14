@@ -45,7 +45,13 @@ export function ScopeForm({
   const key = 'tzu.cursor.' + review + (rule?.id ?? '')
   const [cursor, save] = useState(() => position(key))
   const [progress, setProgress] = useState<Progress>()
-  const [passage, select] = useState(rule?.passage ?? prev?.passage ?? '')
+  const candidates = source.passages.filter((p) => p.state === 'candidate')
+  const [passage, select] = useState(
+    rule?.passage ??
+      prev?.passage ??
+      (candidates.length === 1 ? candidates[0]?.id : candidates.length === 0 ? 'manual' : '') ??
+      '',
+  )
   const [field, setField] = useState(prev?.scope.customerField ?? '')
   const [service, setService] = useState(prev?.scope.serviceField ?? 'requestType')
   const { busy, task, error } = useActivity()
@@ -152,10 +158,7 @@ export function ScopeForm({
             ? 'Refresh from saved mapping'
             : 'Collect historical requests'}
       </h2>
-      <p>
-        Use one Jira Service Management project. The window can contain up to 100 visible project
-        requests before customer filtering.
-      </p>
+      <p>Select the project, customer and support team for this review.</p>
       {(busy || cursor) && (
         <div className="tc-record">
           <p role="status">

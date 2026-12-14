@@ -1,16 +1,21 @@
 import { ExternalLink } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Active, Alerts } from '@/review/monitor'
+import { Schedule } from '@/review/schedule'
+import { Service } from '@/review/service'
 import type { Effective, ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { wording } from '@/ui/format'
-import { Sandbox } from '@/ui/sandbox'
 import type { Session } from '@/ui/types'
 import { Access } from '@/web/access'
-import { actionsFor, type Client, collectResult, reviewPath } from '@/web/client'
+import { type Client, collectResult, reviewPath } from '@/web/client'
+import { Heading, useDesk } from '@/web/desk'
 import { ScopeForm } from '@/web/scope'
 
 type Props = { client: Client; review: string; run?: string; report?: string; mode?: string }
-export function Review({ client, review, run, report }: Props) {
+export function Review({ client, review, run, report, mode }: Props) {
+  const { items } = useDesk()
+  const [setup, configure] = useState(false)
   const [data, load] = useState<ReviewData>()
   const [ready, setReady] = useState<Session>()
   const [rule, selectRule] = useState<Effective>()
@@ -59,110 +64,121 @@ export function Review({ client, review, run, report }: Props) {
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', recheck)
     }
-  }, [client, review, run, prior])
-  const back = () => client.navigate(reviewPath(review))
+  }, [client, review, run, prior, mode])
+
   if (blocked)
     return (
       <div>
         <p role="alert">{blocked}</p>
         <button type="button" onClick={() => client.navigate('/')}>
-          For you
+          Dashboard
         </button>
       </div>
     )
   if (!data || (run && !ready && !data.changed)) return <p role="status">{message}</p>
   const { source, canEdit, changed } = data
-  if (run && ready && !changed)
-    return (
-      <Sandbox
-        key={run}
-        initial={ready}
-        title={source.title}
-        canEdit={canEdit}
-        initialReport={report}
-        actions={actionsFor(client, ready, data.installation)}
-        back={back}
-        passage={source.passages.find((p) => p.id === ready.analysis.settings.passage)?.text}
-      />
-    )
+  const watch = items.find((r) => r.id === review)?.watch ?? data.watch
+  if (!changed) {
+    if (run && ready) return <Service data={data} initial={ready} report={report} />
+    if (mode === 'schedule') return <Schedule data={data} />
+    if (watch && mode === 'active') return <Active data={data} watch={watch} />
+    if (watch && mode === 'alerts')
+      return <Alerts title={source.title} review={review} watch={watch} />
+  }
   return (
-    <div className="tc-board">
-      <div className="tc-row">
-        <button type="button" className="tc-link" onClick={() => client.navigate('/contracts')}>
-          All contracts
-        </button>
-        <button
-          type="button"
-          className="tc-link"
-          onClick={() => client.open('/wiki/pages/viewpage.action?pageId=' + source.id)}
-        >
-          Open in Confluence <ExternalLink size={14} />
-        </button>
-      </div>
-      <h1>{source.title}</h1>
-      <div className="tc-row">
-        <strong>
-          Published page {source.id} · pinned v{data.review.version}
-        </strong>
-        <span>{canEdit ? 'Owner' : 'Read only'}</span>
-      </div>
-      {changed && (
-        <section className="tc-card">
-          <h2>Source changed</h2>
-          <p>
-            The page is now at version {source.version}. Previous results are locked. Review the
-            current passage before starting another run.
-          </p>
+    <div>
+      <Heading
+        title={source.title}
+        status={watch ? 'Active' : changed ? 'Source changed' : 'In review'}
+      >
+        {source.id !== 'direct' && !client.local && (
           <button
             type="button"
-            className="tc-primary"
-            disabled={busy}
-            onClick={() =>
-              task(async () => {
-                const saved = await client.call('create', {
-                  page: source.id,
-                  version: source.version,
-                })
-                client.navigate(reviewPath(saved.review))
-              })
-            }
+            className="bare"
+            aria-label="Open in Confluence"
+            onClick={() => client.open('/wiki/pages/viewpage.action?pageId=' + source.id)}
           >
-            Review version {source.version}
+            <ExternalLink size={16} />
           </button>
+        )}
+      </Heading>
+      {changed ? (
+        <section>
+          <p>The published page changed. Previous results are locked.</p>
+          {canEdit && !source.kind && (
+            <button
+              type="button"
+              className="tc-primary"
+              disabled={busy}
+              onClick={() =>
+                task(async () => {
+                  const saved = await client.call('create', {
+                    page: source.id,
+                    version: source.version,
+                  })
+                  client.navigate(reviewPath(saved.review))
+                })
+              }
+            >
+              Review updated page
+            </button>
+          )}
+          {source.kind && <p>Start a new review with the updated page and your attached terms.</p>}
         </section>
+      ) : (
+        <>
+          <details
+            className="passages"
+            open={source.passages.length <= 3 && !data.runs.length && !setup}
+          >
+            <summary>Contract wording</summary>
+            {source.passages.map((p) => (
+              <blockquote key={p.id}>{p.text}</blockquote>
+            ))}
+          </details>
+          {canEdit && !watch && !setup && !prior && !rule && (
+            <div className="tc-actions start-review">
+              {data.jira && (
+                <button type="button" className="tc-primary" onClick={() => configure(true)}>
+                  Test service levels
+                </button>
+              )}
+              <button
+                type="button"
+                className={data.jira ? '' : 'tc-primary'}
+                onClick={() => client.navigate(reviewPath(review) + '/schedule')}
+              >
+                {data.plan ? 'Review schedule' : 'Review payments or delivery'}
+              </button>
+            </div>
+          )}
+          {watch && (
+            <button
+              type="button"
+              className="tc-link"
+              onClick={() => client.navigate(reviewPath(review) + '/active')}
+            >
+              View active terms
+            </button>
+          )}
+          {!data.jira && !data.runs.length && (
+            <p>
+              {client.local
+                ? 'Open Tzu in Atlassian to test service levels against Jira requests.'
+                : 'Connect Jira to test service levels against request history.'}
+            </p>
+          )}
+          {canEdit && data.jira && (setup || prior || rule) && (
+            <ScopeForm
+              data={data}
+              client={client}
+              prior={prior}
+              rule={rule}
+              key={rule?.id ?? prior?.analysis.id ?? 'new'}
+            />
+          )}
+        </>
       )}
-      <section className="tc-card">
-        <h2>Published passages · v{source.version}</h2>
-        <p>
-          Only confirmed first public reply commitments use the 24/7 clock. Other obligations stay
-          untested.
-        </p>
-        {(['candidate', 'clarify', 'unsupported'] as const).map((state) => {
-          const rows = source.passages.filter((p) => p.state === state)
-          return (
-            <details key={state} open={state === 'candidate' && rows.length < 5}>
-              <summary>
-                {
-                  {
-                    candidate: 'Review for testing',
-                    clarify: 'Needs clarification',
-                    unsupported: 'Unsupported',
-                  }[state]
-                }{' '}
-                ({rows.length})
-              </summary>
-              {rows.map((p) => (
-                <blockquote key={p.id}>
-                  <strong>
-                    {p.location} · {p.id}
-                  </strong>
-                  <p>{p.text}</p>
-                </blockquote>
-              ))}
-            </details>
-          )
-        })}
-      </section>
       {canEdit && !!data.rules?.length && !changed && (
         <section className="tc-card">
           <h2>Confirmed terms</h2>
@@ -216,7 +232,7 @@ export function Review({ client, review, run, report }: Props) {
                 className="tc-link"
                 onClick={() => client.navigate(reviewPath(review, id))}
               >
-                {i ? 'Earlier run' : 'Latest run'} · {id.slice(0, 12)}
+                {i ? 'Earlier run ' + String(data.runs.length - i) : 'Latest run'}
               </button>
               {canEdit && data.jira && (
                 <button
@@ -237,21 +253,6 @@ export function Review({ client, review, run, report }: Props) {
         </section>
       )}
       {error && <p role="alert">{error}</p>}
-      {!changed &&
-        canEdit &&
-        (data.jira ? (
-          <ScopeForm
-            data={data}
-            client={client}
-            prior={prior}
-            rule={rule}
-            key={rule?.id ?? prior?.analysis.id ?? 'new'}
-          />
-        ) : (
-          <p className="tc-warn">
-            Connect Jira on this site to collect requests. The sample is available in the sidebar.
-          </p>
-        ))}
       {canEdit && <Access client={client} review={review} />}
     </div>
   )

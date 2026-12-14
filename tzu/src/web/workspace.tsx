@@ -130,6 +130,8 @@ export function Workspace({ preview = false }: { preview?: boolean }) {
   const unread =
     site?.recent.reduce((n, r) => n + (r.notices ?? []).filter((s) => !s.read).length, 0) ?? 0
   const isHome = dashboard(path)
+  const underlying = path === '/inbox' ? historyStack.current.at(-1) : undefined
+  const screen = underlying ?? path
   return (
     <div className="tc-app desk">
       <header className="main-bar">
@@ -184,9 +186,10 @@ export function Workspace({ preview = false }: { preview?: boolean }) {
           </div>
         ) : client && site && desk ? (
           <DeskContext.Provider value={desk}>
-            <div className="appear" key={path}>
-              <Screen client={client} path={path} />
+            <div className="appear" key={screen} hidden={!!underlying}>
+              <Screen client={client} path={screen} />
             </div>
+            {underlying && <Inbox />}
           </DeskContext.Provider>
         ) : (
           <p role="status">Loading contracts…</p>

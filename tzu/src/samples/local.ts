@@ -242,7 +242,7 @@ export function localClient(move: (path: string) => void, seed: boolean): Client
     if (method === 'preview') return sourceFor((p as Param<'preview'>).page)
     if (method === 'create') {
       const row = create(sourceFor((p as Param<'create'>).page), true)
-      return { review: row.entry.id, installation: 'local' }
+      return { review: row.entry.id, installation: 'local', run: row.entry.latest }
     }
     if (method === 'intake') {
       const { documents, page } = p as Param<'intake'>

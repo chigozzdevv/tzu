@@ -19,25 +19,29 @@ export function Access({ client, review }: { client: Client; review: string }) {
   }
   return (
     <details className="tc-card">
-      <summary>Reader access and removal</summary>
-      <p>
-        Readers need their own access to the page and every request. Adding a reader sends no
-        message. Reports stay private to the owner.
-      </p>
-      <div className="tc-actions">
-        <input
-          aria-label="Reader account ID"
-          value={account}
-          onChange={(e) => set(e.target.value)}
-          placeholder="Atlassian account ID"
-        />
-        <button type="button" disabled={busy || !account.trim()} onClick={() => change(false)}>
-          Add reader
-        </button>
-        <button type="button" disabled={busy || !account.trim()} onClick={() => change(true)}>
-          Remove reader
-        </button>
-      </div>
+      <summary>{client.local ? 'Remove review' : 'Reader access and removal'}</summary>
+      {!client.local && (
+        <>
+          <p>
+            Readers need their own access to the page and every request. Adding a reader sends no
+            message. Reports stay private to the owner.
+          </p>
+          <div className="tc-actions">
+            <input
+              aria-label="Reader account ID"
+              value={account}
+              onChange={(e) => set(e.target.value)}
+              placeholder="Atlassian account ID"
+            />
+            <button type="button" disabled={busy || !account.trim()} onClick={() => change(false)}>
+              Add reader
+            </button>
+            <button type="button" disabled={busy || !account.trim()} onClick={() => change(true)}>
+              Remove reader
+            </button>
+          </div>
+        </>
+      )}
       {note && <p role="status">{note}</p>}
       {error && <p role="alert">{error}</p>}
       <div className="tc-record">

@@ -45,8 +45,7 @@
 .desk .brand:hover {
   opacity: 0.82;
 }
-.desk button.bare,
-.desk button.bare:is(:hover, [aria-pressed="true"]) {
+.desk button.bare {
   border: 0;
   background: transparent;
   color: inherit;

@@ -78,7 +78,12 @@ export function Intake() {
           ? await client.call('create', { page: page.id, version: page.version })
           : await client.call('intake', { documents: docs, ...(source ? { page: source } : {}) })
       reload()
-      client.navigate(reviewPath(saved.review))
+      client.navigate(
+        reviewPath(
+          saved.review,
+          'run' in saved && typeof saved.run === 'string' ? saved.run : undefined,
+        ),
+      )
     })
   }
   if (picking)

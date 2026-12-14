@@ -1,0 +1,310 @@
+import { useState } from 'react'
+import {
+  type Choice,
+  dateLabel,
+  defaultPolicy,
+  type Enrollment,
+  type Watch,
+} from '@/shared/portfolio'
+import { useActivity } from '@/ui/activity'
+import { reviewPath } from '@/web/client'
+import { useDesk } from '@/web/desk'
+
+const choices: Record<Choice, string> = {
+  approve: 'Accept proposal',
+  revise: 'Counteroffer',
+  defer: 'Defer',
+}
+export type Selection = { choice: Choice; reason: string; notify: boolean }
+export function Switch({
+  checked,
+  onChange,
+  label,
+  disabled,
+}: {
+  checked: boolean
+  onChange: (b: boolean) => void
+  label: string
+  disabled?: boolean
+}) {
+  return (
+    <label className="switch">
+      <input
+        type="checkbox"
+        role="switch"
+        aria-checked={checked}
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      {label}
+    </label>
+  )
+}
+export function Decision({
+  review,
+  initial,
+  watch,
+  editable,
+  description,
+  record,
+  activate,
+  report,
+  back,
+  provisional = false,
+}: {
+  review: string
+  initial?: Selection
+  watch?: Watch
+  editable: boolean
+  description: (choice: Choice) => string
+  record: (data: Selection) => Promise<void>
+  activate: (config: Enrollment) => Promise<void>
+  report: () => void
+  back: () => void
+  provisional?: boolean
+}) {
+  const { client, reload } = useDesk()
+  const defaults: Selection = { choice: 'revise', notify: false, reason: '' }
+  const [draft, set] = useState(initial ?? defaults)
+  const [editing, edit] = useState(!initial && !watch)
+  const [confirm, show] = useState(false)
+  const { task, error, busy } = useActivity()
+  const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
+  const [renewal, setRenewal] = useState('')
+  const [until, retain] = useState(day(365))
+  const [enabled, enable] = useState(watch?.policy.enabled ?? false)
+  const selected = editing ? draft.choice : (initial?.choice ?? draft.choice)
+  const defer = selected === 'defer'
+  const readOnly = !editable || !!watch
+  function toggle(checked: boolean) {
+    if (watch) {
+      task(async () => {
+        await client.call('alerts', {
+          review,
+          watch: watch.id,
+          policy: { ...watch.policy, enabled: checked },
+        })
+        enable(checked)
+        reload()
+      })
+    } else if (!editing && initial) {
+      task(async () => {
+        await record({ ...initial, notify: checked })
+        set({ ...initial, notify: checked })
+      })
+    } else set({ ...draft, notify: checked })
+  }
+  if (confirm)
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          task(async () => {
+            await activate({
+              until,
+              policy: {
+                ...defaultPolicy(initial?.notify ?? draft.notify),
+                ...(renewal ? { renewal } : {}),
+              },
+            })
+            reload()
+            client.navigate(reviewPath(review) + '/active')
+          })
+        }}
+      >
+        <h2>Are these terms in force?</h2>
+        <p>Confirm only after both parties have agreed and the terms have taken effect.</p>
+        <div className="clause">{description(selected)}</div>
+        <div className="tc-fields">
+          <label>
+            Renewal date (optional)
+            <input
+              type="date"
+              min={day(0)}
+              value={renewal}
+              onChange={(e) => {
+                const d = e.target.value
+                setRenewal(d)
+                if (d > until) retain(d)
+              }}
+            />
+          </label>
+          <label>
+            Keep active terms through
+            <input
+              type="date"
+              min={renewal || day(1)}
+              max={day(1093)}
+              required
+              value={until}
+              onChange={(e) => retain(e.target.value)}
+            />
+          </label>
+        </div>
+        <small>
+          The source, terms and mapping stay available through{' '}
+          {until ? dateLabel(until) : 'the selected date'}.{' '}
+          {initial?.notify ? 'Tzu checks them hourly with your access.' : ''}
+        </small>
+        {error && <p role="alert">{error}</p>}
+        <div className="actions">
+          <button type="button" className="tc-link" disabled={busy} onClick={() => show(false)}>
+            Cancel
+          </button>
+          <button type="submit" className="tc-primary" disabled={busy}>
+            Confirm active terms
+          </button>
+        </div>
+      </form>
+    )
+  return (
+    <section className="decision">
+      <h2>
+        {watch
+          ? 'Confirmed terms'
+          : editing
+            ? editable
+              ? 'Record a decision'
+              : 'Decision pending'
+            : 'Decision recorded'}
+      </h2>
+      {editing && editable && (
+        <div className="segmented">
+          {(Object.keys(choices) as Choice[]).map((choice) => (
+            <button
+              type="button"
+              className="bare"
+              key={choice}
+              aria-pressed={draft.choice === choice}
+              onClick={() => set({ ...draft, choice })}
+            >
+              {choices[choice]}
+            </button>
+          ))}
+        </div>
+      )}
+      {(!editing || editable) && (
+        <div className="clause">
+          <h3>
+            {selected === 'approve'
+              ? editing
+                ? 'Proposal'
+                : 'Proposal accepted'
+              : defer
+                ? 'Decision deferred'
+                : watch
+                  ? 'Counteroffer accepted'
+                  : 'Counteroffer'}
+          </h3>
+          <p>{description(selected)}</p>
+          {!editing && initial?.reason && <p>{initial.reason}</p>}
+        </div>
+      )}
+      {editing && editable && (
+        <label>
+          Reason (optional)
+          <textarea
+            value={draft.reason}
+            maxLength={500}
+            placeholder="Add a note for your team"
+            onChange={(e) => set({ ...draft, reason: e.target.value })}
+          />
+        </label>
+      )}
+      {!defer && editable && (
+        <div className="tc-row">
+          <Switch
+            checked={watch ? enabled : editing ? draft.notify : !!initial?.notify}
+            disabled={busy}
+            label={watch ? 'Alerts' : 'Enable alerts when active'}
+            onChange={toggle}
+          />
+          {watch && enabled && (
+            <button
+              type="button"
+              className="tc-link"
+              onClick={() => client.navigate(reviewPath(review) + '/alerts')}
+            >
+              Manage
+            </button>
+          )}
+        </div>
+      )}
+      {provisional && !defer && !watch && (
+        <p>Resolve incomplete months before approval or activation.</p>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {editing && editable ? (
+        <div className="actions">
+          <button
+            type="button"
+            className="tc-link"
+            onClick={() => {
+              if (initial) {
+                set(initial)
+                edit(false)
+              } else back()
+            }}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="tc-primary"
+            disabled={busy || (provisional && selected === 'approve')}
+            onClick={() =>
+              task(async () => {
+                await record({ ...draft, notify: !defer && draft.notify })
+                edit(false)
+              })
+            }
+          >
+            {busy ? 'Saving…' : 'Record decision'}
+          </button>
+        </div>
+      ) : (
+        <div className="actions">
+          {!readOnly && (
+            <button
+              type="button"
+              className="tc-link"
+              onClick={() => {
+                set(initial ?? defaults)
+                edit(true)
+              }}
+            >
+              Edit decision
+            </button>
+          )}
+          {watch && (
+            <button
+              type="button"
+              className="tc-link"
+              onClick={() => client.navigate(reviewPath(review) + '/active')}
+            >
+              View active terms
+            </button>
+          )}
+          <button
+            type="button"
+            className={watch || defer ? 'tc-primary' : 'tc-link'}
+            onClick={report}
+          >
+            View report
+          </button>
+          {!readOnly && !defer && (
+            <button
+              type="button"
+              className="tc-primary"
+              disabled={busy || provisional}
+              onClick={() => show(true)}
+            >
+              Mark as active
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}

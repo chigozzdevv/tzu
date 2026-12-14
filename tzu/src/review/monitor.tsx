@@ -1,0 +1,242 @@
+import { useEffect, useState } from 'react'
+import { todayAt } from '@/monitor/rules'
+import { Switch } from '@/review/decision'
+import { Evidence } from '@/review/evidence'
+import { percent, time } from '@/review/summary'
+import { dateLabel, type EventKind, type LiveResult, money, type Watch } from '@/shared/portfolio'
+import type { ReviewData } from '@/shared/review'
+import { useActivity } from '@/ui/activity'
+import { clockName, goal, metricName, period, timestamp } from '@/ui/format'
+import { reviewPath } from '@/web/client'
+import { Heading, useDesk } from '@/web/desk'
+
+const rules: Record<EventKind, string> = {
+  breach: 'Missed monthly target',
+  risk: 'Monthly target at risk',
+  miss: 'Three missed deadlines in seven days',
+  payment: 'Monthly payment',
+  due: 'Milestones and notice dates',
+  renewal: 'Renewal approaching',
+}
+export function Alerts({ title, review, watch }: { title: string; review: string; watch: Watch }) {
+  const { client, back, reload } = useDesk()
+  const [policy, set] = useState(watch.policy)
+  const { busy, task, error } = useActivity()
+  const available: EventKind[] = watch.terms
+    ? ['risk', 'miss', 'breach']
+    : watch.plan?.plan.kind === 'lease'
+      ? ['payment', 'due']
+      : ['due']
+  if (policy.renewal) available.push('renewal')
+  return (
+    <>
+      <Heading title={title} status="Active" />
+      <h2>Alerts</h2>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          task(async () => {
+            await client.call('alerts', { review, watch: watch.id, policy })
+            reload()
+            back()
+          })
+        }}
+      >
+        <Switch
+          label="Enable alerts"
+          checked={policy.enabled}
+          onChange={(enabled) => set({ ...policy, enabled })}
+        />
+        {policy.enabled && (
+          <fieldset>
+            {available.map((key) => (
+              <label key={key} className="tc-check obligation">
+                <input
+                  type="checkbox"
+                  checked={policy.rules.includes(key)}
+                  onChange={(e) =>
+                    set({
+                      ...policy,
+                      rules: e.target.checked
+                        ? [...policy.rules, key]
+                        : policy.rules.filter((k) => k !== key),
+                    })
+                  }
+                />
+                {rules[key]}
+              </label>
+            ))}
+            {available.some((k) => ['renewal', 'payment', 'due'].includes(k)) && (
+              <label className="reminder">
+                Remind me
+                <select
+                  value={policy.lead}
+                  onChange={(e) => set({ ...policy, lead: Number(e.target.value) })}
+                >
+                  {[1, 3, 7, 14, 30, 60, 90].map((n) => (
+                    <option key={n} value={n}>
+                      {n} {n === 1 ? 'day' : 'days'} before
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <small>New alerts appear in your Tzu inbox.</small>
+          </fieldset>
+        )}
+        {error && <p role="alert">{error}</p>}
+        <div className="actions">
+          <button type="button" className="tc-link" onClick={back}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="tc-primary"
+            disabled={busy || (policy.enabled && !available.some((k) => policy.rules.includes(k)))}
+          >
+            Save changes
+          </button>
+        </div>
+      </form>
+    </>
+  )
+}
+export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
+  const { client, items, tabs } = useDesk()
+  const { id } = data.review
+  const { task, busy, error, note, setNote } = useActivity()
+  const [live, setLive] = useState<LiveResult | null>(null)
+  const [problem, warn] = useState('')
+  const checked = items.find((r) => r.id === id)?.watch?.checked
+  const [detail, expand] = useState(false)
+  const plan = watch.plan?.plan
+  const price = watch.plan?.choice === 'revise' ? plan?.offer : plan?.proposal
+  useEffect(() => {
+    let active = true
+    if (watch.terms && (checked || client.local))
+      client
+        .call('live', { review: id })
+        .then((data) => {
+          if (active) setLive(data)
+        })
+        .catch(() => {
+          if (active) warn('Unable to verify the latest requests.')
+        })
+    return () => {
+      active = false
+    }
+  }, [client, id, watch.terms, checked])
+  const run = watch.run && data.runs.includes(watch.run) ? watch.run : undefined
+  function decision() {
+    const dest = run ? reviewPath(id, run) : reviewPath(id) + '/schedule'
+    tabs.set(dest, 'Decision')
+    client.navigate(dest)
+  }
+  function nextDue(first: string, months: number) {
+    const current = todayAt(Date.now(), watch.zone)
+    const start = todayAt(Date.parse(first + 'T12:00Z'), 'UTC')
+    for (let i = 0; i < months; i++) {
+      const date = start.add({ months: i }).toString()
+      if (date >= current.toString()) return dateLabel(date)
+    }
+    return 'Term ended'
+  }
+  return (
+    <>
+      <Heading title={data.source.title} status="Active">
+        <button type="button" onClick={() => client.navigate(reviewPath(id) + '/alerts')}>
+          Alerts
+        </button>
+      </Heading>
+      <h2>Obligations</h2>
+      {watch.terms && (
+        <div className="obligation">
+          <div>
+            <strong>{metricName(watch.terms)}</strong>
+            <small>
+              {watch.terms.limits.map((l) => l.service + ' ' + time(l.minutes, true)).join(' · ')}
+            </small>
+            {watch.terms.calendar && <small>{clockName(watch.terms)}</small>}
+          </div>
+          <b>{goal(watch.terms.target)} monthly</b>
+        </div>
+      )}
+      {live?.result.monthly.map((m) => (
+        <div key={m.month} className="obligation">
+          <span>
+            <strong>{period(m.month)}</strong>
+            <small>
+              {m.covered} covered · {m.missed} late{m.provisional ? ' · Provisional' : ''}
+            </small>
+          </span>
+          <b>
+            {percent(m.rate)}
+            {m.rate === null ? '' : ' on time'}
+          </b>
+        </div>
+      ))}
+      {live && (
+        <>
+          <button type="button" className="tc-link" onClick={() => expand(!detail)}>
+            {detail ? 'Hide requests' : 'View requests'}
+          </button>
+          {detail && <Evidence run={live.result} snapshot={live.snapshot} initial="missed" />}
+        </>
+      )}
+      {watch.terms && !live && <p>{problem || 'No verified results since activation.'}</p>}
+      {plan && price && (
+        <>
+          <div className="obligation">
+            <span>
+              <strong>{plan.kind === 'lease' ? 'Monthly payment' : 'Delivery'}</strong>
+              <small>{money(price.amount + price.charge, plan.currency)}</small>
+            </span>
+            <b>{nextDue(price.due, plan.months)}</b>
+          </div>
+          {plan.dates.map((d) => (
+            <div className="obligation" key={d.name + d.date}>
+              <strong>{d.name}</strong>
+              <b>{dateLabel(d.date)}</b>
+            </div>
+          ))}
+        </>
+      )}
+      {watch.policy.renewal && (
+        <div className="obligation">
+          <strong>Renewal</strong>
+          <b>{dateLabel(watch.policy.renewal)}</b>
+        </div>
+      )}
+      {watch.policy.enabled && checked && <p>Last checked {timestamp(checked, watch.zone)}</p>}
+      {(error || note) && <p role="status">{error || note}</p>}
+      <div className="actions">
+        {(run || plan) && (
+          <button type="button" className="tc-link" onClick={decision}>
+            View decision
+          </button>
+        )}
+        <button
+          type="button"
+          className="tc-link"
+          onClick={() => client.navigate(reviewPath(id) + '/source')}
+        >
+          Contract details
+        </button>
+        {watch.policy.enabled && !client.local && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              task(async () => {
+                await client.call('refresh', { review: id })
+                setNote('Check queued.')
+              })
+            }
+          >
+            Check now
+          </button>
+        )}
+      </div>
+    </>
+  )
+}

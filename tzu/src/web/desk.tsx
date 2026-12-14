@@ -1,4 +1,4 @@
-import { ChevronLeft } from 'lucide-react'
+import { ChevronDown, ChevronLeft } from 'lucide-react'
 import { createContext, type ReactNode, useContext } from 'react'
 import type { Entry } from '@/shared/portfolio'
 import type { Client } from '@/web/client'
@@ -41,6 +41,7 @@ export function Heading({
           {onTitle ? (
             <button type="button" className="bare" onClick={onTitle}>
               {title}
+              <ChevronDown size={16} />
             </button>
           ) : (
             title

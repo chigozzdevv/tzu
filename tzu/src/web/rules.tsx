@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { missingServices, servicesIn } from '@/engine/coverage'
 import type { Snapshot, Terms } from '@/engine/types'
+import { ClockFields } from '@/review/clock-fields'
 import type { Configuration, Source } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { goal, timestamp } from '@/ui/format'
@@ -97,6 +98,7 @@ export function Rules({ client, review, snapshot, source, settings, previous, re
               />
               {previous ? 'Compare with saved terms' : 'Enter a manual baseline to compare'}
             </label>
+            <ClockFields terms={proposal} edit={setProposal} />
             {using && !previous && (
               <p>
                 The manual baseline starts as a copy of the proposal. Enter your existing terms
@@ -115,20 +117,27 @@ export function Rules({ client, review, snapshot, source, settings, previous, re
             )}
             <div className="tc-two">
               {using && (
-                <TermCard
-                  value={baseline}
-                  onEdit={
-                    settings.effective
-                      ? undefined
-                      : (next) => setBaseline({ ...next, label: 'Manual baseline' })
-                  }
-                />
+                <div>
+                  <ClockFields
+                    terms={baseline}
+                    edit={setBaseline}
+                    disabled={!!settings.effective}
+                  />
+                  <TermCard
+                    value={baseline}
+                    onEdit={
+                      settings.effective
+                        ? undefined
+                        : (next) => setBaseline({ ...next, label: 'Manual baseline' })
+                    }
+                  />
+                </div>
               )}
               <TermCard value={proposal} onEdit={setProposal} />
             </div>
             <label className="tc-check">
               <input type="checkbox" required disabled={locked || incomplete} />I verified the
-              customer, coverage, public support authors, targets and 24/7 clock.
+              customer, coverage, public support authors, targets and clock.
             </label>
             <div>
               <button type="submit" className="tc-primary" disabled={busy || locked || incomplete}>

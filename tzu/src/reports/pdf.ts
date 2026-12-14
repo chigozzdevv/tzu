@@ -8,12 +8,8 @@ export function makePdf(model: Model) {
   pdf.setProperties({ title: model.title, author: 'Tzu Contracts' })
   let y = 0
   function head() {
-    pdf.setFillColor('#123d34').rect(0, 0, 600, 48, 'F')
-    pdf
-      .setFont('helvetica', 'bold')
-      .setFontSize(12)
-      .setTextColor('#ffffff')
-      .text('Tzu Contracts', 42, 30)
+    pdf.setFillColor('#6e245a').rect(0, 0, 600, 48, 'F')
+    pdf.setFont('helvetica', 'bold').setFontSize(12).setTextColor('#ffffff').text('Tzu', 42, 30)
     pdf
       .setFontSize(9)
       .text(model.title + '    /    ' + pdf.getNumberOfPages(), 552, 30, { align: 'right' })
@@ -33,7 +29,7 @@ export function makePdf(model: Model) {
     pdf.setFont('helvetica', bold ? 'bold' : 'normal').setFontSize(size)
     for (const piece of pdf.splitTextToSize(text, 510) as string[]) {
       space(size * 1.5)
-      pdf.setTextColor(bold ? '#123d34' : '#253c35').text(piece, 42, y)
+      pdf.setTextColor(bold ? '#6e245a' : '#253c35').text(piece, 42, y)
       y += size * 1.45
     }
     y += 4
