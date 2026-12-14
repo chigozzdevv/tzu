@@ -94,8 +94,7 @@ export function begin(
   }
 }
 
-// The same continuation powers the interactive import and hourly checks. Never
-// publish partial pages or count a request twice if Jira overlaps pages.
+// Jira pages can overlap during a scan.
 export async function advanceBatch(state: Batch, deadline: number, limit: number, started = 0) {
   if (state.scanning) {
     const seen = new Set(state.pages)

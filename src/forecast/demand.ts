@@ -61,9 +61,7 @@ function seed(month: string) {
   }
 }
 
-// Sample contiguous blocks, preserving busy stretches, quiet days and
-// intraday bursts. Randomize the first cut so the same weekday is not
-// always a boundary. No block can cross the information cutoff.
+// Vary the first block to avoid splitting every week on the same weekday.
 function sample(history: Day[], month: string, window: number) {
   const seasonal = window === 0
   const before = shiftMonth(month, seasonal ? -11 : -1)
@@ -106,8 +104,7 @@ function sample(history: Day[], month: string, window: number) {
   return { requests: range(totals), draws }
 }
 
-// At each origin we know data only through the previous month. Simulate
-// exactly the same lead time when measuring out-of-sample forecast error.
+// Backtests skip the open month just like live forecasts.
 export function project(history: Day[], asOf: string): Projection {
   const month = shiftMonth(asOf, 1)
   const through = shiftMonth(asOf, -1)

@@ -42,8 +42,7 @@ export function initialize(snapshot: Snapshot, now: number, regular?: Range): Le
   }
 }
 
-// Publish exactly once per forecast origin. Missing observations break the
-// time series. Never turn a disabled month or partial import into zero demand.
+// Missing observations break the series. Only verified months can record zero demand.
 export function roll(
   ledger: Ledger,
   asOf: string,

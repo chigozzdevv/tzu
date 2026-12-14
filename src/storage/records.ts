@@ -62,7 +62,7 @@ export async function getBlob<T>(key: string): Promise<T> {
     throw new ReviewError('The evidence is incomplete. Collect it again.')
   return result
 }
-// Direct reads resolve a losing conditional write, including a retry after a lost response.
+// A lost response can look like a failed write.
 export async function claim<T>(key: string, value: T, expires: number) {
   try {
     await kvs.set(key, value, { ttl: ttl(expires), keyPolicy: 'FAIL_IF_EXISTS' })

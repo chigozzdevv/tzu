@@ -1,19 +1,3 @@
-/*
-  taste-skill UI fragment kit - shared base.
-  Small pieces of real product UI, set on an effect ground inside a card's inset panel.
-  The standard (references/cards.md): true product scale (13px text, 12px meta, never under 11px).
-  A fragment is a picture of a product's screen, so the page's 13px floor (VI-05) does not apply
-  inside .ui; every word the page itself says (titles, lines, labels, captions) keeps 13px or more.
-  The rest:
-  real-looking data, crisp 1px borders, radius 10-12, a soft layered shadow, one accent touch
-  (the agent's mark is the ink, so the accent stays free for that one touch).
-
-  Styled only by custom properties set by the page:
-    --ui-font, --ui-mono, --ui-radius
-    --fx-bg (the fragment's own surface), --fx-surface, --fx-ink, --fx-muted, --fx-accent, --fx-accent-ink
-  Light or dark is read from --fx-bg itself (relative colour), so a fragment needs no theme class.
-  Every size sits on a 4px grid. Loops stop under prefers-reduced-motion (the JS shows a still state).
-*/
 :where(.ui) {
   --u-bg: var(--fx-bg, #ffffff);
   --u-surface: var(--fx-surface, #f4f4f3);
@@ -25,7 +9,6 @@
   --u-r2: max(4px, calc(var(--u-r) - 4px));
   --u-r3: max(4px, calc(var(--u-r) - 6px));
 
-  /* lines and fills, all mixed from the palette */
   --u-line: color-mix(in oklab, var(--u-ink) 9%, transparent);
   --u-line-2: color-mix(in oklab, var(--u-ink) 15%, transparent);
   --u-border: color-mix(in oklab, var(--u-ink) 12%, transparent);
@@ -38,11 +21,9 @@
   --u-tint-2: color-mix(in oklab, var(--u-accent) 24%, var(--u-bg));
   --u-accent-text: color-mix(in oklab, var(--u-accent) 74%, var(--u-ink));
   --u-skel: color-mix(in oklab, var(--u-ink) 10%, var(--u-bg));
-  /* a brand tile is light on every surface, so a logo keeps its own colours (references/icons.md) */
   --u-tile: #ffffff;
   --u-tile-edge: inset 0 0 0 1px rgb(0 0 0 / 0.09), 0 1px 2px rgb(0 0 0 / 0.12);
 
-  /* depth: shadows grow and a top highlight appears as the fragment surface gets darker */
   --u-sh: rgb(0 0 0 / 0.14);
   --u-sh: oklch(from var(--u-bg) 0 0 0 / calc(0.5 - l * 0.38));
   --u-hi: transparent;
@@ -57,8 +38,7 @@
     inset 0 1px 0 var(--u-hi),
     0 1px 2px color-mix(in oklab, var(--u-sh) 55%, transparent),
     0 6px 16px -6px color-mix(in oklab, var(--u-sh) 80%, transparent);
-  --u-ease: var(--ease, cubic-bezier(.2, .8, .2, 1));   /* the page's one UI ease-out (system.css --ease) */
-  /* the name is older than the rule: a strong ease-out that lands softly and never passes its mark (no overshoot, motion.md) */
+  --u-ease: var(--ease, cubic-bezier(.2, .8, .2, 1));
   --u-spring: cubic-bezier(.22, 1, .36, 1);
 
   font-family: var(--ui-font, system-ui, -apple-system, "Segoe UI", sans-serif);
@@ -73,16 +53,12 @@
   box-sizing: border-box;
 }
 :where(.ui) *, :where(.ui) *::before, :where(.ui) *::after { box-sizing: border-box; }
-/* a fragment never runs out of its panel on its own: on a narrow panel it narrows; a placement that
-   crops it on purpose (cards.css, from 640px: every placement but .at-center) lifts this */
 [data-ui] { max-width: 100%; }
-/* fragments use div and span for text so page rules like `.card p` cannot reach them */
 .ui :where(ul, ol, li, figure, blockquote, article, aside, nav) { margin: 0; padding: 0; list-style: none; }
 .ui :where(mark) { background: none; color: inherit; }
 :where(.ui) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: default; }
 :where(.ui) svg { display: block; flex: none; }
 
-/* ---------------------------------------------------------------- the window every fragment sits in */
 .ui-panel {
   position: relative;
   background: var(--u-bg);
@@ -101,12 +77,9 @@
 .ui-spacer { flex: 1; }
 .ui-sep { width: 1px; height: 16px; background: var(--u-line-2); flex: none; }
 
-/* window chrome: three quiet dots and a centred title */
 .ui-dots { display: flex; gap: 6px; flex: none; }
 .ui-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--u-fill-3); box-shadow: inset 0 0 0 0.5px var(--u-line); }
 
-/* ---------------------------------------------------------------- controls */
-/* the primary button is the ink (as on figma.com and x.ai); the accent is kept for one touch */
 .ui-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none;
   height: 28px; padding: 0 10px; border-radius: max(6px, var(--u-r3));
@@ -122,7 +95,6 @@
 .ui-btn .ui-icon { width: 14px; height: 14px; }
 .ui-btn.is-pressed { transform: scale(0.96); }
 
-/* status: a dot and a word; quiet by default, the accent only where something is happening */
 .ui-chip {
   display: inline-flex; align-items: center; gap: 6px; flex: none;
   height: 22px; padding: 0 8px; border-radius: 6px;
@@ -148,7 +120,6 @@
 }
 .ui-icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
-/* people: initials on a quiet tone, five tones that never reach violet */
 .ui-avatar {
   --h: 60;
   display: grid; place-items: center; flex: none;
@@ -166,8 +137,6 @@
 .ui-avatar--md { width: 32px; height: 32px; font-size: 13px; }
 .ui-avatar--accent { background: var(--u-accent); color: var(--u-accent-ink); box-shadow: none; }
 
-/* the product's own mark (an assistant, a bot): an ink disc with a four-point spark. It is the ink,
-   not the accent, so a fragment's one accent touch stays free for its status */
 .ui-agent {
   position: relative; display: block; flex: none; width: 24px; height: 24px; border-radius: 50%;
   background: var(--u-ink);
@@ -179,18 +148,11 @@
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 .8c.5 4.3 2.9 6.7 7.2 7.2-4.3.5-6.7 2.9-7.2 7.2C7.5 10.9 5.1 8.5.8 8 5.1 7.5 7.5 5.1 8 .8z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-/* skeleton lines for the parts of a window that are only context */
 .ui-skel { display: block; height: 6px; border-radius: 3px; background: var(--u-skel); }
 
-/* ---------------------------------------------------------------- brand marks */
-/* Real brand icons are local files (icons/, written by scripts/icons.mjs fetch; icons-credits.json lists them): no page calls
-   a CDN for an icon. A mark on a tile (.ui-logo, .ui-file__icon, .ui-field__tile, .ui-diff__tool, .ui-pipe__tool) is a colour
-   file as <img src="icons/notion.svg" alt="">, the path as printed by fetch for the page that holds it. A small mark inline beside
-   text stays in the ink: the one-colour inline <svg class="ui-brand" aria-hidden="true"> that fetch --mono prints. */
 .ui-brand { display: block; flex: none; width: 18px; height: 18px; }
 svg.ui-brand { fill: currentColor; color: var(--u-ink); }
 .ui-brand--ink { color: var(--u-ink); }
-/* a brand logo on a small tile: the tile is light on every surface and the logo in its own colours */
 .ui-logo {
   display: grid; place-items: center; flex: none;
   width: 40px; height: 40px; border-radius: var(--u-r2);
@@ -203,7 +165,6 @@ svg.ui-brand { fill: currentColor; color: var(--u-ink); }
 .ui-logo--lg { width: 56px; height: 56px; border-radius: var(--u-r); }
 .ui-logo--lg :is(svg, img, .ui-brand) { width: 28px; height: 28px; }
 
-/* ---------------------------------------------------------------- the pointer */
 .ui-pointer {
   position: absolute; left: 0; top: 0; z-index: 5;
   width: 20px; height: 20px; pointer-events: none;
@@ -211,7 +172,6 @@ svg.ui-brand { fill: currentColor; color: var(--u-ink); }
   will-change: transform;
 }
 .ui-pointer svg { width: 20px; height: 20px; }
-/* a named pointer (a person or the agent working in the product) */
 .ui-pointer__name {
   position: absolute; left: 14px; top: 18px; height: 20px; padding: 0 7px; border-radius: 6px 10px 10px 10px;
   font: 500 13px/20px var(--ui-font, inherit); white-space: nowrap;
@@ -231,17 +191,9 @@ svg.ui-brand { fill: currentColor; color: var(--u-ink); }
   animation: ui-spin 700ms linear infinite;
 }
 
-/* ---------------------------------------------------------------- held, paused */
-/* a fragment held on its finished picture (data-ui-still, its cycles done) shows nothing that moves:
-   no caret, spinner or pulse runs on in a still picture */
 .is-ui-held, .is-ui-held *, .is-ui-held *::before, .is-ui-held *::after { animation: none !important; }
 .is-ui-paused, .is-ui-paused *, .is-ui-paused *::before, .is-ui-paused *::after { animation-play-state: paused !important; }
 
-/* the pause button ui.loop puts by a looping fragment (and an object from assets/objects, as
-   .loop-pause): a solid disc in the page colours (never a see-through blur), 32px in a 44px hit area,
-   the same as components' .cx-pause and system.css. In a card it sits beside the title (ui.js sets its
-   top and right; the title keeps 44px clear), in a panel outside a card 12px in from the bottom-right
-   corner, and with no panel under the fragment, in 44px kept free below it. */
 button.ui-pause.ui-pause, button.loop-pause {
   position: absolute; right: 12px; bottom: 12px; z-index: 6; display: grid; place-items: center;
   width: 32px; height: 32px; margin: 0; padding: 0; border-radius: 50%; cursor: pointer;

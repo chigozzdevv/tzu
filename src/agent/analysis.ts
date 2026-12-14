@@ -109,7 +109,7 @@ export function checkBrief(value: Brief, ready: Ready) {
   const m = inspected?.monthly.find((m) => m.month === value.month)
   if (!m || !(m.covered + m.scope + m.excluded))
     throw new Unavailable('AI selected a month without supporting evidence.')
-  // Numeric claims are always rendered by the saved replay, never by model prose.
+  // Only the replay can supply numeric claims.
   const prose = [value.impact, value.evidence, value.negotiation, value.operations, value.executive]
   validateMeasure(scenarios, prose)
   if (prose.some((s) => /[\d%$£€₦]|\b(?:guaranteed|sign now|legally binding|approved)\b/i.test(s)))
@@ -213,14 +213,11 @@ export async function investigate(review: string, live: LiveResult, expires: num
       facts: { ...facts(live.result, live.snapshot), observed: metrics(live.result) },
     })
     if (!/\d/.test(result.question) && result.question.endsWith('?')) return result.question
-  } catch {
-    /* Alerts must survive provider failures. */
-  }
+  } catch {}
 }
 export async function reportNote(ready: Ready, audience: string) {
   const { review, id, scenarios } = ready.analysis
   const brief = await savedBrief(review, id)
-  // External reports only use public, reviewer-confirmed term attributes.
   if (audience === 'Negotiation') {
     if (!enabled()) return
     const { proposal, offer } = scenariosFor(scenarios)
@@ -247,9 +244,7 @@ export async function reportNote(ready: Ready, audience: string) {
         },
       })
       if (!/[\d%$£€₦]/.test(note.summary) && note.summary.endsWith('?')) return note.summary
-    } catch {
-      // A negotiation document must never fall back to the internal analysis.
-    }
+    } catch {}
     return
   }
   if (!enabled()) return brief?.[audience === 'Operations' ? 'operations' : 'executive']
@@ -277,8 +272,6 @@ export async function reportNote(ready: Ready, audience: string) {
       },
     })
     if (!/[\d%$£€₦]/.test(note.summary)) return note.summary
-  } catch {
-    /* The report still contains the full verified evidence. */
-  }
+  } catch {}
   return brief?.[audience === 'Operations' ? 'operations' : 'executive']
 }

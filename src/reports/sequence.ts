@@ -3,8 +3,7 @@ import { claim, keyFor, list } from '@/storage/records'
 
 type Slot = { id: string; revision: number }
 
-// Run snapshots expire independently. Keep only the opaque operation hash and
-// number until the review expires so later briefs cannot reuse an old number.
+// Keep sequence numbers after the underlying snapshots expire.
 export async function reserveRevision(review: string, id: string, expires: number) {
   const prefix = keyFor(review, 'report-number:')
   const previous = await list<Slot>(prefix)

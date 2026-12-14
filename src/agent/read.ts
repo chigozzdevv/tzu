@@ -89,8 +89,7 @@ export function grounded(value: Reading, passages: Passage[], projects: Project[
     }
     return bindTime(verified, p.text)
   })
-  // A model can guess a plausible project unrelated to the agreement. Only
-  // preselect an unambiguous key the owner can access and the text actually names.
+  // A model suggestion alone cannot establish project access or scope.
   const keys = new Set(passages.flatMap((p) => p.text.match(/\b[A-Z][A-Z0-9_]{1,29}\b/g) ?? []))
   const named = projects.filter((p) => keys.has(p.key))
   return {

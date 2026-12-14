@@ -79,7 +79,7 @@ export function estimates(
     }
   }
   if (pool) {
-    // A team rate may be reused. The extra hours belong to a particular set of terms.
+    // Reuse team rates only. Extra hours depend on the terms.
     for (const { staff } of peers) {
       if (teamKey(staff.pool) !== teamKey(pool)) continue
       for (const key of reusable) {
@@ -92,7 +92,6 @@ export function estimates(
   const values = result.values
   if (pool) values.pool = pool
   if (saved && !switched) {
-    // Respect the rates the reviewer has already chosen, including zero.
     for (const key of [...reusable, 'pool'] as const) {
       if (saved[key] === undefined) continue
       sources[key] = 'Saved review'

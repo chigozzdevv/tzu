@@ -138,8 +138,7 @@ export function simulate(
     rows.push({ ticket, time: date.toPlainTime() })
     days.set(key, rows)
   }
-  // Project each possible local day once, including clock changes. All
-  // comparisons below then use identical arrivals and identical service work.
+  // Reuse the same arrivals and work across all scenarios.
   function arrivals(index: number, day: number) {
     const key = index * 32 + day
     const cached = patterns.get(key)

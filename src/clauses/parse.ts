@@ -39,7 +39,6 @@ function interpret(
   }
 }
 
-// Input documents are inert text, never Confluence markup or instructions.
 export function textPassages(text: string, title: string, offset = 0): Passage[] {
   const rows: Passage[] = []
   for (const raw of text.split(/\r?\n/)) {
@@ -59,7 +58,6 @@ export function textPassages(text: string, title: string, offset = 0): Passage[]
   return rows
 }
 
-// Parse text only. Embedded resources and active markup never become obligations.
 export function passages(xml: string): Passage[] {
   if (new TextEncoder().encode(xml).length > 524288)
     throw new Error('Choose a smaller page of up to 512 KiB.')

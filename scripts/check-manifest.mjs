@@ -3,8 +3,7 @@ import { readFile, unlink, writeFile } from 'node:fs/promises'
 import { validate } from '@forge/manifest'
 import { parse, stringify } from 'yaml'
 
-// Schema/resource validation must also work in a checkout before forge register.
-// A separate, throwaway file cannot supply an identity to deploy.
+// Validate unregistered checkouts with a disposable manifest.
 const source = parse(await readFile('manifest.yml', 'utf8'))
 const unregistered = !source.app.id
 const file = 'check-' + randomUUID() + '.local.yml'

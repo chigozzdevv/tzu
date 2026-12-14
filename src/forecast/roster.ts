@@ -39,8 +39,7 @@ export function coverage(month: string, zone: string, plan: Schedule, until: num
   }))
 }
 
-// Each worker serves one request at a time. Unfinished work resumes on
-// their next shift. Overtime ends on the last day of the forecast month.
+// Unfinished work resumes on the same worker’s next shift.
 export function queue({ lanes }: Coverage) {
   const workers = lanes.map((slots) => ({ slots, pos: 0, free: 0 }))
   return (at: number, duration: number) => {

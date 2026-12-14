@@ -20,7 +20,6 @@ import '@/review/evidence.css'
 
 type Review = { data: ReviewData; session: Session; entry: Entry }
 
-// The public walkthrough never imports the Forge bridge or the live intake and mapping screens.
 function Demo() {
   const [path, move] = useState('/')
   const [review, set] = useState<Review>()

@@ -57,7 +57,6 @@ function dateAfter(days: number) {
   return new Date(Date.now() + days * 86400000).toISOString().slice(0, 10)
 }
 
-// This adapter only runs in the standalone browser. No Forge identity or network calls.
 export function localClient(move: (path: string) => void, seed: boolean): Client {
   const reviews = new Map<string, Local>()
   function get(id: string) {

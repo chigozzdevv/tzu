@@ -10,8 +10,7 @@ function binding({ scope, passage }: Configuration) {
   const { customer, customerField, project, zone, serviceField } = scope
   return digest({ passage, customer, customerField, project, zone, serviceField })
 }
-// Effective rule versions survive the snapshot within the review lifetime.
-// Only the rule, an opaque mapping digest and the activation reference are kept.
+// Effective rules outlive their snapshots.
 export async function activate(
   analysis: Analysis,
   decision: Decision,

@@ -6,8 +6,7 @@ export const model = 'claude-sonnet-5-5'
 export const maxOutput = 1600
 export const maxBytes = 28000
 
-// USD millionths. Sonnet 5.5 costs $2/M input tokens and $10/M output.
-// Reserve for one token per serialized byte plus 14k tokens for provider overhead.
+// Amounts are in millionths of a dollar.
 const limit = 10_000_000
 const inputRate = 2
 const outputRate = 10
@@ -19,14 +18,13 @@ type Balance = { revision: number; used: number; pending: number[] }
 async function previous(): Promise<Balance> {
   const saved = await kvs.get<Balance>(head)
   if (saved) return saved
-  // Legacy calls reserved 2.5 cents. Earlier deployments did not persist token counts.
+  // Legacy calls reserved 2.5 cents without token counts.
   let n = (await kvs.get<number>(prefix + 'recent')) ?? 0
   while (n < 40 && (await kvs.get(prefix + n))) n++
   return { revision: 0, used: n * 25_000, pending: [] }
 }
 
-// Only one writer can create each revision. The head is a fast lookup and can
-// safely lag behind if a worker times out or another call finishes concurrently.
+// The head can lag behind the last committed revision.
 async function update(change: (balance: Balance) => Balance | undefined) {
   let balance = await previous()
   for (let i = 0; i < 16; i++) {

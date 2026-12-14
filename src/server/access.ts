@@ -55,7 +55,7 @@ export async function verifyTickets(
   const labels = await checkPages(tickets, async (t, names) => {
     const live = await request(t.id)
     if (live.issueId !== t.id || live.issueKey !== t.key) denied()
-    // Older runs have only the request type ID. Resolve a display label without altering the saved matching key.
+    // Older runs only saved request type IDs.
     if (
       requestTypes &&
       !t.serviceName &&
@@ -93,7 +93,6 @@ export async function verifyTickets(
       estimates = { values: {}, conflicts: [], changed: true, unavailable: true }
   } catch (error) {
     if (!scan || !(error instanceof ReviewError) || error.code !== 'invalid') throw error
-    // An optional field can be unavailable. Always verify all IDs before returning.
     const updates = await verifyIssues(ids)
     const changed = tickets.some((t) => !t.updated || updates.get(t.id) !== t.updated)
     if (changed && fresh)

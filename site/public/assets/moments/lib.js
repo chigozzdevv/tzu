@@ -1,35 +1,3 @@
-/*
-  moments/lib.js - the few helpers every moment shares (taste-skill). One ES module, no dependencies.
-
-  reduced()            true under prefers-reduced-motion: a moment then shows its finished state only
-  phone()              true on a phone: under 640px wide, or a touch screen in landscape under 500px tall
-                       (a phone turned sideways). A moment shows its finished state there too, unless
-                       its module says `export const phone = true` (word-highlight, picture-develops,
-                       photo-chapters: light enough to run there).
-  still()              reduced() || phone(): the one question every moment asks. The loader (moments.js)
-                       hands each moment a lib whose reduced() answers still() (only reduced() for a
-                       moment that runs on a phone), so a moment written against reduced() is static
-                       where it must be, and sets data-moment-still on its host ("reduced" or "phone").
-                       The answer is taken once, when the page loads.
-  coarse()             true on a touch screen (no hover moments there)
-  inCard(el)           true when el is, or sits in, a card, a plan, a result or a bento cell: nothing
-                       on a card ever moves on scroll, so the loader leaves such a moment still
-  scrub(el, fn, opts)  calls fn(progress, rect) from a requestAnimationFrame while el is near the
-                       screen. mode 'hold' (default): 0 when el's top reaches the viewport top, 1 when
-                       its bottom reaches the viewport bottom (a pinned stage's run). mode 'view': 0 when
-                       el's top enters at the bottom edge, 1 when its bottom leaves at the top.
-                       Returns { destroy, update }. Nothing is captured: the page scrolls natively.
-  once(el, fn, opts)   fn once: when `threshold` of el is on screen, or el covers that share of the screen (a
-                       target taller than the screen can never show it), or part of it has stayed on screen
-                       for opts.rescue ms (3000), or the observer has not reported at all after 1.5 s of a
-                       visible page. Nothing waits for ever. Returns { destroy }.
-  split(el, unit)      wraps the words ('words') or letters ('chars') of el in spans
-                       (.mo-w, .mo-c, each with an inner .mo-i that moves) and keeps the text readable:
-                       the host gets aria-label, the spans aria-hidden. Returns the inner spans.
-  lines(words)         groups word spans into lines by their offsetTop; returns an array of arrays.
-  fontsReady(ms)       resolves when the fonts are loaded, or after ms.
-  clamp, lerp, ease    the maths.
-*/
 const rq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 export const reduced = () => !!(rq && rq.matches);
 const pq = typeof matchMedia === 'function' ? [matchMedia('(max-width: 639px)'), matchMedia('(pointer: coarse) and (max-height: 499px) and (max-width: 959px)')] : [];
@@ -49,8 +17,6 @@ export const ease = {
 };
 
 export function scrub(el, fn, { mode = 'hold', margin = '25% 0px' } = {}) {
-  // on from the start, with the scroll listener: an observer that never reports (a dead stub, a page it cannot reach) leaves the
-  // moment following the scroll instead of frozen at its first state; the observer turns it off when the target is far away
   let on = true, raf = 0, last = -1;
   const tick = () => {
     raf = 0;
@@ -75,9 +41,6 @@ export function scrub(el, fn, { mode = 'hold', margin = '25% 0px' } = {}) {
 }
 
 export function once(el, fn, { threshold = 0.35, margin = '0px', rescue = 3000 } = {}) {
-  // fn runs once when `threshold` of el is on screen, or el covers that share of the screen (a target taller
-  // than the screen can never show `threshold` of itself), or any part of it has stayed on screen for `rescue`
-  // ms. An observer that has not reported at all after 1.5 s of a visible page runs fn too: nothing waits for ever
   let timer = 0, starve = 0, done = false;
   const go = () => { if (done) return; done = true; clearTimeout(timer); clearTimeout(starve); io.disconnect(); fn(); };
   const steps = [0];
@@ -126,7 +89,6 @@ export function split(el, unit = 'words') {
         });
         n.replaceWith(frag);
       } else if (n.nodeType === 1 && !n.classList.contains('mo-w')) {
-        // a link or button inside keeps its name: its words are hidden with the rest, so it is named first
         if (n.matches('a[href], button') && !n.getAttribute('aria-label') && n.textContent.trim()) n.setAttribute('aria-label', n.textContent.replace(/\s+/g, ' ').trim());
         walk(n);
       }
@@ -150,19 +112,6 @@ export function lines(words) {
 
 export const fontsReady = (ms = 900) => Promise.race([document.fonts ? document.fonts.ready : Promise.resolve(), new Promise(r => setTimeout(r, ms))]);
 
-/*
-  blocks(root, skip)   the section's words and pictures as whole blocks, for a moment that uncovers a section with a
-                       clip (a disc, a line): a block is a heading, paragraph, list item, button, link, picture, UI
-                       window or any element that carries text of its own, outermost first (a frame with its own
-                       text is one block). A clip that slices through a block cuts its words mid-move, so such a
-                       moment keeps each block invisible until the clip has passed the whole of it, then fades it
-                       in whole. Returns { list, measure, set, release }:
-    list      [{ el, l, t, r, b }] with the box of each block in root's own coordinates (set by measure)
-    measure() reads the boxes again (call when the root's size changes or the fonts arrive)
-    set(fn)   fn(block) -> opacity 0-1 for every block; 1 puts the element's own inline opacity back
-    release() every block as it was
-  skip: elements (the moment's own layers) that are never a block.
-*/
 const BLOCK = 'h1,h2,h3,h4,h5,h6,p,li,dt,dd,blockquote,figcaption,label,a,button,img,picture,video,canvas,svg,table,figure,.frame,.dw,[data-moment-block]';
 export function blocks(root, skip = []) {
   const list = [];

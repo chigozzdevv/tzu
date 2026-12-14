@@ -1,40 +1,9 @@
-/*
-  taste-skill layout.js - the small moments of the layout v4 heroes (references/layout-v4.md, section 3).
-  Load it once, after system.js:  <script type="module" src="assets/layout/layout.js"></script>
-  Every loop runs through ui.loop (it rests off screen, carries the kit's pause button and restarts
-  when the pointer enters its box); on a phone (under 640px), on kind other and on a place, and under
-  reduced motion each shows its finished picture and holds.
-
-  - [data-ly-word='["offices","pianos"]'] on a span.ly-word in the h1 (hero--word): one live word.
-    The first word is in the markup; it changes every 2 s for two rounds, rests on the first, and
-    plays a round again when the pointer enters the headline. The slot is as wide as the widest word
-    (CSS grid, one cell), so a change never moves another word or breaks a line differently.
-  - h1[data-ly-letters] (hero--word, hero--editorial): letters near the pointer take a heavier weight
-    (+200), and a wider width (+10%) with data-ly-letters="wdth" on a face with a wdth axis (type.json
-    "letters"). Fine pointers only; the h1 keeps one aria-label.
-  - Lines locked: an h1 with a live word or letters keeps the lines it has at rest (a break where each
-    line ends, then no wrapping), measured again on resize; a wider letter never re-breaks a line.
-  - .ly-collage with two to four .ly-collage__set (hero--triptych): the sets crossfade every 2.8 s;
-    nothing moves inside a set.
-  - [data-ly-steps] on a box (a chat, a list, a status): it shows the finished picture first, holds
-    it 1.8 s (data-ly-hold), then its [data-step] children arrive one by one 0.7 s apart
-    (data-ly-steps="900" sets the step time) and it holds again; the pointer entering restarts it.
-  - .ly-pic in an h1 (hero--editorial): a photograph set in the headline as a pill, whole on the first
-    frame (layout.css), so nothing here; letters() leaves it whole.
-  - .ly-spot (hero--product): the disc opens its spec card on a tap or Enter; hover and focus open it
-    in CSS. Escape or a tap elsewhere closes it.
-  - .ly-play[data-film="film.mp4"] (hero--film): plays the film in its frame with controls. Without
-    data-film a <button> control is hidden; an <a class="ly-play" href> goes to the film's page.
-*/
 import ui from '../ui/ui.js';
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const phone = () => innerWidth < 640;
-// kind other (a cafe, a shop, a studio) and a place: nothing moves by itself (MO-07); the first word,
-// the first set and the finished steps show, still
 const other = () => { const m = document.querySelector('meta[name="site-kind"]'); return document.documentElement.dataset.type === 'place' || (!!m && m.content.trim().toLowerCase() === 'other'); };
 
-/* ---------------------------------------------------------------- the live word */
 function liveWord(slot) {
   let words;
   try { words = JSON.parse(slot.dataset.lyWord); } catch { return; }
@@ -72,7 +41,6 @@ function liveWord(slot) {
   if (h1) h1.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') ctl.restart(); });
 }
 
-/* ---------------------------------------------------------------- letters that answer the pointer */
 function letters(h1) {
   if (reduced() || !matchMedia('(pointer: fine)').matches) return;
   const axis = h1.dataset.lyLetters === 'wdth';
@@ -122,11 +90,6 @@ function letters(h1) {
   host.addEventListener('pointerleave', () => { on = false; boxes = null; if (!raf) raf = requestAnimationFrame(draw); });
 }
 
-/* ---------------------------------------------------------------- lines locked */
-// The h1's words as units: a text word becomes a nowrap span (letters() already made them); the live
-// word, the mark and a pill are units of their own. At rest it reads where each line starts, puts a
-// <br class="ly-br"> there and stops wrapping (h1.ly-locked); on resize it unlocks, waits a frame and
-// reads again. Nothing moves when it locks: the breaks are where the browser had them.
 function lockLines(h1) {
   const units = () => {
     const out = [];
@@ -143,7 +106,7 @@ function lockLines(h1) {
           n.replaceWith(frag);
         } else if (n.nodeType === 1) {
           if (n.matches('.ly-word, .ly-mark, .ly-pic, .ly-u, br')) { if (!n.matches('br')) out.push(n); continue; }
-          if (n.style.whiteSpace === 'nowrap' && n.querySelector('.ly-l')) { out.push(n); continue; }   // a word of letters()
+          if (n.style.whiteSpace === 'nowrap' && n.querySelector('.ly-l')) { out.push(n); continue; }
           walk(n);
         }
       }
@@ -164,15 +127,11 @@ function lockLines(h1) {
       top = t;
     }
     h1.classList.add('ly-locked');
-    // a lock that no longer fits (read before the web font or the phone width arrived) is let go
     if (h1.scrollWidth > h1.clientWidth + 1) unlock();
   };
-  // read the lines at rest: after the fonts, and after the pills in the line have opened to their width
   const opened = () => Promise.all([...h1.querySelectorAll('.ly-pic, .ly-pic > img')].flatMap(p => (p.getAnimations ? p.getAnimations() : []).map(a => a.finished.catch(() => {}))));
   const ready = document.fonts ? document.fonts.ready : Promise.resolve();
   ready.then(opened).then(() => requestAnimationFrame(lock));
-  // the h1 changing width (a resize, the phone width arriving after the first paint) reads the lines again,
-  // after the fonts; a phone's bars sliding (height only) changes nothing
   let t = 0, lastW = h1.clientWidth;
   const again = () => {
     if (h1.clientWidth === lastW) return;
@@ -183,7 +142,6 @@ function lockLines(h1) {
   if (typeof ResizeObserver === 'function') new ResizeObserver(again).observe(h1); else addEventListener('resize', again);
 }
 
-/* ---------------------------------------------------------------- the collage */
 function collage(box) {
   const sets = [...box.querySelectorAll(':scope > .ly-collage__set')];
   if (!sets.length) return;
@@ -196,15 +154,11 @@ function collage(box) {
   }, { still: () => show(0), rest: 600 });
 }
 
-/* ---------------------------------------------------------------- steps inside a piece of UI */
 function steps(box) {
-  // data-step-at="n" puts a step at that place in the order (0 is first); the rest keep document order
   const items = [...box.querySelectorAll('[data-step]')]
     .map((el, i) => ({ el, at: el.dataset.stepAt != null ? parseFloat(el.dataset.stepAt) : i }))
     .sort((a, b) => a.at - b.at).map(o => o.el);
   if (!items.length) return;
-  // house rule: the loops inside cards a little faster, and repeating. The first picture is the
-  // finished one (a shot or a first look never meets an empty card); then it plays and holds again.
   const every = parseInt(box.dataset.lySteps, 10) || 700;
   const hold = parseInt(box.dataset.lyHold, 10) || 1800;
   const set = n => items.forEach((s, k) => s.classList.toggle('is-off', k >= n));
@@ -218,14 +172,11 @@ function steps(box) {
   }, { still: done, rest: 1200 });
 }
 
-/* ---------------------------------------------------------------- hotspots */
 function spot(el) {
   const btn = el.querySelector(':scope > button');
   if (!btn) return;
   const card = el.querySelector('.ly-spot__card');
   const stage = el.closest('.hero__stage') || el.parentElement;
-  // the card opens on the side with room: a disc right of the middle opens it to its left (desktop);
-  // on a phone it opens under the disc, nudged (--dx) to stay 16px inside the stage
   const place = () => {
     if (!card) return;
     const x = parseFloat(getComputedStyle(el).getPropertyValue('--x')) || 0;
@@ -250,7 +201,6 @@ function spot(el) {
   el.addEventListener('keydown', e => { if (e.key === 'Escape') { set(false); btn.focus(); } });
 }
 
-/* ---------------------------------------------------------------- the film */
 function film(btn) {
   const src = btn.dataset.film;
   if (!src) { if (btn.tagName === 'BUTTON') btn.hidden = true; return; }

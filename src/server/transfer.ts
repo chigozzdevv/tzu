@@ -22,8 +22,7 @@ class Continue {
   constructor(readonly check: Check) {}
 }
 
-// A cursor is opaque, short-lived and only valid for the original caller, method
-// and input. The browser cannot assert how much history it has verified.
+// Bind continuations to the original caller, method and input.
 export async function checkPages<T>(
   items: T[],
   visit: (row: T, names: Record<string, string>) => Promise<void>,

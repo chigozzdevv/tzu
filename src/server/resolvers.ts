@@ -101,7 +101,6 @@ export const handler = makeResolver<Bridge>({
   result: route('result', async (actor, p) => {
     const run = await loadRun(actor, p, false, true)
     if (!run) return null
-    // A cache miss can be filled by the owner after the results are on screen.
     const [history, brief, roster] = await Promise.all([
       run.grants.includes('decisions')
         ? revisions(actor, p.review, p.run)

@@ -51,7 +51,6 @@ export async function reason<T extends z.ZodType>(opts: {
     if (!result) throw new Unavailable('AI returned an incomplete analysis. Review the source.')
     const parsed = schema.safeParse(result)
     if (!parsed.success) {
-      // Only schema fields and issue codes are logged, never supplied values.
       console.warn(
         'Tzu tool validation',
         tool,
@@ -68,7 +67,6 @@ export async function reason<T extends z.ZodType>(opts: {
 }
 export function problem(error: unknown) {
   if (error instanceof Unavailable) return error.message
-  // No raw provider errors, document text or ticket contents in logs.
   const status =
     error && typeof error === 'object' && 'status' in error && typeof error.status === 'number'
       ? error.status

@@ -56,8 +56,7 @@ function fieldValue(raw: unknown) {
   return obj ? (obj.name ?? obj.value) : raw
 }
 
-// Only explicitly labelled monthly figures qualify. A fee, duration or issue
-// worklog alone doesn't establish a staffing rate or incremental workload.
+// Contract fees and elapsed time cannot establish staffing costs.
 function parse(field: Field, raw: unknown): Figures | undefined {
   const item = fieldValue(raw)
   if (typeof item !== 'number' && typeof item !== 'string') return

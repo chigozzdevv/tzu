@@ -1,69 +1,5 @@
-/*
-  taste-skill system.js - the page behaviour every build shares. Load it once, at the end of <body>:
-    <script type="module" src="assets/system.js"></script>
-  Write no second script for any of this.
-
-  - nav: hover menus are CSS; this adds the phone sheet, the accordion, Escape and aria-expanded, and
-    closes the sheet after a tap on any link in it.
-  - tabs: [role=tablist] with [role=tab][aria-controls] and [role=tabpanel]. aria-controls may name
-    several ids (the tab's text and its screen in a frame); they are shown and hidden together.
-  - text highlight: none. <p data-hl> (older markup) stays plain ink from the first frame; nothing
-    changes colour on load (MO-62).
-  - FAQ: every .faq answer is open (ST-47): a <details> in .faq is opened and stays open.
-  - opening hours: <dl class="hours" data-tz="Europe/Berlin"> marks today's dt and dd .is-today in the
-    venue's time zone (each dt names its days, "Mon to Fri", "Sat and Sun", "Daily", or carries
-    data-days="mon-fri" / "sat,sun"). Without data-tz no row is marked: never the visitor's clock,
-    and an .is-today written in the markup is taken out (it would be wrong six days a week). A
-    [data-open-now] line reads "Open now, until 16:00" or "Closed, opens Tuesday at 7:30" from them, never from
-    hours marked data-assumed (the brief did not give them).
-  - forms: form.form is checked on submit: aria-invalid and the reason under each field to fix, a status line, the
-    focus on the first; sent by fetch only to its data-endpoint, and data-sent shown only once that answers
-    (references/system.md, Forms).
-  - moments: a page with [data-moment] loads assets/moments/moments.js (references/moments.md), which
-    mounts the dealt moments once; data-ready waits for them.
-  - peek: [data-peek] holds rows [data-peek-to="key"] and photographs [data-peek-for="key"] (all but
-    the first hidden); the photograph changes at once (MO-07) to the row under the pointer, the
-    keyboard focus or a tap. A place's or a service's one moment (references/sections.md).
-  - phone action bar: body > nav.actionbar shows (data-bar="shown") once the hero's main button has
-    scrolled off the top, and hides (data-bar="hidden", inert) while that button, or a link or button
-    that does what one of the bar's does (the same address, or the same words), is on the screen;
-    never while the focus is in it (references/system.md, Nav).
-  - visuals (assets/effects/fx.js and assets/ui/ui.js are loaded only when the page has any):
-    * mounts every [data-fx] ground; only a ground inside the hero (.hero) moves, and not when its frame
-      holds an object or a scene ([data-print], [data-scene], assets/objects). Every other one is
-      drawn once when it nears the screen, kept as a plain picture and its WebGL context freed
-      (ui.grounds), so a page holds at most
-      3 live WebGL contexts (4 while an object moves on screen); a ground a fragment drives (the
-      slider) stays live near the screen. The featured plan's lit border (data-glow="edge-glow",
-      data-glow-params) rests on a quiet hairline and runs one light round its edge on hover or
-      focus;
-    * lights every ground that holds UI (a .panel, .panel__screen or .frame) and the closing band's
-      (.frame--cta > .frame__fx) with the page's lit ground: <html data-ground="sand|sky|sage|painting">
-      (system.css --ground-*), on light and dark pages alike; without data-ground the page palette
-      picks one. data-fx-palette on the element wins; --hue on it changes only its accent;
-    * starts every pasted [data-ui] fragment (assets/ui/<name>/fragment.html, its names, numbers and
-      logos rewritten to the client's) and loads every [data-ui-load] one (the kit's sample text: a
-      draft only, never shipped). Each holds its
-      finished picture (system.js marks it data-ui-still, so ui.js holds it the moment its own load
-      resolves) unless it, or an element around it, carries data-ui-loop (one per card group) or
-      data-ui-cycles. On a phone (under 640px), on kind other (<meta name="site-kind"
-      content="other">) and on a place nothing loops, voice included, and the hero's ground is drawn
-      once: every fragment holds its finished picture and plays only while the pointer is on its card;
-    * pause buttons: ui.js puts one on every loop when it starts to move (a 32px disc 12px in from
-      the bottom-right corner of its panel or frame); system.js gives the hero's moving ground the
-      same button, shared with a loop in that frame. A box that already holds a .loop-pause (a loop
-      the page runs itself) gets none;
-    * sets <html data-ready="1"> when all of it is drawn (shoot.mjs and consistency.mjs wait for it).
-  - page tone: <html data-tone="dark|light"> from the palette's base (a dark footer stays dark).
-  - pictures: lazy images are fetched once the page has loaded, so no photograph shows as an empty
-    frame; one that fails to load is outlined in red and counted (<html data-broken>).
-  - guards: a [bracketed placeholder], a "(sample)" tag, a line that explains or apologises ("Names
-    and figures on this page are examples") or a printed .example address gets a red dashed outline
-    and <html data-placeholders="n">; an effect id in more than two sections sets <html data-fx-repeat>.
-*/
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const HERE = new URL('./', import.meta.url);
-/* kind other (a cafe, a shop, a studio, a service firm) and a place: nothing moves by itself (MO-07) */
 const kindOther = () => {
   const m = document.querySelector('meta[name="site-kind"]');
   return document.documentElement.dataset.type === 'place' || (!!m && m.content.trim().toLowerCase() === 'other');
@@ -105,8 +41,6 @@ function nav() {
     if (nav.classList.contains('is-open')) { setOpen(false); toggle?.focus(); return; }
     if (nav.contains(document.activeElement)) document.activeElement.blur();
   });
-  // a tap on any link in the open sheet closes it (a top-level word, a menu link, an action, an
-  // in-page #anchor alike), so the page it leads to is never left under the sheet
   nav.addEventListener('click', e => {
     if (nav.classList.contains('is-open') && e.target.closest?.('a[href]')) setOpen(false);
   });
@@ -126,8 +60,6 @@ function tabs() {
         parts(t).forEach(el => {
           const was = el.hidden;
           el.hidden = !on;
-          // a panel or a screen in a frame fades in on a chosen tab only (opacity only, nothing moves;
-          // the panel shown at load is there on the first frame, MO-62)
           if (on && was && !first && !reduced()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' });
         });
       });
@@ -147,7 +79,6 @@ function tabs() {
   });
 }
 
-/* every FAQ answer open, for good: a <details> in .faq is opened and its summary no longer closes it */
 function faq() {
   document.querySelectorAll('.faq details').forEach(d => {
     d.open = true;
@@ -157,8 +88,6 @@ function faq() {
   });
 }
 
-/* ------------------------------------------------------------------ opening hours
-   today's row in the venue's time zone, from data-tz on the dl; never the visitor's clock */
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 function daySet(text) {
   const t = String(text || '').toLowerCase().replace(/\bweekdays\b/g, 'mon to fri').replace(/\bweekends?\b/g, 'sat and sun');
@@ -196,16 +125,11 @@ function hours() {
   });
   openNow();
 }
-/* [data-open-now] (a line in the visit block or the hero's notice) reads "Open now, until 16:00" or
-   "Closed, opens Tuesday at 7:30" from the first dl.hours with data-tz, in the venue's time zone; its
-   own text stays when the hours cannot be read (no data-tz, a row without times) */
 const DAY_NAMES = { sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday' };
 function openNow() {
   const outs = document.querySelectorAll('[data-open-now]');
   const dl = document.querySelector('dl.hours[data-tz]');
   if (!outs.length || !dl) return;
-  // hours the brief does not give (data-assumed on the dl or a row) never say "Open now": a visitor would walk to a
-  // door that may be shut; the line keeps its own text (empty: nothing shows)
   if (dl.matches('[data-assumed]') || dl.querySelector('[data-assumed]')) return;
   let parts;
   try {
@@ -237,15 +161,6 @@ function openNow() {
   if (text) outs.forEach(o => { o.textContent = text; });
 }
 
-/* ------------------------------------------------------------------ forms
-   form.form (references/system.md, Forms): checked on submit only, never while typing and never by a button held
-   disabled before. A field that fails gets aria-invalid="true" and its reason under it (its .field__error, named by
-   aria-describedby; without one, data-error on the field, else the browser's own words), the status line
-   ([data-form-status], role="status") says how many to fix, and the focus moves to the first. A fixed field clears
-   as it is typed in. With data-endpoint (the client's form address) the form is sent by fetch: "Sending" shows after
-   300ms, then data-sent once the address answers 2xx, else data-failed; the button is held only while it sends.
-   Without data-endpoint the browser sends it its own way (a mailto: stand-in opens the mail app) and no success line
-   is ever shown. Paste is never blocked. */
 function forms() {
   document.querySelectorAll('form.form').forEach(form => {
     form.noValidate = true;
@@ -263,8 +178,6 @@ function forms() {
         (el.closest('.field') || el.parentElement).append(err);
         el.setAttribute('aria-describedby', [...ids, err.id].join(' '));
       }
-      // the written reason is kept once, the first time; an empty one stays empty, so a later failure shows the
-      // browser's message of that moment, never the one an earlier failure left in the line
       if (!('text' in err.dataset)) err.dataset.text = err.textContent.trim();
       return err;
     };
@@ -306,25 +219,20 @@ function forms() {
   });
 }
 
-/* ------------------------------------------------------------------ peek
-   a list beside one photograph that changes to the row under the pointer, the focus or a tap */
 function peek() {
   document.querySelectorAll('[data-peek]').forEach(root => {
     const rows = [...root.querySelectorAll('[data-peek-to]')];
     const pics = [...root.querySelectorAll('[data-peek-for]')];
     if (!rows.length || !pics.length) return;
     let cur = null;
-    // the swap is instant (MO-07): the row's photograph shows, the others hide, nothing fades
     const show = row => {
       const pic = pics.find(p => p.dataset.peekFor === row.dataset.peekTo);
       if (!pic || row === cur) return;
       cur = row;
-      // the row on show is marked beside its photograph only (from 1024); stacked, the list stays plain
       const wide = matchMedia('(min-width: 1024px)').matches;
       rows.forEach(r => r.classList.toggle('is-on', wide && r === row));
       pics.forEach(p => { p.hidden = p !== pic; });
     };
-    // every photograph is fetched now, so a swap never shows an empty frame
     pics.forEach(p => { if (p.loading === 'lazy') p.loading = 'eager'; });
     show(rows.find(r => pics.some(p => !p.hidden && p.dataset.peekFor === r.dataset.peekTo)) || rows[0]);
     rows.forEach(r => {
@@ -335,12 +243,6 @@ function peek() {
   });
 }
 
-/* ------------------------------------------------------------------ phone action bar
-   The bar repeats the page's main actions at a phone's foot, so it waits until the hero's main button has
-   scrolled off the top, and steps away while a link or button on the screen does what one of its own does (the
-   same address, or the same words): one screen never shows one action twice. Hidden it is inert (nothing in it
-   takes the focus or is read), and it never hides while the focus is in it. Without script it is always there,
-   and every section pads for it (system.css, --bar). */
 function actionbar() {
   const bar = document.querySelector('body > nav.actionbar');
   if (!bar) return;
@@ -359,7 +261,7 @@ function actionbar() {
   const twins = [...document.querySelectorAll('a[href], button')].filter(el => !bar.contains(el) && ((el.tagName === 'A' && hrefs.has(el.href)) || labels.has(words(el))));
   const hero = document.querySelector('main > :is(.hero, .section--hero)');
   const lead = hero ? hero.querySelector('.btn--primary') || hero.querySelector('.btn') || hero : null;
-  let past = !lead; // no hero: only the twins on the screen decide
+  let past = !lead;
   const onScreen = new Set();
   const update = () => {
     const show = past && !onScreen.size;
@@ -370,7 +272,6 @@ function actionbar() {
     for (const e of es) past = !e.isIntersecting && e.boundingClientRect.top < 0;
     update();
   }).observe(lead);
-  // a twin under the bar's own strip is hidden by it, so it counts once it is above the strip
   if (twins.length) {
     const io = new IntersectionObserver(es => {
       for (const e of es) { if (e.isIntersecting) onScreen.add(e.target); else onScreen.delete(e.target); }
@@ -382,7 +283,6 @@ function actionbar() {
   update();
 }
 
-/* ------------------------------------------------------------------ visuals */
 let probe;
 function rgb(value) {
   value = (value || '').trim();
@@ -398,9 +298,6 @@ function rgb(value) {
 }
 const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
 
-// The page's lit ground (references/cards.md: sand, sky, sage or painting, <html data-ground>, picked at
-// random from the three on a tech page; a page of kind other has none, it is flat). Without data-ground the
-// page palette picks one, so two sites never share it by default.
 const GROUNDS = ['sand', 'sky', 'sage'];
 function groundTokens() {
   const html = document.documentElement;
@@ -416,9 +313,6 @@ function groundTokens() {
   const t = k => cs.getPropertyValue(`--ground-${k}`).trim();
   return { bg: t('bg'), surface: t('surface'), ink: t('ink'), muted: t('muted'), accent: t('accent') };
 }
-// every ground that holds UI, and the closing band's, takes the lit ground on light and dark pages
-// alike: clearly lighter than a dark card, a clear step darker than white UI, so page, card, panel and
-// UI are never four near-black layers. data-fx-palette on the element wins; --hue changes its accent.
 function lightGrounds() {
   const g = groundTokens();
   document.querySelectorAll('[data-fx]').forEach(el => {
@@ -427,15 +321,10 @@ function lightGrounds() {
     if (!band && !el.matches('.panel, .panel__screen, .frame')) return;
     const hue = rgb(getComputedStyle(el).getPropertyValue('--hue'));
     el.dataset.fxPalette = JSON.stringify({ ...g, ...(hue ? { accent: hex(hue) } : {}) });
-    // the box itself takes the lit colour too: an effect that keeps its host's own background (a
-    // frame's dark surface on a dark page) then still draws on the lit ground, and nothing flashes dark
     if (!band) el.style.backgroundColor = g.bg;
   });
 }
 
-// the featured plan's lit border (cards.css .plan.is-featured): it rests on a quiet accent hairline;
-// on hover or keyboard focus one light runs round its edge (edge-glow, mounted for that lap, then
-// faded and freed), so nothing moves on its own or because the page scrolled
 function glowOnHover(fx, els) {
   for (const el of els) {
     let busy = false;
@@ -444,7 +333,7 @@ function glowOnHover(fx, els) {
       busy = true;
       try {
         let params = {};
-        try { params = JSON.parse(el.dataset.glowParams || '{}'); } catch { /* defaults */ }
+        try { params = JSON.parse(el.dataset.glowParams || '{}'); } catch {   }
         const c = await fx.mount(el, el.dataset.glow, { palette: fx.readPalette(el), params, seed: 2 });
         const r = el.getBoundingClientRect(), per = 2 * (r.width + r.height);
         await new Promise(res => setTimeout(res, per / Math.max(40, Math.min(c.params?.speed || 400, per / 4)) * 1000));
@@ -462,7 +351,6 @@ function glowOnHover(fx, els) {
 }
 
 async function visuals() {
-  // a lit border written as data-fx="edge-glow" is the hover light (data-glow), never a ground
   document.querySelectorAll('[data-fx="edge-glow"]').forEach(el => {
     el.dataset.glow = 'edge-glow';
     if (el.dataset.fxParams && !el.dataset.glowParams) el.dataset.glowParams = el.dataset.fxParams;
@@ -472,11 +360,6 @@ async function visuals() {
   const glows = [...document.querySelectorAll('[data-glow]')];
   const frags = [...document.querySelectorAll('[data-ui-load], [data-ui]')].filter(el => !el.parentElement?.closest('[data-ui-load]'));
   if (!grounds.length && !frags.length && !glows.length) return;
-  // only the hero's ground moves, and not when its frame holds an object (assets/objects: data-print),
-  // which is then that visual's one motion and its pause button the only one in the corner. On a phone
-  // (under 640px), on kind other and on a place nothing loops: the hero's ground is drawn once like the
-  // rest and every fragment holds its finished picture (as most good sites cut motion there), so no
-  // pause button covers the UI. A held fragment still plays while the pointer is on its card.
   const phone = window.matchMedia('(max-width: 639px)').matches || kindOther();
   const box = el => el.closest('.frame, .panel__screen, .panel') || el;
   const moving = phone ? [] : grounds.filter(el => el.closest('.hero, .section--hero') && !box(el).querySelector('[data-print], [data-scene]'));
@@ -487,26 +370,20 @@ async function visuals() {
   ]);
   const name = el => el.dataset.uiLoad || el.dataset.ui || '';
   const loops = el => !phone && !!el.closest('[data-ui-loop], [data-ui-cycles]');
-  // a fragment that does not loop is held on its finished picture as soon as its own load resolves
   frags.forEach(el => { if (!loops(el)) el.setAttribute('data-ui-still', ''); });
   const opts = el => { try { return JSON.parse(el.dataset.uiOpts || '{}'); } catch { return {}; } };
   const run = el => (el.dataset.uiLoad ? ui.load(el, el.dataset.uiLoad, opts(el)) : ui.start(el)).catch(e => console.warn(e));
 
   if (fx) lightGrounds();
   await Promise.all([
-    // the hero's ground moves and keeps its context; every other ground is baked to a picture
     fx && Promise.all(moving.map(el => fx.mountAll(el))),
     fx && grounds.length && ui.grounds(document, fx, { skip: live }),
     ...frags.map(run),
   ]);
-  // the hero's ground moves, so it gets the pause button every loop has (one per frame, shared)
   if (fx && ui) moving.forEach(el => { const c = fx.get(el); if (c) ui.pausable(el.closest('.panel__screen, .panel, .frame') || el, c); });
   if (fx && glows.length) glowOnHover(fx, glows);
 }
 
-/* ------------------------------------------------------------------ page tone
-   <html data-tone="dark|light"> from the palette's base, so a dark footer stays dark on a dark page
-   (system.css .footer--dark) instead of turning into the light inverse */
 function tone() {
   const c = rgb(getComputedStyle(document.documentElement).getPropertyValue('--p-bg'));
   if (!c) return;
@@ -515,10 +392,6 @@ function tone() {
   document.documentElement.dataset.tone = L < 0.18 ? 'dark' : 'light';
 }
 
-/* ------------------------------------------------------------------ pictures always draw
-   A photograph never shows as an empty frame: once the page has loaded, every lazy image is fetched
-   (so one far down the page is there when a visitor or a screenshot reaches it), and one that fails
-   to load is outlined in red and counted (<html data-broken="n">), like a placeholder. */
 function pictures() {
   const html = document.documentElement;
   let broken = 0;
@@ -530,7 +403,6 @@ function pictures() {
     console.warn(`system.js: a picture did not load: ${img.currentSrc || img.src}`);
   };
   document.querySelectorAll('img').forEach(img => {
-    // an SVG with only a viewBox reports no natural width though it draws: decode() tells
     if (img.complete && img.getAttribute('src') && !img.naturalWidth) img.decode().catch(() => fail(img));
     else img.addEventListener('error', () => fail(img), { once: true });
   });
@@ -540,12 +412,6 @@ function pictures() {
   else window.addEventListener('load', () => idle(eager), { once: true });
 }
 
-/* ------------------------------------------------------------------ guards
-   Faults that shipped before: a [bracketed placeholder] or a "(sample)" tag in visible text, a line that
-   explains or apologises ("Names and figures on this page are examples", "made in code", "photographs
-   follow"), a printed .example address, and one effect in more than two sections. Each is marked so it
-   shows in every screenshot and the checker can read it: [data-placeholder] (a red dashed outline,
-   system.css) and <html data-placeholders="n">; <html data-fx-repeat="id ...">. */
 const PLACEHOLDER = /\[[^\]\n]{1,60}\]|\((?:sample|placeholder|example)[^)]{0,30}\)|\bsample (?:figure|price|name|quote|number|photo|page)s?\b|\bplaceholder\b|\bnames and figures\b|\b(?:are|is) (?:examples?|illustrative|invented)\b|\bfor illustration\b|\b(?:made|drawn|rendered) in code\b|\bphotographs? (?:follow|to follow|coming)\b|\bto be replaced\b|[\w.+-]+@[\w-]+\.example\b|\bwww\.[\w-]+\.example\b/i;
 function guards() {
   const html = document.documentElement;
@@ -557,13 +423,11 @@ function guards() {
     if (PLACEHOLDER.test(t.textContent)) { t.parentElement.setAttribute('data-placeholder', ''); n++; }
   }
   document.querySelectorAll('img[alt]').forEach(img => { if (PLACEHOLDER.test(img.alt)) { img.setAttribute('data-placeholder', ''); n++; } });
-  // the old figures note, whatever its words
   document.querySelectorAll('.figures-note').forEach(el => { if (!el.hasAttribute('data-placeholder')) { el.setAttribute('data-placeholder', ''); n++; } });
   if (n) { html.dataset.placeholders = String(n); console.warn(`system.js: ${n} placeholder, sample tag, apology or .example address left in visible text`); }
-  // an effect id in at most two sections (a card group counts once; the closing band is a section)
   const seen = new Map();
   document.querySelectorAll('[data-fx]').forEach(el => {
-    if (el.closest('.nav')) return;   // the menu card's panel is hidden until hover: not counted
+    if (el.closest('.nav')) return;
     const sec = el.closest('section, footer') || el;
     if (!seen.has(el.dataset.fx)) seen.set(el.dataset.fx, new Set());
     seen.get(el.dataset.fx).add(sec);
@@ -572,9 +436,6 @@ function guards() {
   if (repeat.length) { html.dataset.fxRepeat = repeat.join(' '); console.warn(`system.js: effect in more than two sections: ${repeat.join(', ')}`); }
 }
 
-/* ------------------------------------------------------------------ moments
-   The page's one or two dealt moments (assets/moments, references/moments.md): loaded only when the page
-   holds a [data-moment]; data-ready waits for them. mount is idempotent, so nothing mounts twice. */
 async function moments() {
   if (!document.querySelector('[data-moment]')) return;
   const m = await import(new URL('moments/moments.js', HERE).href);
@@ -589,7 +450,6 @@ function init() {
   try { hours(); } catch (e) { console.warn('system.js: hours', e); }
   try { forms(); } catch (e) { console.warn('system.js: forms', e); }
   try { peek(); } catch (e) { console.warn('system.js: peek', e); }
-  // a bar that could not be wired stays shown, as without script, and the hero pads for it again
   try { actionbar(); } catch (e) { console.warn('system.js: actionbar', e); const b = document.querySelector('body > nav.actionbar'); if (b) { b.dataset.bar = 'always'; b.inert = false; } }
   try { pictures(); } catch (e) { console.warn('system.js: pictures', e); }
   try { guards(); } catch (e) { console.warn('system.js: guards', e); }

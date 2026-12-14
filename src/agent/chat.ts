@@ -61,8 +61,6 @@ export async function plan(prompt: string): Promise<Suggestion> {
       })
       if (proposed.success) return proposed.data
     }
-  } catch {
-    /* The manual workflow and built-in commands remain available. */
-  }
+  } catch {}
   return fallback
 }

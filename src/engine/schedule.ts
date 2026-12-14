@@ -1,7 +1,6 @@
 import { Temporal } from '@js-temporal/polyfill'
 import type { Calendar } from '@/engine/types'
 
-// Wall-clock shifts use the contract's time zone, including changes in UTC offset.
 export function dueAt(created: number, minutes: number, zone: string, calendar?: Calendar) {
   if (!calendar) return created + minutes * 60000
   const { start, end, holidays } = calendar

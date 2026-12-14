@@ -34,8 +34,7 @@ export async function requestModel(prompt: Prompt, tool: string) {
   return response
 }
 
-// Accept both a native tool object and the JSON-encoded arguments returned by some adapters.
-// Clearing null optional values does not relax required fields or coerce data types.
+// Some providers encode tool arguments as a JSON string.
 export function decode(value: unknown) {
   let parsed: unknown = value
   if (typeof value === 'string') {

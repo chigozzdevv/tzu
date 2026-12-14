@@ -70,7 +70,6 @@ export function Rules({
         ? {
             ...previous,
             label: added.length ? 'Manual baseline' : 'Previous terms',
-            // Empty numeric inputs require an explicit deadline or exclusion.
             limits: [...previous.limits, ...added.map((service) => ({ service, minutes: 0 }))],
           }
         : { ...proposal, label: 'Manual baseline' },
