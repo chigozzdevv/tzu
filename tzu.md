@@ -5,7 +5,7 @@
 Understand the operational impact of every contract before you sign.
 
 Product and engineering decisions · 13 December 2026 · Confluence Cloud, Jira Service Management and Atlassian Forge  
-**Status** — Proposed architecture for the first release. The API references were checked against the public documentation. No Forge deployment, installation or customer data test has been performed. The examples use synthetic data. Section 8 defines the five agent tools, result formats and report workflow.
+**Development update · 14 December 2026.** The first release is registered and deployed to a private Forge development environment. The [live verification record](tzu/tests/live/roundtrip.md) distinguishes seeded Atlassian checks from local fixtures and pending production tests. This document describes the original design and release plan. Section 8 defines the five agent tools, result formats and report workflow.
 
 [Product](#1-product) · [Confluence](#2-how-confluence-works) · [Screens](#3-screens) · [Flows](#4-user-flows) · [Architecture](#5-architecture) · [APIs](#6-reading-the-evidence) · [Simulation](#7-simulation-rules) · [Agent](#8-tzu-the-agent) · [Tool schemas](#inputs-and-outputs) · [Charts](#charts-and-response-blocks) · [Reports](#reports-in-the-first-release) · [Storage](#9-storage-and-access) · [Monitoring](#10-monitoring) · [Build](#11-build-and-release) · [Tests](#12-acceptance-tests) · [Sources](#13-documentation)
 
@@ -764,33 +764,9 @@ Prove a single real round trip before polishing the site. On a private developme
 
 ### Local setup
 
-The Mac inspected on 13 December resolves `forge` to Foundry at `~/.foundry/bin/forge` and currently reports Node 25.6.1. Keep Foundry in place. Use a project-specific Node 24 LTS version that meets the current [Forge CLI requirements][ai5] and invoke the Atlassian CLI by its explicit path.
+The registered app lives in `tzu/` under the repository root. Start with the [local build and test commands](README.md) and [Forge deployment guide](tzu/docs/install.md). Use the pinned Node 24 version and the explicit Atlassian CLI path to avoid conflicts with Foundry. Check the [Forge CLI requirements][ai5] before updating either tool.
 
-The commands below are a future setup guide. They have not been run. Start in the project folder. Keep the CLI in a separate local tools directory, select a Confluence starter in `create` and name the generated app `tzu`. The paths in section 5 are relative to that generated app root. Keep this decision document in its parent project folder.
-
-```sh
-cd "$HOME/Desktop/TZU CONTRACTS"
-node --version
-npm install --prefix .tools/atlassian @forge/cli
-ATLASSIAN_FORGE="$PWD/.tools/atlassian/node_modules/.bin/forge"
-"$ATLASSIAN_FORGE" --version
-"$ATLASSIAN_FORGE" login
-"$ATLASSIAN_FORGE" create
-cd tzu
-"$ATLASSIAN_FORGE" lint
-```
-
-The generated starter supplies the registered app ID. Configure the manifest, build the React resources and set the development site before continuing. Pin the chosen CLI version and commit the application lockfile. Exclude local tools, dependency folders, builds and secrets. Keep developer tokens out of source and fixture files.
-
-```sh
-npm run build
-npm test
-"$ATLASSIAN_FORGE" lint
-"$ATLASSIAN_FORGE" deploy --environment development
-"$ATLASSIAN_FORGE" install --environment development --product confluence --site "$ATLASSIAN_SITE"
-```
-
-Define `build` and `test` in the project first. Set `ATLASSIAN_SITE` to the test site hostname. Connect Jira on that same site through the supported [multiple-app setup][doc4]. Verify actual contexts and make one real request to each product. Use [installation upgrades][more4] when scopes change. Redeploying code does not grant additional scopes.
+Keep the existing `app.id` and lockfile. Store credentials outside the checkout. Install Confluence first and connect Jira on the same site through the supported [multiple-app setup][doc4]. Verify the installation contexts and read one permitted request. Use [installation upgrades][more4] when scopes change. Redeploying code alone does not grant additional scopes.
 
 ### Delivery plan
 

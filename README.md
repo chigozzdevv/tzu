@@ -2,7 +2,7 @@
 
 Test a proposed first-response commitment against the same past requests before agreeing to it. The first release connects a published Confluence page with one Jira Service Management project on the same site.
 
-**Local development build.** The workspace, replay engine, demo, reports and Forge handlers are implemented. The checkout needs a registered app ID and live permission checks on a development site.
+**Forge development build.** Tzu Contracts is registered and installed on a temporary Atlassian development site with Confluence and Jira Service Management. The [live verification record](tzu/tests/live/roundtrip.md) covers the checks against seeded data, the manual assumptions and the remaining production checks.
 
 ## Local preview
 
@@ -16,7 +16,7 @@ npm run dev
 
 Open [the workspace](http://localhost:3001/) for the fictional Northwind renewal. When loaded directly it uses memory only. An Atlassian Frame connects the interface to the Forge backend. Run `npm run dev:site` inside `tzu/` in a second terminal for the [public preview](http://localhost:5173/) and [guided demo](http://localhost:5173/demo.html).
 
-## Check a result
+## Check the fictional sample
 
 | Terms | On time | Outside scope | What changed |
 | --- | --- | --- | --- |
@@ -57,7 +57,7 @@ The backend entry is `src/index.ts`. An esbuild step resolves `@/` imports to th
 ## Guides
 
 - [Installation and configuration](tzu/docs/install.md)
-- [Live verification checklist](tzu/tests/live/roundtrip.md)
+- [Live verification record](tzu/tests/live/roundtrip.md)
 - [Public page review](tzu/docs/design.md)
 - [Product and simulation rules](tzu.md)
 - [Original layout proposal](STRUCTURE.md)
