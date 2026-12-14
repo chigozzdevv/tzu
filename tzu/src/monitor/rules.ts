@@ -50,7 +50,7 @@ export function evaluate(watch: Watch, now: number, live?: LiveResult) {
     const n = m.met + m.missed
     if (
       m.open &&
-      n > 0 &&
+      m.missed > 0 &&
       !m.scope &&
       !m.unknown &&
       !live.snapshot.gaps.length &&

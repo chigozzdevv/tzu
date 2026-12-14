@@ -146,7 +146,7 @@ export function Service({
       {
         heading: 'Decision',
         lines: [
-          initialChoice ? describe(initialChoice.choice) : 'Pending. ' + lead.detail,
+          initialChoice ? describe(initialChoice.choice) : 'Pending',
           ...(initialChoice?.reason ? [initialChoice.reason] : []),
         ],
       },
@@ -190,7 +190,10 @@ export function Service({
   async function savedModel(item: Report) {
     return buildModel(await actions.export(session, item), item)
   }
-  const protectedReport = report ? session.reports.find((r) => r.id === report) : undefined
+  const protectedReport =
+    !dirty && report && initial.analysis.id === session.analysis.id
+      ? session.reports.find((r) => r.id === report)
+      : undefined
   const periodLabel =
     snapshot.from === snapshot.through
       ? period(month)
@@ -293,13 +296,11 @@ export function Service({
         />
       )}
       {tab === 'Report' &&
-        (protectedReport || !report ? (
+        (protectedReport || !report || dirty || session.analysis.id !== initial.analysis.id ? (
           <ReportView
             initial={protectedReport}
-            build={(options) =>
-              protectedReport ? buildModel(session, protectedReport) : summary(options)
-            }
-            items={session.reports}
+            build={(options, saved) => (saved ? buildModel(session, saved) : summary(options))}
+            items={dirty ? [] : session.reports}
             runs={runs}
             month={month}
             save={

@@ -45,7 +45,8 @@ export async function decide(actor: string, input: Input<'decide'>) {
   }
   async function finish(row: Stored<Decision>) {
     if (input.enrollment) await enrollRun(actor, data.analysis, row, input.enrollment)
-    await activate(data.analysis, row)
+    const expires = input.enrollment ? (await tracking(review))?.expires : undefined
+    await activate(data.analysis, row, expires)
     await activity(review, data.expires, {
       latest: run,
       ...(row.status === 'active' ? {} : { decision: row.status }),
@@ -92,11 +93,29 @@ export async function report(actor: string, input: Input<'report'>): Promise<Rep
   }
   const existing = await kvs.get<Stored<Report>>(key)
   if (existing) return check(existing)
+  const number = input.decision
+  const recorded = number
+    ? await kvs.get<Stored<Decision>>(keyFor(review, `decision:${run}:${number}`))
+    : undefined
+  if (
+    number &&
+    (!recorded ||
+      recorded.run !== run ||
+      recorded.revision !== number ||
+      recorded.expires <= Date.now())
+  )
+    expired()
+  if (number !== undefined && (await kvs.get(keyFor(review, `decision:${run}:${number + 1}`))))
+    throw new ReviewError(
+      'The decision changed. Reopen this review before saving a report.',
+      'changed',
+    )
   const revision = await reserveRevision(review, id, ready.analysis.source.expires)
   const record: Stored<Report> = {
     id,
     run,
     settings,
+    ...(recorded && settings.audience !== 'Negotiation' ? { decision: strip(recorded) } : {}),
     actor,
     expires: ready.expires,
     created: Date.now(),

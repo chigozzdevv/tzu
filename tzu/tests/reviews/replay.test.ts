@@ -18,6 +18,8 @@ const flags = vi.hoisted(() => ({
   moved: false,
   count: 1,
   updated: 'stable',
+  delay: 150,
+  created: Date.UTC(2026, 10, 5, 10),
 }))
 const jobs = vi.hoisted(() => [] as Job[])
 const epoch = Date.UTC(2026, 10, 5, 10)
@@ -82,7 +84,7 @@ vi.mock('@forge/api', () => {
             key: 'HELP-' + (i + 1),
             fields: {
               project: { key: 'HELP' },
-              created: new Date(epoch).toISOString(),
+              created: new Date(flags.created).toISOString(),
               updated: flags.updated,
             },
           })),
@@ -112,13 +114,15 @@ vi.mock('@forge/api', () => {
                 id: String(i),
                 public: true,
                 author: { accountId: actor },
-                created: { epochMillis: epoch + (i ? 150 : 1) * 60000 },
+                created: { epochMillis: flags.created + (i ? flags.delay : 1) * 60000 },
                 body: 'Do not retain',
               })),
         })
       if (url.includes('/request?limit='))
         return response({
-          values: [{ issueKey: 'HELP-1', summary: 'Private', createdDate: { epochMillis: epoch } }],
+          values: [
+            { issueKey: 'HELP-1', summary: 'Private', createdDate: { epochMillis: flags.created } },
+          ],
         })
       const last = url.split('/').at(-1)
       const id = last === 'HELP-1' ? '100' : last
@@ -127,7 +131,7 @@ vi.mock('@forge/api', () => {
         issueKey: 'HELP-' + (Number(id) - 99),
         serviceDeskId: '3',
         requestTypeId: 'Core',
-        createdDate: { epochMillis: epoch },
+        createdDate: { epochMillis: flags.created },
         reporter: { accountId: 'reporter' },
       })
     },
@@ -254,6 +258,8 @@ beforeEach(() => {
   db.clear()
   jobs.length = 0
   flags.count = 1
+  flags.created = epoch
+  flags.delay = 150
   flags.updated = 'stable'
   Object.assign(flags, { version: 1, denied: false, empty: false, closed: false, moved: false })
 })
@@ -489,6 +495,100 @@ it('handles identical concurrent decision requests as one operation', async () =
   const [a, b] = await Promise.all([ok('decide', input), ok('decide', input)])
   expect(a).toEqual(b)
   expect((await ok('result', { review, run }))?.decisions).toEqual([a])
+})
+it('pins the exact decision on private reports and withholds notes from negotiation', async () => {
+  const { review, run } = await fixture()
+  const original = {
+    review,
+    run,
+    revision: 0,
+    selected: 0,
+    status: 'approve' as const,
+    reason: 'Internal costs',
+  }
+  const expected = await ok('decide', original)
+  const input = {
+    review,
+    run,
+    decision: 1,
+    operation: '1234567890abcdefabcdef123',
+    settings: { audience: 'Executive' as const, detailed: false, charts: false, evidence: false },
+  }
+  const saved = await ok('report', input)
+  expect(saved.decision).toEqual(expected)
+  const negotiation = await ok('report', {
+    ...input,
+    settings: { ...input.settings, audience: 'Negotiation' },
+    operation: input.operation + 'a',
+  })
+  expect(negotiation.decision).toBeUndefined()
+  await ok('decide', { ...original, revision: 1, reason: 'Changed decision', status: 'defer' })
+  expect((await ok('export', { review, report: saved.id })).report.decision).toEqual(expected)
+  expect(await invoke('report', { ...input, operation: input.operation + 'b' })).toMatchObject({
+    ok: false,
+    code: 'changed',
+  })
+})
+it('checks new requests only after activation, deduplicates alerts and stops on lost access', async () => {
+  const now = Date.UTC(2026, 11, 14, 9)
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    vi.setSystemTime(now)
+    const { review, run } = await fixture()
+    const base = {
+      review,
+      run,
+      revision: 0,
+      selected: 0,
+      status: 'approve' as const,
+      reason: 'Reviewed',
+      notify: true,
+    }
+    await ok('decide', base)
+    await schedule()
+    expect(jobs).toHaveLength(0)
+    const policy = defaultPolicy(true)
+    const active = await ok('decide', {
+      ...base,
+      revision: 1,
+      status: 'active',
+      enrollment: { policy, until: '2027-12-20' },
+    })
+    await schedule()
+    expect(jobs).toEqual([{ id: review }])
+    await checkContract(review)
+    expect(await ok('live', { review })).toBeNull()
+    flags.created = now + 60000
+    flags.count = 3
+    flags.empty = true
+    vi.setSystemTime(now + 6 * 3600000)
+    await checkContract(review)
+    expect((await ok('live', { review }))?.result.monthly[0]?.unknown).toBe(3)
+    expect((await ok('welcome', {})).recent[0]?.notices).toHaveLength(0)
+    flags.empty = false
+    flags.delay = 300
+    await checkContract(review)
+    await checkContract(review)
+    const live = await ok('live', { review })
+    expect(live?.result.monthly[0]).toMatchObject({ missed: 3, open: true, passed: null })
+    const alerts = (await ok('welcome', {})).recent[0]?.notices
+    expect(alerts?.map((a) => a.event).sort()).toEqual(['miss', 'risk'])
+    vi.setSystemTime(Date.UTC(2027, 0, 1))
+    await checkContract(review)
+    expect((await ok('welcome', {})).recent[0]?.notices?.some((a) => a.event === 'breach')).toBe(
+      true,
+    )
+    flags.denied = true
+    await checkContract(review)
+    expect(await ok('live', { review })).toBeNull()
+    expect((await ok('welcome', {})).recent[0]?.watch?.issue).toBe(true)
+    flags.denied = false
+    await ok('alerts', { review, watch: active.id, policy: defaultPolicy(false) })
+    await schedule()
+    expect(jobs).toHaveLength(1)
+  } finally {
+    vi.useRealTimers()
+  }
 })
 it('preserves confirmed terms for a scoped refresh without retaining old evidence', async () => {
   const { review, run } = await fixture()

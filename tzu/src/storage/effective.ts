@@ -12,7 +12,11 @@ function binding({ scope, passage }: Configuration) {
 }
 // Effective rule versions survive the snapshot within the review lifetime.
 // Only the rule, an opaque mapping digest and the activation reference are kept.
-export async function activate(analysis: Analysis, decision: Decision) {
+export async function activate(
+  analysis: Analysis,
+  decision: Decision,
+  expires = analysis.source.expires,
+) {
   const terms = analysis.scenarios[decision.selected]
   if (decision.status !== 'active' || !terms) return
   const key = keyFor(analysis.review, 'effective:' + decision.id)
@@ -24,7 +28,7 @@ export async function activate(analysis: Analysis, decision: Decision) {
     run: analysis.id,
     passage: analysis.settings.passage,
     binding: binding(analysis.settings),
-    expires: analysis.source.expires,
+    expires,
   }
   const saved = await claim(key, entry, entry.expires)
   if (digest(saved.value) !== digest(entry))

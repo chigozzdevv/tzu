@@ -63,10 +63,29 @@ export function buildModel(data: Ready, report: Report) {
   }
   const sections: Section[] =
     audience === 'Negotiation'
-      ? [terms, summary, provenance]
+      ? [terms, summary]
       : audience === 'Executive'
         ? [summary, provenance, terms]
         : [provenance, summary, terms]
+  const decision = report.decision
+  if (decision && audience !== 'Negotiation') {
+    const selected = results[decision.selected]
+    if (!selected || decision.run !== report.run)
+      throw Error('Use the decision recorded on this run.')
+    const description = {
+      approve: 'Proposal accepted',
+      defer: 'Decision deferred',
+      revise: 'Counteroffer recorded',
+      active: 'Active terms',
+    }[decision.status]
+    sections.unshift({
+      heading: 'Decision',
+      lines: [
+        description + (decision.status === 'active' ? ' · ' + selected.terms.label : ''),
+        ...(decision.reason ? [decision.reason] : []),
+      ],
+    })
+  }
   const expense = results.flatMap((r) => {
     const s = r.terms.staffing
     if (!s) return []

@@ -310,6 +310,7 @@ export function localClient(move: (path: string) => void, seed: boolean): Client
           created: Date.now(),
           run: id,
           settings: input.settings,
+          decision: input.settings.audience === 'Negotiation' ? undefined : data.decisions.at(-1),
           revision: data.reports.length + 1,
         }
         data.reports.push(record)

@@ -101,7 +101,7 @@ export async function checkContract(id: string) {
       await putBlob(keyFor(id, 'live'), live, end)
       await kvs.set(keyFor(id, 'observed'), { watch: watch.id, expires: end }, { ttl: ttl(end) })
     } else await kvs.delete(keyFor(id, 'observed'))
-    const facts = evaluate(watch, now, issue ? undefined : live)
+    const facts = issue ? [] : evaluate(watch, now, live)
     for (const event of facts) {
       const uuid = digest({ id, watch: watch.id, event: event.event, key: event.key })
       const end = Math.min(expires, now + 30 * day)

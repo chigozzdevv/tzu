@@ -145,7 +145,12 @@ export const schemas = {
     status: z.enum(['revise', 'defer', 'approve', 'active']),
     revision: z.int().nonnegative(),
   }),
-  report: z.strictObject({ ...run, settings: reportSettings, operation: id }),
+  report: z.strictObject({
+    ...run,
+    settings: reportSettings,
+    decision: z.int().nonnegative().optional(),
+    operation: id,
+  }),
   export: z.strictObject({ ...ref, report: id }),
   invite: z.strictObject({ ...ref, account, remove: z.boolean() }),
   chat: z.strictObject({ ...ref, prompt: z.string().trim().min(1).max(500), run: id.optional() }),

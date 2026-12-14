@@ -17,7 +17,7 @@ export function ReportView({
   month,
   share,
 }: {
-  build: (settings: ReportSettings) => Model
+  build: (settings: ReportSettings, saved?: Report) => Model
   save?: (settings: ReportSettings, operation: string) => Promise<Report>
   open?: (report: Report) => Promise<Model>
   initial?: Report
@@ -32,10 +32,10 @@ export function ReportView({
   const [settings, set] = useState<ReportSettings>(
     initial?.settings ?? { audience: 'Executive', charts: false, evidence: false, detailed: false },
   )
-  const [saved, add] = useState(items)
+  const [saved, add] = useState(() => items)
   const operation = useRef<string>(crypto.randomUUID())
   const { busy, task, note, setNote, error } = useActivity()
-  const model = copy ?? build(settings)
+  const model = copy ?? build(settings, selected)
   function change(next: ReportSettings) {
     setCopy(undefined)
     select(undefined)
@@ -196,7 +196,7 @@ export function ReportView({
               task(async () => {
                 const item = await save(settings, operation.current)
                 operation.current = crypto.randomUUID()
-                add((old) => [...old.filter((r) => r.id !== item.id), item])
+                add((old) => [...old.filter((r) => r.id !== item.id && r.run === item.run), item])
                 await view(item)
               })
             }

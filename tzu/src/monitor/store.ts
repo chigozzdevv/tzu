@@ -99,7 +99,10 @@ async function enroll(review: Review, watch: Watch, scope?: Scope) {
   const id = review.id
   const expires = validateEnrollment(watch, watch.zone)
   const existing = await tracking(id)
-  if (existing?.watch.id === watch.id) return existing.watch
+  if (existing?.watch.id === watch.id) {
+    await kvs.set('watch:' + id, { id }, { ttl: ttl(existing.expires) })
+    return existing.watch
+  }
   if (existing)
     throw new ReviewError('These terms are already active. Start a new review for changes.')
   const retain = Math.max(review.expires, expires)

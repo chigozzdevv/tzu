@@ -81,6 +81,7 @@ export type ReportSettings = {
   detailed: boolean
 }
 export type Report = {
+  decision?: Decision
   id: string
   run: string
   settings: ReportSettings

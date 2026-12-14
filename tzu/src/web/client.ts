@@ -62,7 +62,13 @@ export function actionsFor(client: Client, initial: Session, installation: strin
         status,
       }),
     report: (state, settings, operation) =>
-      call('report', { review, run: state.analysis.id, settings, operation }),
+      call('report', {
+        review,
+        run: state.analysis.id,
+        settings,
+        operation,
+        decision: state.decisions.at(-1)?.revision ?? 0,
+      }),
     export: async (state, item) => {
       const { report, ready } = await call('export', { review, report: item.id })
       if (
