@@ -252,10 +252,9 @@ export function Service({
         if (target === 'Evidence') pick({ index })
         go(target)
       }}
-      title={source.title}
+      data={data}
       active={!!watch}
       subtitle={requestCount(snapshot.tickets.length) + ' · ' + periodLabel}
-      onTitle={() => client.navigate(reviewPath(review) + '/source')}
     >
       {error && <p role="alert">{error}</p>}
       {tab === 'Impact' && (

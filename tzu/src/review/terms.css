@@ -218,9 +218,27 @@
   margin: 9px 0;
   font-size: 12px;
 }
-.desk .page-head .details-link {
+.desk .contract-links {
+  display: inline-flex;
+  flex: none;
+}
+.desk .contract-links > :where(button) {
   font-size: 13px;
+  white-space: nowrap;
   border-color: var(--line);
+}
+.desk .contract-links > :first-child:not(:only-child) {
+  border-radius: 8px 0 0 8px;
+}
+.desk .contract-links .open-page {
+  border-radius: 0 8px 8px 0;
+  border-left: none;
+  padding-inline: 9px;
+  color: var(--accent);
+}
+.desk .contract-links button:focus-visible {
+  position: relative;
+  z-index: 1;
 }
 .desk .page-head .original-page {
   min-height: 36px;
@@ -307,11 +325,12 @@
   margin-bottom: 10px;
 }
 @container (max-width: 540px) {
-  .desk .page-head .details-link {
-    font-size: 12px;
-    white-space: nowrap;
+  .desk .page-head .contract-links {
     margin-top: -5px;
-    padding-inline: 9px;
+  }
+  .desk .contract-links button {
+    font-size: 12px;
+    padding-inline: 8px;
   }
   .desk .page-head .original-page {
     min-width: 36px;

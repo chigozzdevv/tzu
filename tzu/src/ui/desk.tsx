@@ -23,13 +23,11 @@ export function Heading({
   status,
   children,
   onBack,
-  onTitle,
 }: {
   title: string
   status?: string
   children?: ReactNode
   onBack?: () => void
-  onTitle?: () => void
 }) {
   const { back } = useDesk()
   return (
@@ -49,11 +47,6 @@ export function Heading({
           <span className={'stage' + (status === 'Active' ? ' active' : '')}>{status}</span>
         )}
       </div>
-      {onTitle && (
-        <button type="button" className="details-link" onClick={onTitle}>
-          View contract
-        </button>
-      )}
       {children}
     </div>
   )

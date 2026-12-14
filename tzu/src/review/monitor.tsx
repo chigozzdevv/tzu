@@ -8,6 +8,7 @@ import { dateLabel, type EventKind, type LiveResult, money, type Watch } from '@
 import type { ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { reviewPath } from '@/ui/client'
+import { ContractLinks } from '@/ui/contract-links'
 import { Heading, useDesk } from '@/ui/desk'
 import { clockName, goal, metricName, period, serviceName, timestamp } from '@/ui/format'
 
@@ -253,13 +254,7 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
             View decision
           </button>
         )}
-        <button
-          type="button"
-          className="tc-link"
-          onClick={() => client.navigate(reviewPath(id) + '/source')}
-        >
-          View contract
-        </button>
+        <ContractLinks data={data} />
         {watch.policy.enabled && !client.local && (
           <button
             type="button"

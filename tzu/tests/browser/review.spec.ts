@@ -158,17 +158,27 @@ test('embedded review pins a passage, collects one request and locks the screen 
     scope: { project: 'HELP', support: ['agent'] },
   })
   expect(saved?.scenarios).toHaveLength(1)
+  const original = app.getByRole('button', { name: 'Open in Confluence' })
+  const frame = page.locator('iframe')
+  await frame.evaluate((node) => node.setAttribute('width', '320'))
+  await expect(original).toBeVisible()
+  expect(await app.locator('.page-head').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  )
+  await original.click()
+  await frame.evaluate((node) => node.setAttribute('width', '1100'))
+  await expect(app.locator('body')).toHaveAttribute(
+    'data-opened',
+    '/wiki/pages/viewpage.action?pageId=42',
+  )
+  await expect(app.getByRole('tab', { name: 'Impact' })).toBeVisible()
   const view = app.getByRole('button', { name: 'View contract', exact: true })
   await view.click()
   const contract = app.getByRole('article', { name: 'Contract text' })
   await expect(contract).toBeVisible()
   await expect(contract).toContainText('First public reply in 2 hours')
   await expect(app.locator('.history time')).toHaveAttribute('datetime', '2026-12-14T12:30:00.000Z')
-  await app.getByRole('button', { name: 'Open in Confluence' }).click()
-  await expect(app.locator('body')).toHaveAttribute(
-    'data-opened',
-    '/wiki/pages/viewpage.action?pageId=42',
-  )
+  await expect(original).toHaveText('Open in Confluence')
   const access = app.getByText('Access and removal', { exact: true })
   await expect(app.getByLabel('Reader account ID')).toBeHidden()
   await access.press('Enter')

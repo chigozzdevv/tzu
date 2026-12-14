@@ -1,24 +1,7 @@
-import { ArrowUpRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { ReviewData, Source } from '@/shared/review'
 import { reviewPath } from '@/ui/client'
 import { useDesk } from '@/ui/desk'
-
-export function OriginalPage({ source }: { source: Source }) {
-  const { client } = useDesk()
-  if (client.local || source.id === 'direct') return null
-  return (
-    <button
-      type="button"
-      className="tc-link original-page"
-      title="Open in Confluence"
-      onClick={() => client.open('/wiki/pages/viewpage.action?pageId=' + source.id)}
-    >
-      <span>Open in Confluence</span>
-      <ArrowUpRight size={17} aria-hidden="true" />
-    </button>
-  )
-}
 
 export function ContractText({ source, expanded }: { source: Source; expanded: boolean }) {
   const paragraphs = source.passages.filter((p) => p.text !== 'Embedded content requires review.')

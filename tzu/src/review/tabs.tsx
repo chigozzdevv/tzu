@@ -1,5 +1,7 @@
 import { CalendarDays } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
+import type { ReviewData } from '@/shared/review'
+import { ContractLinks } from '@/ui/contract-links'
 import { Heading, useDesk } from '@/ui/desk'
 
 const names = ['Impact', 'Evidence', 'Counteroffer', 'Decision', 'Report'] as const
@@ -17,23 +19,23 @@ export function useTabs(initial?: Tab) {
   return { tab, go }
 }
 export function Tabs({
-  title,
+  data,
   subtitle,
   active,
   tab,
   go,
   children,
-  onTitle,
 }: {
-  title: string
+  data: ReviewData
   subtitle: string
   active: boolean
   children: ReactNode
-  onTitle: () => void
 } & ReturnType<typeof useTabs>) {
   return (
     <section className="assessment">
-      <Heading title={title} status={active ? 'Original review' : 'In review'} onTitle={onTitle} />
+      <Heading title={data.source.title} status={active ? 'Original review' : 'In review'}>
+        <ContractLinks data={data} />
+      </Heading>
       <div className="rail">
         <div role="tablist" aria-label="Contract review">
           {names.map((name, i) => (

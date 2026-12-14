@@ -224,6 +224,7 @@ test('trace a quoted commitment through nine service types into missed deadlines
     )
     expect(singleLine, 'Tab labels at ' + width + 'px').toBe(true)
   }
+  await expect(app.getByRole('button', { name: 'Open in Confluence' })).toHaveCount(0)
   await app.getByRole('button', { name: 'View contract' }).click()
   const text = app.getByRole('article', { name: 'Contract text' })
   await expect(text).toBeVisible()

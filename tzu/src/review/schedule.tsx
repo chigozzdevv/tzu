@@ -8,7 +8,6 @@ import type { Obligation } from '@/shared/insights'
 import { dateLabel, money, type Plan, type Price, planTotal } from '@/shared/portfolio'
 import type { ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
-import { reviewPath } from '@/ui/client'
 import { Heading, useDesk } from '@/ui/desk'
 
 function terms(plan: Plan, price: Price) {
@@ -129,10 +128,9 @@ export function Schedule({
   return (
     <Tabs
       {...tabs}
-      title={source.title}
+      data={data}
       active={!!watch}
       subtitle={lease ? plan.months + ' months' : 'Delivery'}
-      onTitle={() => client.navigate(reviewPath(review) + '/source')}
     >
       {error && <p role="alert">{error}</p>}
       {tab === 'Impact' && (
