@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { gunzipSync } from 'node:zlib'
 import { chat } from '@forge/llm'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { reserve } from '@/agent/budget'
 import { decode } from '@/agent/provider'
 import { handler } from '@/index'
 import { calculate, type Job } from '@/jobs/replay'
@@ -830,15 +831,21 @@ it('presents supported AI terms, maps actual services and saves a reviewed repor
   expect((await ok('interpret', { review, offset: 0 })).reading).toEqual(reading)
   expect((await ok('interpret', { review, offset: 0 })).reading).toEqual(reading)
   expect(chat).toHaveBeenCalledTimes(1)
-  expect(vi.mocked(chat).mock.calls[0]?.[0].model).toBe('claude-haiku-5-5')
+  expect(vi.mocked(chat).mock.calls[0]?.[0].model).toBe('claude-sonnet-5-5')
   const row = { service: 'Core', minutes: 120, passage: 'p1', reason: 'All requests.' }
   mockTool('match_services', { matches: [row] })
   expect(await ok('match', { review, snapshot: input.snapshot })).toMatchObject({
     mapping: { matches: [row] },
   })
   mockTool('investigate_impact', { ...brief, alternative: { service: 'Other', minutes: 100 } })
+  db.set(keyFor(review, 'advice:' + run), {
+    brief: { ...brief, impact: 'Old Haiku assessment.' },
+    expires: Date.now() + 100000,
+  })
   const analysis = await ok('analyze', { review, run })
   expect(analysis.brief).toEqual(brief)
+  expect((await ok('analyze', { review, run })).brief).toEqual(brief)
+  expect(chat).toHaveBeenCalledTimes(3)
   mockTool('write_report', { summary: 'Check coverage before agreeing.' })
   const report = await ok('report', {
     review,
@@ -861,6 +868,9 @@ it('presents supported AI terms, maps actual services and saves a reviewed repor
     /Core|Do not retain|gaps|late|month|assumption|costs|HELP/,
   )
   expect(JSON.stringify(vi.mocked(chat).mock.calls)).not.toContain('Do not retain')
+  expect(
+    vi.mocked(chat).mock.calls.every(([request]) => request.model === 'claude-sonnet-5-5'),
+  ).toBe(true)
   flags.denied = true
   expect((await invoke('analyze', { review, run })).ok).toBe(false)
 })
@@ -889,14 +899,48 @@ it('rejects invented citations, invented scores, unknown services and unapproved
   expect((await ok('match', { review, snapshot: input.snapshot })).mapping).toEqual({ matches: [] })
   expect((await ok('result', { review, run }))?.results[0]?.monthly[0]?.met).toBe(1)
 })
-it('fails closed at the development budget even if model calls fail', async () => {
+const budgetHead = 'ai:dev:budget:head'
+it('charges only reported Sonnet usage once and carries earlier test reservations forward', async () => {
+  db.set('ai:dev:budget:recent', 8)
+  const settle = await reserve()
+  expect(db.get(budgetHead)).toMatchObject({ used: 300000, pending: [1] })
+  await settle({ input_tokens: 10000, output_tokens: 1000 })
+  await settle({ input_tokens: 10000, output_tokens: 1000 })
+  expect(db.get(budgetHead)).toMatchObject({ used: 230000, pending: [] })
+  const fail = await reserve()
+  await fail({ input_tokens: 1 })
+  expect(db.get(budgetHead)).toMatchObject({ used: 330000 })
+})
+it('shares a single remaining reservation between concurrent reviews and recovers from a stale head', async () => {
+  db.set(budgetHead, { revision: 12, used: 9_890_000, pending: [] })
+  const both = await Promise.allSettled([reserve(), reserve()])
+  expect(both.filter((r) => r.status === 'rejected')).toHaveLength(1)
+  const success = both.find((r) => r.status === 'fulfilled')
+  if (success?.status !== 'fulfilled') throw Error('No reservation')
+  const before = db.get(budgetHead)
+  await success.value({ input_tokens: 2000, output_tokens: 200 })
+  expect(db.get(budgetHead)).toMatchObject({ used: 9_896_000 })
+  db.set(budgetHead, before)
+  await reserve()
+  expect(db.get(budgetHead)).toMatchObject({ used: 9_996_000 })
+  await expect(reserve()).rejects.toThrow('budget')
+})
+it('uses reported token costs to allow more than a hundred small calls', async () => {
+  for (let i = 0; i < 101; i++) {
+    const settle = await reserve()
+    await settle({ input_tokens: 1000, output_tokens: 200 })
+  }
+  expect(db.get(budgetHead)).toMatchObject({ used: 404000, pending: [] })
+})
+it('stops at ten dollars when every request consumes its entire reservation', async () => {
   vi.stubEnv('TZU_AI', 'development')
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 100; i++) {
     const { review } = await ok('create', { page: '42', version: 1 })
     mockTool('read_contract', reading)
     await ok('interpret', { review, offset: 0 })
   }
   const { review } = await ok('create', { page: '42', version: 1 })
   expect((await ok('interpret', { review, offset: 0 })).problem).toContain('budget')
-  expect(chat).toHaveBeenCalledTimes(40)
+  expect(chat).toHaveBeenCalledTimes(100)
+  expect(db.get(budgetHead)).toMatchObject({ used: 10_000_000 })
 })
