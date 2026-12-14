@@ -4,6 +4,7 @@ import type { Ticket } from '@/engine/types'
 import { verifyIssues } from '@/integrations/jira/search'
 import { comments, request } from '@/integrations/jsm/request'
 import { denied, expired, ReviewError } from '@/server/errors'
+import { checkPages } from '@/server/transfer'
 import type { Review } from '@/shared/review'
 import { keyFor } from '@/storage/records'
 import { reviewSource } from '@/storage/source'
@@ -35,34 +36,33 @@ export async function access(id: string, actor: string, write = false, allowChan
 }
 export async function verifyTickets(tickets: Ticket[], requestTypes = false) {
   if (!installation().jira) denied()
-  await verifyIssues(tickets.map((t) => t.id))
-  for (let i = 0; i < tickets.length; i += 3) {
-    await Promise.all(
-      tickets.slice(i, i + 3).map(async (t) => {
-        const live = await request(t.id)
-        if (live.issueId !== t.id || live.issueKey !== t.key) denied()
-        // Older runs have only the request type ID. Resolve a display label without altering the saved matching key.
-        if (
-          requestTypes &&
-          !t.serviceName &&
-          live.requestType?.name &&
-          live.requestTypeId === t.service
-        )
-          t.serviceName = live.requestType.name
-        // Reading the request alone does not grant access to all of its internal notes.
-        if (t.events.length) {
-          const visible = new Map((await comments(t.id)).map((c) => [c.id, c]))
-          for (const event of t.events) {
-            const item = visible.get(event.id)
-            if (
-              !item ||
-              item.created.epochMillis !== event.at ||
-              item.public === (event.kind === 'internal')
-            )
-              denied()
-          }
-        }
-      }),
+  const labels = await checkPages(tickets, async (t, names) => {
+    const live = await request(t.id)
+    if (live.issueId !== t.id || live.issueKey !== t.key) denied()
+    // Older runs have only the request type ID. Resolve a display label without altering the saved matching key.
+    if (
+      requestTypes &&
+      !t.serviceName &&
+      live.requestType?.name &&
+      live.requestTypeId === t.service
     )
-  }
+      names[t.service] = live.requestType.name
+    // Reading the request alone does not grant access to all of its internal notes.
+    if (t.events.length) {
+      const visible = new Map((await comments(t.id)).map((c) => [c.id, c]))
+      for (const event of t.events) {
+        const item = visible.get(event.id)
+        if (
+          !item ||
+          item.created.epochMillis !== event.at ||
+          item.public === (event.kind === 'internal')
+        )
+          denied()
+      }
+    }
+  })
+  await verifyIssues(tickets.map((t) => t.id))
+  if (requestTypes)
+    for (const t of tickets)
+      if (!t.serviceName && t.service && labels[t.service]) t.serviceName = labels[t.service]
 }

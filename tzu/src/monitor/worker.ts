@@ -2,22 +2,21 @@ import { randomUUID } from 'node:crypto'
 import { type AsyncEvent, Queue } from '@forge/events'
 import { kvs } from '@forge/kvs'
 import { replay } from '@/engine/replay'
-import { collectOne } from '@/evidence/collect'
+import { advanceBatch, type Batch, begin } from '@/evidence/collect'
 import { asOwner } from '@/integrations/identity'
-import { search, verifyIssues } from '@/integrations/jira/search'
 import { evaluate, todayAt } from '@/monitor/rules'
 import { tracking } from '@/monitor/store'
 import { access } from '@/server/access'
-import { denied, ReviewError } from '@/server/errors'
+import { ReviewError } from '@/server/errors'
 import type { LiveResult } from '@/shared/portfolio'
 import type { Review, Scope } from '@/shared/review'
 import { digest } from '@/storage/digest'
-import { claim, day, keyFor, list, putBlob, ttl } from '@/storage/records'
+import { claim, day, getBlob, keyFor, list, putBlob, ttl } from '@/storage/records'
 
-type Job = { id: string }
-const enqueue = async (id: string) =>
+type Job = { id: string; cursor?: string }
+const enqueue = async (id: string, cursor?: string) =>
   new Queue<Job>({ key: 'monitor' }).push({
-    body: { id },
+    body: cursor ? { id, cursor } : { id },
     concurrency: { key: 'watch-' + id, limit: 1 },
   })
 export async function schedule() {
@@ -37,7 +36,7 @@ export async function refresh(actor: string, { review }: { review: string }) {
   await enqueue(review)
   return { queued: true }
 }
-async function observe(scope: Scope, now: number, started: number) {
+function observation(scope: Scope, now: number, started: number) {
   const { zone } = scope
   const month = todayAt(now, zone).with({ day: 1 })
   const through = month.toString().slice(0, 7)
@@ -51,24 +50,11 @@ async function observe(scope: Scope, now: number, started: number) {
     passage: 'manual',
     assumption: 'Active terms',
   }
-  const matching = await search(settings, now, true)
-  const issues = matching.filter((i) => Date.parse(i.fields.created) >= started)
-  if (!issues.length) return
-  const tickets = []
-  for (let i = 0; i < issues.length; i += 3) {
-    const group = await Promise.all(
-      issues.slice(i, i + 3).map((issue) => collectOne(issue, { settings, cutoff: now })),
-    )
-    for (const item of group) if (item) tickets.push(item)
-  }
-  if (!tickets.length) return
-  const verified = await verifyIssues(issues.map((i) => i.id))
-  if (issues.some((i) => verified.get(i.id) !== i.fields.updated)) denied()
-  return { id: randomUUID(), zone, from, through, cutoff: now, tickets, gaps: [] }
+  return settings
 }
-export async function checkContract(id: string) {
+export async function checkContract(id: string, cursor?: string) {
   const [review, state] = await Promise.all([kvs.get<Review>(keyFor(id, 'info')), tracking(id)])
-  const now = Date.now()
+  let now = Date.now()
   if (!review || !state?.watch.policy.enabled || state.expires <= now || review.expires <= now)
     return
   const { watch, scope, expires } = state
@@ -88,8 +74,42 @@ export async function checkContract(id: string) {
     try {
       await access(id, review.owner, true)
       if (scope && watch.terms) {
-        const snapshot = await observe(scope, now, watch.started)
-        if (snapshot) live = { snapshot, result: replay(snapshot, watch.terms) }
+        const binding = digest({ watch, scope })
+        const pending = cursor
+          ? await getBlob<{ batch: Batch; binding: string }>(keyFor(id, 'observe:' + cursor))
+          : undefined
+        if (pending && pending.binding !== binding) return
+        const batch =
+          pending?.batch ?? begin(id, review.owner, observation(scope, now, watch.started), now)
+        if (batch.actor !== review.owner || batch.review !== id) return
+        const latest = await kvs.get<{ checked: number }>(keyFor(id, 'health'))
+        if (cursor && latest && latest.checked >= batch.cutoff) return
+        if (!(await advanceBatch(batch, Date.now() + 450000, 180, watch.started))) {
+          if (await valid()) {
+            const next = randomUUID()
+            await putBlob(
+              keyFor(id, 'observe:' + next),
+              { batch, binding },
+              Math.min(expires, Date.now() + 3600000),
+            )
+            await enqueue(id, next)
+          }
+          return
+        }
+        now = batch.cutoff
+        const { from, through, zone } = batch.settings.scope
+        if (batch.tickets.length) {
+          const snapshot = {
+            id: randomUUID(),
+            zone,
+            from,
+            through,
+            cutoff: now,
+            tickets: batch.tickets,
+            gaps: [],
+          }
+          live = { snapshot, result: replay(snapshot, watch.terms) }
+        }
       }
       await access(id, review.owner, true)
     } catch {
@@ -116,5 +136,5 @@ export async function checkContract(id: string) {
   })
 }
 export async function monitor(event: AsyncEvent<Job>) {
-  await checkContract(event.body.id)
+  await checkContract(event.body.id, event.body.cursor)
 }

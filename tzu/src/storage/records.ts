@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import { kvs, WhereConditions } from '@forge/kvs'
 import { expired, ReviewError } from '@/server/errors'
 import { digest } from '@/storage/digest'
@@ -25,31 +26,38 @@ export async function list<T>(prefix: string) {
   return [...values.values()]
 }
 
-type Manifest = { version: string; parts: number; hash: string; expires: number }
+type Manifest = { gzip?: boolean; version: string; parts: number; hash: string; expires: number }
 export async function putBlob(key: string, value: unknown, expires: number) {
-  const data = Buffer.from(JSON.stringify(value))
-  if (data.length > 3000000)
-    throw new ReviewError('This snapshot is too large. Narrow the request window.')
+  const raw = Buffer.from(JSON.stringify(value))
+  const gzip = raw.length > 64000
+  const data = gzip ? gzipSync(raw, { level: 3 }) : raw
   const version = randomUUID()
-  let parts = 0
-  for (let i = 0; i < data.length; i += 90000) {
-    await kvs.set(`${key}:${version}:${parts++}`, data.subarray(i, i + 90000).toString('base64'), {
-      ttl: ttl(expires),
-    })
-  }
-  const manifest = { version, parts, hash: digest(value), expires }
+  const parts = Math.ceil(data.length / 160000)
+  await batches(parts, (i) =>
+    kvs.set(
+      `${key}:${version}:${i}`,
+      data.subarray(i * 160000, (i + 1) * 160000).toString('base64'),
+      { ttl: ttl(expires) },
+    ),
+  )
+  const manifest = { gzip, version, parts, hash: digest(value), expires }
   await kvs.set(key, manifest, { ttl: ttl(expires) })
+}
+async function batches(count: number, operation: (index: number) => Promise<unknown>) {
+  for (let i = 0; i < count; i += 5)
+    await Promise.all(Array.from({ length: Math.min(5, count - i) }, (_, j) => operation(i + j)))
 }
 export async function getBlob<T>(key: string): Promise<T> {
   const manifest = await kvs.get<Manifest>(key)
   if (!manifest || manifest.expires <= Date.now()) expired()
   const data: Buffer[] = []
-  for (let i = 0; i < manifest.parts; i++) {
+  await batches(manifest.parts, async (i) => {
     const chunk = await kvs.get<string>(`${key}:${manifest.version}:${i}`)
     if (!chunk) expired()
-    data.push(Buffer.from(chunk, 'base64'))
-  }
-  const result = JSON.parse(Buffer.concat(data).toString()) as T
+    data[i] = Buffer.from(chunk, 'base64')
+  })
+  const bytes = Buffer.concat(data)
+  const result = JSON.parse((manifest.gzip ? gunzipSync(bytes) : bytes).toString()) as T
   if (digest(result) !== manifest.hash)
     throw new ReviewError('The evidence is incomplete. Collect it again.')
   return result

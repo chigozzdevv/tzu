@@ -10,6 +10,7 @@ import { decide, exportReport, report, revisions } from '@/reports/revisions'
 import { requireRun, result, save } from '@/results/runs'
 import { access } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
+import { transfer } from '@/server/transfer'
 import { schemas } from '@/server/validation'
 import type { Bridge, Envelope, Input, Method, Output } from '@/shared/invoke'
 import { create, intake, invite, open, remove, welcome } from '@/storage/reviews'
@@ -27,10 +28,21 @@ function route<K extends Method>(
   }): Promise<Envelope<Output<K>>> => {
     try {
       if (!context.accountId) denied()
-      const parsed = schemas[name].safeParse(payload)
+      const { __cursor, ...rest } = (payload ?? {}) as Record<string, unknown>
+      const parsed = schemas[name].safeParse(
+        typeof payload === 'object' && payload !== null && !Array.isArray(payload) ? rest : payload,
+      )
       if (!parsed.success)
         throw new ReviewError('Check the supplied dates, identifiers and required fields.')
-      return { ok: true, data: await handler(context.accountId, parsed.data as Input<K>) }
+      const actor = context.accountId
+      return await transfer(
+        actor,
+        name,
+        parsed.data,
+        __cursor,
+        (id) => access(id, actor),
+        () => handler(actor, parsed.data as Input<K>),
+      )
     } catch (e) {
       if (e instanceof ReviewError) return { ok: false, code: e.code, message: e.message }
       return {

@@ -13,13 +13,30 @@ export async function connect(onLock: (message: string) => void) {
       void router.open(path)
     },
     async call<K extends Method>(name: K, input: Input<K>): Promise<Output<K>> {
-      const response = await invoke<Input<K>, Envelope<Output<K>>>(name, input)
-      const result = 'body' in response ? response.body : response
-      if (!result.ok) {
+      let cursor: string | undefined
+      const parts: string[] = []
+      for (;;) {
+        const response = await invoke<Input<K>, Envelope<Output<K>>>(
+          name,
+          cursor ? { ...input, __cursor: cursor } : input,
+        )
+        const result = 'body' in response ? response.body : response
+        if (result.ok) return result.data
+        if (result.code === 'part' && result.part) {
+          parts.push(result.part)
+          if (!result.cursor) {
+            const { gunzipSync, strFromU8 } = await import('fflate')
+            const bytes = Uint8Array.from(atob(parts.join('')), (c) => c.charCodeAt(0))
+            return JSON.parse(strFromU8(gunzipSync(bytes))) as Output<K>
+          }
+        }
+        if ((result.code === 'continue' || result.code === 'part') && result.cursor) {
+          cursor = result.cursor
+          continue
+        }
         if (['forbidden', 'changed', 'expired'].includes(result.code)) onLock(result.message)
         throw Error(result.message)
       }
-      return result.data
     },
   }
   return { client, history }

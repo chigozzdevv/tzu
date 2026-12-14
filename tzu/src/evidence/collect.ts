@@ -4,7 +4,7 @@ import type { Ticket } from '@/engine/types'
 import { atCreation, changedField } from '@/evidence/history'
 import { timeline } from '@/evidence/timeline'
 import { changes } from '@/integrations/jira/history'
-import { type Issue, search, verifyIssues } from '@/integrations/jira/search'
+import { type Issue, remember, searchPage, verifyIssues } from '@/integrations/jira/search'
 import { comments, request } from '@/integrations/jsm/request'
 import { registerPeople } from '@/privacy/cleanup'
 import { access, installation } from '@/server/access'
@@ -14,7 +14,10 @@ import type { Configuration, Progress } from '@/shared/review'
 import { verifyRule } from '@/storage/effective'
 import { day, getBlob, keyFor, putBlob } from '@/storage/records'
 
-type Batch = {
+export type Batch = {
+  pages?: string[]
+  scanning?: boolean
+  verified?: number
   review: string
   actor: string
   settings: Configuration
@@ -71,6 +74,72 @@ export async function collectOne(
   }
 }
 
+export function begin(
+  review: string,
+  actor: string,
+  settings: Configuration,
+  cutoff: number,
+): Batch {
+  return {
+    review,
+    actor,
+    settings,
+    cutoff,
+    issues: [],
+    scanning: true,
+    next: 0,
+    tickets: [],
+    gaps: [],
+  }
+}
+
+// The same continuation powers the interactive import and hourly checks. Never
+// publish partial pages or count a request twice if Jira overlaps pages.
+export async function advanceBatch(state: Batch, deadline: number, limit: number, started = 0) {
+  if (state.scanning) {
+    const seen = new Set(state.pages)
+    const known = new Map(state.issues.map((i) => [i.id, i.fields.updated]))
+    while (state.scanning && Date.now() < deadline) {
+      const page = await searchPage(state.settings, state.cutoff, state.pages?.at(-1))
+      for (const issue of page.issues) {
+        if (Date.parse(issue.fields.created) < started) continue
+        if (known.has(issue.id)) {
+          if (known.get(issue.id) !== issue.fields.updated)
+            throw new ReviewError('Jira changed during collection. Start again.', 'changed')
+          continue
+        }
+        state.issues.push(issue)
+        known.set(issue.id, issue.fields.updated)
+      }
+      remember(seen, page.next)
+      state.scanning = !!page.next
+      state.pages = [...seen]
+    }
+    if (state.scanning) return false
+    delete state.pages
+  }
+  const end = Math.min(state.next + limit, state.issues.length)
+  while (state.next < end && Date.now() < deadline) {
+    const count = Math.min(3, end - state.next)
+    const rows = await Promise.all(
+      state.issues.slice(state.next, state.next + count).map((i) => collectOne(i, state)),
+    )
+    state.tickets.push(...rows.filter((row): row is Ticket => row !== null))
+    state.next += count
+  }
+  if (state.next < state.issues.length) return false
+  let pos = state.verified ?? 0
+  while (pos < state.issues.length && Date.now() < deadline) {
+    const group = state.issues.slice(pos, pos + 100)
+    const updates = await verifyIssues(group.map((i) => i.id))
+    if (group.some((i) => updates.get(i.id) !== i.fields.updated))
+      throw new ReviewError('Jira changed during collection. Start again.', 'changed')
+    pos += group.length
+    state.verified = pos
+  }
+  return pos === state.issues.length
+}
+
 export async function collect(
   review: string,
   actor: string,
@@ -85,16 +154,7 @@ export async function collect(
   const state: Batch =
     'collection' in options
       ? await getBlob<Batch>(key)
-      : {
-          review,
-          actor,
-          settings: options.settings,
-          cutoff,
-          issues: await search(options.settings, cutoff),
-          next: 0,
-          tickets: [],
-          gaps: [],
-        }
+      : begin(review, actor, options.settings, cutoff)
   if (state.actor !== actor || state.review !== review) denied()
   const { scope, passage } = state.settings
   if (
@@ -102,28 +162,16 @@ export async function collect(
     !source.passages.some((p) => p.id === passage && p.state === 'candidate')
   )
     throw new ReviewError('Confirm a supported passage or use a manual scenario.')
-  if (!state.next)
+  if ('settings' in options)
     await registerPeople(review, [...scope.support, ...scope.bots], state.cutoff + 7 * day)
-  const start = Date.now()
-  const end = Math.min(state.next + 5, state.issues.length)
-  while (state.next < end && Date.now() - start < 13000) {
-    const count = Math.min(3, end - state.next)
-    const rows = await Promise.all(
-      state.issues.slice(state.next, state.next + count).map((issue) => collectOne(issue, state)),
-    )
-    state.tickets.push(...rows.filter((row): row is Ticket => row !== null))
-    state.next += count
-  }
+  const done = await advanceBatch(state, cutoff + 12500, state.next ? 18 : 5)
   const progress = { collection, total: state.issues.length, done: state.next, gaps: state.gaps }
-  if (state.next < state.issues.length) {
-    await putBlob(key, state, state.cutoff + 3600000)
+  if (!done) {
+    await putBlob(key, state, Math.min(Date.now() + 3600000, state.cutoff + 7 * day))
     return progress
   }
   if (!state.tickets.length)
     throw new ReviewError('No matching requests. Check the historical customer mapping.')
-  const updates = await verifyIssues(state.issues.map((i) => i.id))
-  if (state.issues.some((i) => updates.get(i.id) !== i.fields.updated))
-    throw new ReviewError('Jira changed during collection. Start again.', 'changed')
   await access(review, actor, true)
   const first = state.tickets[0]
   if (!first) throw new ReviewError('No matching requests.')

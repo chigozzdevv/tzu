@@ -59,9 +59,18 @@ export function replay(snapshot: Snapshot, terms: Terms): Run {
     tickets.some((t) => t.created > cutoff)
   )
     throw new Error('Duplicate or out-of-window request.')
+  const groups = new Map<string, Verdict[]>()
+  for (const row of rows) {
+    let bucket = groups.get(row.month)
+    if (!bucket) {
+      bucket = []
+      groups.set(row.month, bucket)
+    }
+    bucket.push(row)
+  }
   const monthly = window.map((month) =>
     score(
-      rows.filter((r) => r.month === month),
+      groups.get(month) ?? [],
       month,
       terms.target,
       cutoff < monthStart(month, zone, 1),

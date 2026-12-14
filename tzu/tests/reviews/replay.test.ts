@@ -11,6 +11,7 @@ import { getBlob, keyFor, list, putBlob } from '@/storage/records'
 
 const db = vi.hoisted(() => new Map<string, unknown>())
 const flags = vi.hoisted(() => ({
+  repeated: false,
   denied: false,
   version: 1,
   empty: false,
@@ -75,21 +76,34 @@ vi.mock('@forge/api', () => {
             version: { number: flags.version },
             body: { storage: { value: '<p>First reply within 2 hours</p>' } },
           }),
-    requestJira: async (url: string) => {
+    requestJira: async (url: string, options?: { body: string }) => {
       if (flags.denied) return denied
-      if (url.includes('search/jql'))
+      if (url.includes('search/jql')) {
+        const { jql, nextPageToken } = JSON.parse(options?.body ?? '{}')
+        const verifying = jql.startsWith('id in')
+        const ids = verifying
+          ? jql.match(/\d+/g).map(Number)
+          : Array.from({ length: flags.count }, (_, i) => i + 100)
+        if (verifying && ids.length > 100) throw Error('Oversized JQL')
+        const start = Number(nextPageToken ?? 0)
+        const end = start + (verifying ? 38 : 73)
         return response({
-          issues: Array.from({ length: flags.count }, (_, i) => ({
-            id: String(100 + i),
-            key: 'HELP-' + (i + 1),
-            fields: {
-              project: { key: 'HELP' },
-              created: new Date(flags.created).toISOString(),
-              updated: flags.updated,
-            },
-          })),
-          isLast: true,
+          issues: ids.slice(start, end).map((id: number) => {
+            const i = id - 100
+            return {
+              id: String(100 + i),
+              key: 'HELP-' + (i + 1),
+              fields: {
+                project: { key: 'HELP' },
+                created: new Date(flags.created).toISOString(),
+                updated: flags.updated,
+              },
+            }
+          }),
+          isLast: end >= ids.length,
+          ...(end < ids.length ? { nextPageToken: String(flags.repeated ? 1 : end) } : {}),
         })
+      }
       if (url.includes('/changelog'))
         return response({
           startAt: 0,
@@ -259,6 +273,7 @@ beforeEach(() => {
   db.clear()
   jobs.length = 0
   flags.count = 1
+  flags.repeated = false
   flags.created = epoch
   flags.delay = 150
   flags.updated = 'stable'
@@ -642,4 +657,57 @@ it('detects missing chunks and preserves multibyte data', async () => {
   expect(await getBlob('example')).toEqual(data)
   db.delete([...db.keys()][0] ?? '')
   await expect(getBlob('example')).rejects.toThrow('expired')
+})
+async function continued<K extends Method>(name: K, args: Input<K>) {
+  let response = await invoke(name, args)
+  let hops = 0
+  while (!response.ok && response.code === 'continue' && response.cursor) {
+    if (++hops > 40) throw Error('Stalled verification')
+    response = await invoke(name, { ...args, __cursor: response.cursor })
+  }
+  if (!response.ok) throw Error(response.message)
+  return response.data
+}
+it('collects all pages, verifies access across resumptions and exports a 241-request replay', async () => {
+  flags.count = 241
+  const { review } = await ok('create', { page: '42', version: 1 })
+  let step = await ok('start', { review, settings })
+  while (!step.snapshot) step = await ok('resume', { review, collection: step.collection })
+  expect(step.snapshot.tickets).toHaveLength(241)
+  const args = { review, snapshot: step.snapshot.id, scenarios: [current, draft] }
+  const first = await invoke('save', args)
+  if (first.ok || !first.cursor) throw Error('No cursor')
+  expect(
+    (await invoke('save', { ...args, __cursor: first.cursor } as typeof args, 'other')).ok,
+  ).toBe(false)
+  expect(
+    (await invoke('save', { ...args, __cursor: first.cursor, scenarios: [current] } as typeof args))
+      .ok,
+  ).toBe(false)
+  const { id: run } = await continued('save', args)
+  await calculate({ review, id: run })
+  const ready = await continued('result', { review, run })
+  expect(ready?.results[1]?.monthly[0]).toMatchObject({ covered: 241, missed: 241 })
+  const saved = await continued('report', {
+    review,
+    run,
+    operation: crypto.randomUUID(),
+    settings: { audience: 'Executive', charts: true, evidence: true, detailed: false },
+  })
+  expect(
+    (await continued('export', { review, report: saved.id })).ready.analysis.snapshot.tickets,
+  ).toHaveLength(241)
+  flags.denied = true
+  expect((await invoke('result', { review, run })).ok).toBe(false)
+})
+it('stops repeated Jira cursors instead of publishing incomplete counts', async () => {
+  flags.count = 201
+  flags.repeated = true
+  const { review } = await ok('create', { page: '42', version: 1 })
+  expect(await invoke('start', { review, settings })).toMatchObject({ ok: false, code: 'retry' })
+})
+it('stores evidence above the previous three megabyte ceiling', async () => {
+  const data = 'Jira ☀'.repeat(500000)
+  await putBlob('large', data, Date.now() + 60000)
+  expect((await getBlob<string>('large')).length).toBe(data.length)
 })

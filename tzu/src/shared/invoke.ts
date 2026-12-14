@@ -94,7 +94,9 @@ export type Api = {
 export type Method = keyof Api
 export type Input<K extends Method> = Parameters<Api[K]>[0]
 export type Output<K extends Method> = ReturnType<Api[K]>
-export type Envelope<T> = { ok: true; data: T } | { ok: false; message: string; code: string }
+export type Envelope<T> =
+  | { ok: true; data: T }
+  | { ok: false; message: string; code: string; cursor?: string; part?: string }
 export type Bridge = { [K in Method]: (input: Input<K>) => Envelope<Output<K>> }
 export type Evidence = {
   snapshot: Snapshot
