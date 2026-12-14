@@ -1,4 +1,4 @@
-# Install and test Tzu Contracts
+# Install and test Tzu
 
 ## Site administrators
 
@@ -86,9 +86,18 @@ Tzu recognizes the following [Jira custom field names](https://developer.atlassi
 | Proposal extra hours per month | Hours above base staffing under the proposal |
 | Counteroffer extra hours per month | Hours for an existing counteroffer with unchanged terms |
 
-For a mapped service review, Tzu reads only recognized [fields on the verified requests](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/), using the review owner's access. It skips requests with uncertain customer or service matches and skips figures on requests updated since the snapshot. The numeric Jira time-spent total provides historical context when available. A late reply, a billable price or logged work alone cannot establish overtime. Suggestions stay outside the saved replay until applied and saved. Single-request previews require manual figures.
+For a mapped service review, Tzu reads only recognized [fields on the verified requests](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/), using the review owner's access. It skips requests with uncertain customer or service matches. If a checked issue changed since collection, Tzu withholds the imported figures for the set. The numeric Jira time-spent total provides historical context when available. A late reply, a billable price or logged work alone cannot establish overtime. Suggestions stay outside the saved replay until applied and saved. Single-request previews require manual figures.
 
-With a matching team name, Tzu can reuse consistent rates and monthly capacity from other active service agreements on the owner's dashboard. It subtracts their committed hours and then each option's extra hours. The capacity comparison can run without prices. Costs use the monthly base plus the extra hours multiplied by the hourly rate. Tzu compares costs in the same currency. Editing a counteroffer's deadline clears its previous hours. Cross-team comparisons, payroll imports and shift-based workload forecasts require separate data sources.
+With a matching team name, Tzu can reuse consistent rates and monthly capacity from other active service agreements on the owner's dashboard. It subtracts their committed hours and then each option's extra hours. The capacity comparison can run without prices. Costs use the monthly base plus the extra hours multiplied by the hourly rate. Tzu compares costs in the same currency. Editing a counteroffer's deadline clears its previous hours. Payroll and shift calendars are not imported automatically.
+
+## Forecast demand and staffing
+
+1. Open a mapped service review as its owner. Under **Impact**, use **Set history** if needed. Check the project, customer and time zone before collecting at least six consecutive full months through the last closed month. The original run is unchanged.
+2. Check the projected number of requests and **Forecast accuracy**. If the historical tests fail, Tzu explains why it withheld the estimate. The same model runs on the authorized review data and in the Forge worker.
+3. Choose **Test staffing**. For each service, Tzu can use a numeric Jira field named **First reply handling minutes** or **Resolution handling minutes**, with an optional Tzu prefix. It requires a positive, consistent value per request for the relevant stage. When any record is missing or ambiguous, supply the active work in minutes for that service. The issue's total time spent stays separate.
+4. Enter net regular shifts in the customer time zone. Use **Test extra coverage** to try one recurring shift with up to ten additional people. Set the share of simulated months that should meet the contract's monthly target. The two percentages answer different questions. A 95% contract target measures requests within a month. A 90% planning goal asks that at least 900 of 1,000 simulated months meet that target.
+5. **Run forecast** compares the same arrivals across the available terms. Use **Shift results** to inspect each option. Editing deadlines, coverage or targets automatically updates the staffing forecast. Known hourly rates price the full extra shift. **Cost breakdown** previews the budget and requires a separate action to apply it.
+6. A completed staffing forecast is included in saved Executive and Operations reports for matching terms. Negotiation reports omit it. Forecasts are independent of language model calls. The [engineering record](engineering.md) describes thresholds, queue behavior and data limits.
 
 ## Review a payment or delivery schedule
 
@@ -98,8 +107,9 @@ Choose **Review payments or delivery**, select the source passage, confirm the c
 
 - On **Decision**, choose the proposal, a counteroffer or deferral. Record the decision separately from activation. Only after both parties have agreed and terms are in force should the owner choose **Mark as active** and confirm the end date. A deferred review cannot be activated.
 - **Enable alerts when active** opts in. Use **Alerts** on an active record to change event types and advance notice, or switch checks off. Enabled records are queued hourly, and **Check now** requests a fresh check. The owner receives alerts inside **Inbox**. The app has no email, chat or webhook delivery.
+- When activating an eligible service review with alerts enabled, the owner can also select **Track forecast accuracy**. It starts off. This authorizes daily demand totals and a full activation-month read for training. After that month closes, Tzu updates demand with each new complete month. Pausing alerts stops these checks. A gap resets the training period.
 - Live checks cover matching requests created since activation in the current and previous calendar month. Events include a monthly target at risk, three recent misses, a completed month below target, renewal dates, payments and milestones. A failed access check clears the live result and prevents fresh notifications. A missed performance target requires human review.
-- Choose **Contract details** to see the source and review history. Open **Manage review** to update access. Add a reader by Atlassian account ID, then copy the review link. Adding a reader sends no message. Readers can see the supplied wording and must have access to linked sources and Jira evidence. Service reports and their links stay private to the owner. Downloads and clipboard copies cannot be recalled.
+- Choose **View contract** to see the source and review history. Open **Manage review** to update access. Add a reader by Atlassian account ID, then copy the review link. Adding a reader sends no message. Readers can see the supplied wording and must have access to linked sources and Jira evidence. Service reports and their links stay private to the owner. Downloads and clipboard copies cannot be recalled.
 - **Report** supports Executive, Negotiation and Operations audiences. Saved internal service reports pin the decision at the time of saving. Negotiation omits the decision note and staffing assumptions. Review any optional request appendix before sharing outside Tzu.
 
 ## Data handling
@@ -109,6 +119,8 @@ The manifest requests Confluence page read and title search, Jira work read, JSM
 | Record | Lifetime |
 | --- | --- |
 | Partial collection | Up to one hour |
+| Forecast jobs, handling inputs, rosters and simulation results | Up to the expiry of their review evidence |
+| Opted-in daily counts and forecast comparisons | Rolling history of up to 24 months, retained within the confirmed monitoring period |
 | Replay evidence, associated service decisions and reports | Up to seven days from collection |
 | Ordinary review and supplied text | 30 days from creation |
 | Activated terms, retained input and monitoring mapping | The confirmed retention window, up to 1,094 days. A shorter monitoring window does not shorten the ordinary review lifetime. |

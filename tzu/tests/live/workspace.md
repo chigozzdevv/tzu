@@ -40,3 +40,14 @@ The updated local suite passed 71 tests and eight Chrome flows. The checks cover
 Simulated Jira data covered a 241-request collection, permission checks, report export, continuation of hourly monitoring, access loss and compressed multi-part transfers. A 2,000-request replay across 50 services checked counteroffer selection. The installed site had a small seeded history.
 
 A scheduled check with an opted-in owner, a live Rovo conversation, second-user revocation and production-scale load still need verification. The local walkthrough runs separately from the live installation. See the [earlier replay record](roundtrip.md) for prior development checks.
+
+## Forecasting · 14 December 2026
+
+Forge development version 2.19.0 deployed from `41ba2bd`. The Forge CLI found no lint issues. No production deployment, permission change, contract activation or new Jira import was performed.
+
+- The first direct review URL displayed an empty Atlassian page. Chrome reported an IntlProvider error from the Forge host before the app frame appeared. Opening the application dashboard worked. Both existing reviews were in review with decisions pending.
+- On Juniper support terms, Impact showed two requests from June 2025. Tzu withheld the forecast and asked for at least six complete months through November 2026.
+- **Set history** opened **Review again** with June 2026 through November 2026 in Africa/Lagos. Cancelling restored the same two-request Impact screen.
+- The site did not have sufficient verified recent requests to test a positive forecast. No live forecast job or scheduled check was run. This check establishes the guard and the date selection path only.
+
+The same source passed 90 Vitest checks, 14 Chrome flows, import and filename checks, the build and offline manifest checks. Automated checks used synthetic inputs for large samples and monthly transitions. See the [engineering record](../../docs/engineering.md) for the model, data requirements and failure cases.

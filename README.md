@@ -1,4 +1,4 @@
-# Tzu Contracts
+# Tzu
 
 Tzu lets a team test a proposed contract against past Jira Service Management requests, compare a counteroffer and monitor the terms they put into effect. Teams can also compare recurring lease payments and one-time delivery commitments against a schedule.
 
@@ -13,6 +13,8 @@ Tzu lets a team test a proposed contract against past Jira Service Management re
 5. The dashboard lists reviews owned by the current user. After opt-in, Forge checks active commitments hourly. Notifications go to the owner's Tzu inbox.
 
 When enabled, Claude Sonnet 5.5 on Forge identifies obligations and quotes the relevant wording. It suggests matches for real request types, explains results, investigates monitoring alerts and drafts audience-specific notes. Tzu verifies the quotes, checks proposed deadlines against Jira history and requires confirmation of the scope, clock and target. The replay engine calculates the figures. Rovo tools can inspect a permitted run, explore deadlines and create a private negotiation report on request. Only the owner can approve or activate terms. Tzu cannot sign or send a contract.
+
+**Forecasting** uses complete Jira months to estimate next month's request volume, then tests a confirmed roster against the current terms, proposal and counteroffer. The [engineering record](tzu/docs/engineering.md) explains the evidence thresholds, monthly accuracy checks, limitations and verification history.
 
 Jira collection, permission checks and monitoring follow paginated results. Large snapshots use compressed storage and resumable transfers. The [installation guide](tzu/docs/install.md) describes platform constraints and the development budget.
 
@@ -57,6 +59,7 @@ Browser tests use locally installed Chrome. With Playwright Chromium installed, 
 | --- | --- |
 | `src/app`, `src/web` | Native shell, Confluence action, authenticated React screens and navigation |
 | `src/review`, `src/ui` | Shared review tabs, schedule editing, comparisons and reports |
+| `src/forecast` | Demand backtests, working shifts, request queues and monthly forecast comparisons |
 | `src/monitor` | Activation, hourly monitoring, live results and private alerts |
 | `src/engine`, `src/clauses` | Deterministic calculations and cited passage extraction |
 | `src/integrations`, `src/evidence` | Authenticated reads, historical fields, event classification and resumable batches |
@@ -70,6 +73,7 @@ The backend entry is `src/index.ts`. An esbuild step resolves `@/` imports to th
 
 ## Guides
 
+- [Engineering record and verification](tzu/docs/engineering.md)
 - [Installation and configuration](tzu/docs/install.md)
 - [Workspace verification](tzu/tests/live/workspace.md)
 - [Earlier replay checks](tzu/tests/live/roundtrip.md)
