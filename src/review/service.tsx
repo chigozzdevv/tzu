@@ -118,6 +118,8 @@ export function Service({
       costPlan(
         runs,
         {
+          connection:
+            canEdit && !locked && !client.local ? { review, zone: snapshot.zone } : undefined,
           document:
             !locked && !settings.single && !manual
               ? documentFigures(source.passages)
@@ -130,7 +132,20 @@ export function Service({
         !!settings.effective,
         locked,
       ),
-    [runs, session, items, review, settings, manual, locked, source, canEdit, forecast.result],
+    [
+      runs,
+      session,
+      items,
+      review,
+      settings,
+      manual,
+      locked,
+      source,
+      canEdit,
+      forecast.result,
+      client.local,
+      snapshot.zone,
+    ],
   )
   const costs = useCapacity(client, review, estimates, !!data.grants && canEdit && !client.local)
   const panel = (

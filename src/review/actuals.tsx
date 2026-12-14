@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { monthAt, monthStart } from '@/engine/clock'
 import { shiftMonth } from '@/forecast/demand'
 import { datesFor, todayAt } from '@/monitor/rules'
+import { Operations } from '@/review/operations'
+import { expense } from '@/review/receipts'
 import { expenseColumns, readExpenses, variance } from '@/shared/expenses'
 import {
   type Actual,
@@ -191,6 +193,30 @@ export function Actuals({ review, watch }: { review: string; watch: Watch }) {
             </details>
           )}
         </>
+      )}
+      {staff && !past && (
+        <Operations review={review} zone={watch.zone} team={staff.pool}>
+          {(feed) => {
+            const candidates = [...new Set(feed.receipts.map((r) => r.data.month))]
+              .filter((m) => m >= start && m <= last)
+              .flatMap((m) => expense(feed, m, staff.currency, staff.pool) ?? [])
+            return candidates.length ? (
+              <>
+                <small>
+                  Confirm the pay period and use only hours assigned to this contract. Missing
+                  amounts stay blank.
+                </small>
+                {candidates.map((row) => (
+                  <button type="button" key={row.month} disabled={busy} onClick={() => begin(row)}>
+                    Review {period(row.month)}
+                  </button>
+                ))}
+              </>
+            ) : (
+              <small>Use matching team totals for a full closed month after activation.</small>
+            )
+          }}
+        </Operations>
       )}
       {staff && start <= last && (
         <details className="adjust">

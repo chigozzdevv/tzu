@@ -1,8 +1,13 @@
 import { useState } from 'react'
+import { monthAt } from '@/engine/clock'
 import type { Terms } from '@/engine/types'
+import { shiftMonth } from '@/forecast/demand'
 import { type Basis, type CostPlan, estimates, hoursKey } from '@/review/estimates'
+import { Operations } from '@/review/operations'
+import { measures } from '@/review/receipts'
 import { money } from '@/shared/portfolio'
 import { type Field, type Figures, fields, labels, teamKey, validCurrency } from '@/shared/staffing'
+import { period } from '@/ui/format'
 
 const rates = ['currency', 'base', 'hourly'] as const
 const keyLabel = (field: Field) => (field === 'currency' ? 'Currency' : labels[field])
@@ -70,8 +75,22 @@ export function CostForm({
   const [team, pick] = useState(plan.basis.values.pool ?? '')
   const [all, showAll] = useState(edit)
   const [error, warn] = useState('')
+  const [imported, select] = useState<ReturnType<typeof measures>>()
+  const connection = inputs.connection
+  const month = connection ? monthAt(Date.now(), connection.zone) : ''
   const basis = estimates(runs, fixed, inputs, peers, team)
   const { values, conflicts } = basis
+  if (imported && teamKey(team) === teamKey(imported.team)) {
+    if (imported.cost !== undefined) {
+      values.base = imported.cost
+      values.currency = 'USD'
+      basis.sources.currency = basis.sources.base = 'Gusto'
+    }
+    if (imported.capacity !== undefined) {
+      values.capacity = imported.capacity
+      basis.sources.capacity = 'Deputy'
+    }
+  }
   const needed = (key: Field) => all || values[key] === undefined
   const missingRates = rates.filter(needed)
   const extra = runs.filter(
@@ -92,7 +111,10 @@ export function CostForm({
         list="staffing-teams"
         value={team}
         maxLength={100}
-        onChange={(e) => pick(e.target.value)}
+        onChange={(e) => {
+          select(undefined)
+          pick(e.target.value)
+        }}
       />
       <datalist id="staffing-teams">
         {teams.map((name) => (
@@ -136,91 +158,145 @@ export function CostForm({
     apply(result)
   }
   return (
-    <form
-      className="cost-form"
-      onSubmit={(e) => {
-        e.preventDefault()
-        submit(e.currentTarget)
-      }}
-    >
-      {offerTeam && (
-        <div className="team-rate">
-          {teamField}
-          {teams.length > 0 && <small>Choose an existing team to reuse its rates.</small>}
-        </div>
+    <>
+      {connection && (
+        <Operations key={connection.review} {...connection} team={team}>
+          {(feed) => {
+            const figures = measures(feed, shiftMonth(month, -1), team, values.currency)
+            if (!figures) return <small>Choose the connected team to use these figures.</small>
+            if (figures.cost === undefined && figures.capacity === undefined)
+              return (
+                <small>
+                  Use last month’s USD payroll or next month’s shifts for this estimate.
+                </small>
+              )
+            return (
+              <>
+                {figures.cost !== undefined && (
+                  <small>
+                    Use {period(shiftMonth(month, -1))} company payroll as the monthly base only if
+                    it covers this team alone and excludes extra hours.
+                  </small>
+                )}
+                {figures.capacity !== undefined && (
+                  <small>
+                    Use {period(shiftMonth(month, 1))} shifts only for a dedicated extra-hours pool
+                    before commitments.
+                  </small>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    select(figures)
+                    pick(feed.team)
+                    showAll(true)
+                  }}
+                >
+                  Use in estimate
+                </button>
+              </>
+            )
+          }}
+        </Operations>
       )}
-      {!all && <Known basis={basis} />}
-      {!all && conflicts.length > 0 && (
+      {imported && (
         <small role="status">
-          Check conflicting or unclear figures for{' '}
-          {conflicts.map((k) => keyLabel(k).toLowerCase()).join(', ')}.
+          Imported {imported.cost !== undefined && 'Gusto payroll'}
+          {imported.cost !== undefined && imported.capacity !== undefined && ' and '}
+          {imported.capacity !== undefined && 'Deputy shifts'}. Review before applying.{' '}
+          <button className="tc-link" type="button" onClick={() => select(undefined)}>
+            Undo
+          </button>
         </small>
       )}
-      {!all && inputs.jira?.unavailable && <small>Some Jira figures could not be verified.</small>}
-      {!!missingRates.length && (
-        <div className={'tc-fields' + (missingRates.length === 3 ? ' staffing-rates' : '')}>
-          {missingRates.map((field) =>
-            field === 'currency' ? (
-              <label key={field}>
-                Currency
-                <input
-                  key={values.currency ?? ''}
-                  name="currency"
-                  required
-                  maxLength={3}
-                  placeholder="USD"
-                  defaultValue={values.currency}
-                />
-              </label>
-            ) : (
-              numeric(field, values)
-            ),
+      <form
+        className="cost-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          submit(e.currentTarget)
+        }}
+      >
+        {offerTeam && (
+          <div className="team-rate">
+            {teamField}
+            {teams.length > 0 && <small>Choose an existing team to reuse its rates.</small>}
+          </div>
+        )}
+        {!all && <Known basis={basis} />}
+        {!all && conflicts.length > 0 && (
+          <small role="status">
+            Check conflicting or unclear figures for{' '}
+            {conflicts.map((k) => keyLabel(k).toLowerCase()).join(', ')}.
+          </small>
+        )}
+        {!all && inputs.jira?.unavailable && (
+          <small>Some Jira figures could not be verified.</small>
+        )}
+        {!!missingRates.length && (
+          <div className={'tc-fields' + (missingRates.length === 3 ? ' staffing-rates' : '')}>
+            {missingRates.map((field) =>
+              field === 'currency' ? (
+                <label key={field}>
+                  Currency
+                  <input
+                    key={values.currency ?? ''}
+                    name="currency"
+                    required
+                    maxLength={3}
+                    placeholder="USD"
+                    defaultValue={values.currency}
+                  />
+                </label>
+              ) : (
+                numeric(field, values)
+              ),
+            )}
+          </div>
+        )}
+        {!!extra.length && (
+          <fieldset>
+            <legend>Estimated extra hours per month</legend>
+            <div className="tc-fields">
+              {extra.map(({ terms }) => numeric(hoursKey(terms.label), values, terms.label))}
+            </div>
+            {logged && (
+              <small>
+                Jira recorded {number.format(logged.seconds / 3600)}h of work across {logged.count}{' '}
+                of {logged.total} {logged.total === 1 ? 'request' : 'requests'}. Enter only the
+                additional hours needed.
+              </small>
+            )}
+          </fieldset>
+        )}
+        {((selectTeam && !offerTeam) || needed('capacity')) && (
+          <details open={!!teamKey(team) && !all && needed('capacity')}>
+            <summary>Check shared capacity</summary>
+
+            <small>
+              Use total capacity before commitments. Tzu subtracts hours on active contracts with
+              the same team name.
+            </small>
+            <div className="tc-fields">
+              {selectTeam && !offerTeam && teamField}
+              {needed('capacity') && numeric('capacity', values, labels.capacity, false)}
+            </div>
+          </details>
+        )}
+        {error && <p role="alert">{error}</p>}
+        <div className="tc-actions">
+          <button type="submit">Apply estimate</button>
+          {!all && Object.keys(basis.sources).length > 0 && (
+            <button className="tc-link" type="button" onClick={() => showAll(true)}>
+              Edit figures
+            </button>
+          )}
+          {edit && (
+            <button className="tc-link" type="button" onClick={cancel}>
+              Cancel
+            </button>
           )}
         </div>
-      )}
-      {!!extra.length && (
-        <fieldset>
-          <legend>Estimated extra hours per month</legend>
-          <div className="tc-fields">
-            {extra.map(({ terms }) => numeric(hoursKey(terms.label), values, terms.label))}
-          </div>
-          {logged && (
-            <small>
-              Jira recorded {number.format(logged.seconds / 3600)}h of work across {logged.count} of{' '}
-              {logged.total} {logged.total === 1 ? 'request' : 'requests'}. Enter only the
-              additional hours needed.
-            </small>
-          )}
-        </fieldset>
-      )}
-      {((selectTeam && !offerTeam) || needed('capacity')) && (
-        <details open={!!teamKey(team) && !all && needed('capacity')}>
-          <summary>Check shared capacity</summary>
-
-          <small>
-            Use total capacity before commitments. Tzu subtracts hours on active contracts with the
-            same team name.
-          </small>
-          <div className="tc-fields">
-            {selectTeam && !offerTeam && teamField}
-            {needed('capacity') && numeric('capacity', values, labels.capacity, false)}
-          </div>
-        </details>
-      )}
-      {error && <p role="alert">{error}</p>}
-      <div className="tc-actions">
-        <button type="submit">Apply estimate</button>
-        {!all && Object.keys(basis.sources).length > 0 && (
-          <button className="tc-link" type="button" onClick={() => showAll(true)}>
-            Edit figures
-          </button>
-        )}
-        {edit && (
-          <button className="tc-link" type="button" onClick={cancel}>
-            Cancel
-          </button>
-        )}
-      </div>
-    </form>
+      </form>
+    </>
   )
 }

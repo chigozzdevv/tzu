@@ -87,6 +87,28 @@ for (const isPlan of [false, true])
                 rules: [],
                 installation: 'local',
               }
+            case 'readFeed':
+              return {
+                pairing: 'test',
+                connection: 'review',
+                team: 'Support',
+                receipts: [
+                  {
+                    issued: Date.now(),
+                    data: {
+                      source: 'gusto',
+                      month: '2024-02',
+                      gross: 1000000,
+                      taxes: 35000,
+                      count: 2,
+                    },
+                  },
+                  {
+                    issued: Date.now(),
+                    data: { source: 'timesheet', month: '2024-02', hours: 45, count: 6 },
+                  },
+                ],
+              }
             case 'actuals':
               return journal
             case 'recordActuals':
@@ -128,6 +150,13 @@ for (const isPlan of [false, true])
         await app.getByLabel('Revised contract wording').fill('Updated terms')
         await app.getByRole('button', { name: 'Review wording' }).click()
       } else {
+        await app.getByText('Payroll and shifts').click()
+        await app.getByRole('button', { name: /Review February 2024/ }).click()
+        await expect(app.getByLabel('Operating cost (USD)')).toHaveValue('10350')
+        await expect(app.getByLabel('Extra hours')).toHaveValue('45')
+        await expect(app.getByLabel('Evidence reference')).toHaveValue('Gusto + Deputy · 2024-02')
+        expect(journal.records).toHaveLength(0)
+        await app.getByRole('button', { name: 'Cancel' }).click()
         await app.getByText('Operating costs', { exact: true }).click()
         await app.getByLabel('Import CSV').setInputFiles({
           name: 'cost.csv',

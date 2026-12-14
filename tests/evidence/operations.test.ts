@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { expect, it } from 'vitest'
 import { deputy } from '@/cli/deputy'
 import { gusto } from '@/cli/gusto'
+import { expense, measures } from '@/review/receipts'
+import type { Feed } from '@/shared/operations'
 
 const month = '2026-10'
 const env = {
@@ -124,4 +126,27 @@ it('blocks incomplete timesheets, missing shifts, stale pages and wrong work are
   await expect(
     deputy('roster', month, { ...env, DEPUTY_HOST: 'example.au.deputy.com.invalid' }),
   ).rejects.toThrow('hostname')
+})
+
+it('keeps a company’s totals apart from a different team, currency or period', () => {
+  const feed: Feed = {
+    team: 'Support',
+    pairing: 'test',
+    connection: 'a',
+    receipts: [
+      { issued: 1, data: { source: 'gusto', month, count: 1, gross: 12000, taxes: 140 } },
+      { issued: 2, data: { source: 'timesheet', month: '2026-09', count: 1, hours: 5 } },
+      { issued: 3, data: { source: 'roster', month: '2026-12', count: 2, hours: 25 } },
+    ],
+  }
+  expect(measures(feed, month, 'Accounts')).toBeUndefined()
+  expect(expense(feed, month, 'EUR', 'Support')).toBeUndefined()
+  expect(expense(feed, month, 'USD', 'Support')).toMatchObject({
+    cost: 121.4,
+    hours: Number.NaN,
+    reference: 'Gusto · 2026-10',
+  })
+  expect(expense(feed, '2026-09', 'GBP')).toMatchObject({ cost: Number.NaN, hours: 5 })
+  expect(measures(feed, month, 'SUPPORT', 'USD')).toMatchObject({ cost: 121.4, capacity: 25 })
+  expect(measures(feed, '2026-11')?.capacity).toBeUndefined()
 })

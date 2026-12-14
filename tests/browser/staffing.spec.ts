@@ -38,8 +38,26 @@ async function openReview(page: Page, values: Figures, team: boolean, clauses: s
         },
       ]
     : []
-  await page.exposeFunction('pricing', (method: string) => {
+  let connected = false
+  const feed = {
+    team: 'Support',
+    pairing: 'config',
+    connection: 'first',
+    receipts: [
+      {
+        issued: Date.now(),
+        data: { month: '2026-11', source: 'gusto', gross: 900000, taxes: 100000, count: 2 },
+      },
+      { issued: Date.now(), data: { month: '2027-01', source: 'roster', hours: 75, count: 12 } },
+    ],
+  }
+  await page.exposeFunction('pricing', (method: string, input: { connect?: unknown }) => {
     switch (method) {
+      case 'readFeed':
+        return connected ? feed : null
+      case 'changeFeed':
+        connected = !!input.connect
+        return connected ? feed : null
       case 'welcome':
         return { jira: true, installation: 'site', recent }
       case 'open':
@@ -138,4 +156,30 @@ test('matches a typed team without copying another contract’s extra hours', as
   expect(await app.locator('.body').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   await budget.getByLabel('Team', { exact: true }).fill('Another team')
   await expect(budget.getByLabel('Base monthly staffing cost')).toHaveValue('')
+})
+
+test('imports a confirmed payroll base and a dedicated shift pool before applying the estimate', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-12-14T07:00Z'))
+  const app = await openReview(
+    page,
+    { hourly: 40, current: 0, proposal: 40, counteroffer: 10 },
+    false,
+  )
+  await app.getByText('Complete cost estimate').click()
+  const budget = app.locator('.budget')
+  await budget.getByText('Payroll and shifts').click()
+  const feed = budget.locator('.operations')
+  await feed.getByLabel('Team').fill('Support')
+  await feed.getByLabel('Runner public key').fill('a'.repeat(43))
+  await feed.getByRole('button', { name: 'Connect', exact: true }).click()
+  await expect(feed.getByText(/Gusto payroll/)).toBeVisible()
+  await expect(budget.getByLabel('Currency')).toHaveValue('')
+  await feed.getByRole('button', { name: 'Use in estimate' }).click()
+  await expect(budget.getByLabel('Currency')).toHaveValue('USD')
+  await expect(budget.getByLabel('Base monthly staffing cost')).toHaveValue('10000')
+  await expect(budget.getByLabel('Extra hours available per month')).toHaveValue('75')
+  await budget.getByRole('button', { name: 'Apply estimate' }).click()
+  await expect(budget.getByText(/1,200 less per month/)).toBeVisible()
 })

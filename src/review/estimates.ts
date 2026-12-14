@@ -13,6 +13,7 @@ import {
 } from '@/shared/staffing'
 
 export type Inputs = {
+  connection?: { review: string; zone: string }
   document: Findings
   jira?: JiraStaffing
   forecast?: Forecast
@@ -22,7 +23,10 @@ export type Team = { title: string; staff: Partial<Staffing> & Pick<Staffing, 'h
 export type Basis = {
   values: Figures
   sources: Partial<
-    Record<Field, 'Saved review' | 'Jira' | 'Contract' | 'Active contracts' | 'Forecast'>
+    Record<
+      Field,
+      'Saved review' | 'Jira' | 'Contract' | 'Active contracts' | 'Forecast' | 'Gusto' | 'Deputy'
+    >
   >
   conflicts: Field[]
 }
