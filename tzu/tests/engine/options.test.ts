@@ -11,6 +11,51 @@ it('restores lost coverage before searching for qualifying terms', () => {
   expect(suggest(sample, full)?.limits.map((l) => l.minutes)).toEqual([180, 240])
   expect(suggest({ ...sample, gaps: ['missing'] }, full)).toBeUndefined()
 })
+it('preserves complete evidence when a later deadline could make a late request uncertain', () => {
+  const tickets = sample.tickets.slice(88, 91).map((t, i) => ({
+    ...t,
+    service: 'Core',
+    events:
+      i < 2 ? t.events : [{ id: 'unknown', kind: 'unknown' as const, at: t.created + 135 * 60000 }],
+  }))
+  const terms = { label: 'Trial', target: 6600, limits: [{ service: 'Core', minutes: 120 }] }
+  expect(suggest({ ...sample, tickets }, terms)).toBeUndefined()
+  expect(
+    suggest(
+      {
+        ...sample,
+        tickets: tickets.map((t) => ({
+          ...t,
+          events: t.events.filter((e) => e.kind !== 'unknown'),
+        })),
+      },
+      terms,
+    )?.limits[0]?.minutes,
+  ).toBe(180)
+})
+it('chooses a feasible deadline from a large multi-service history without changing coverage', () => {
+  const services = Array.from({ length: 50 }, (_, i) => 'Desk ' + i)
+  const tickets = Array.from({ length: 20 }, (_, group) =>
+    sample.tickets.map((ticket, i) => ({
+      ...ticket,
+      id: group + '-' + i,
+      service: services[i % 50] ?? 'Desk 0',
+    })),
+  ).flat()
+  const terms = {
+    label: 'Proposal',
+    target: 8850,
+    limits: services.map((service) => ({ service, minutes: 120 })),
+  }
+  const improved = suggest({ ...sample, tickets }, terms)
+  expect(improved?.limits.filter((l) => l.minutes !== 120)).toEqual([
+    { service: 'Desk 38', minutes: 180 },
+  ])
+  expect(improved && replay({ ...sample, tickets }, improved).monthly[0]).toMatchObject({
+    covered: 2000,
+    passed: true,
+  })
+})
 it('uses working minutes across closures, weekends, holidays and DST', () => {
   const shift = { start: 540, end: 1020, holidays: ['2026-03-09'] }
   expect(

@@ -1,6 +1,7 @@
-import { changeLimit, optimize } from '@/engine/optimize'
+import { firstReply } from '@/engine/first-reply'
+import { changeLimit } from '@/engine/optimize'
 import { replay } from '@/engine/replay'
-import type { Snapshot, Staffing, Terms } from '@/engine/types'
+import type { Snapshot, Staffing, Terms, Ticket } from '@/engine/types'
 
 export function scenariosFor(scenarios: Terms[]) {
   const end = scenarios.findIndex((t) => t.label === 'Counteroffer')
@@ -27,20 +28,47 @@ export function suggest(snapshot: Snapshot, terms: Terms) {
   const tested = replay(snapshot, terms)
   if (tested.monthly.some((m) => m.passed === null) || tested.monthly.every((m) => m.passed))
     return undefined
-  // Only offer a change which preserves coverage and passes every observed month.
-  const candidates: { terms: Terms; delta: number }[] = []
-  for (const l of terms.limits) {
-    const limit = l.minutes
-    if (!limit) continue
-    const cap = terms.calendar ? 60 * (terms.calendar.end - terms.calendar.start) : 525600
-    const choices = [
-      15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 480, 720, 1440, 2880, 4320, 10080, 20160, 43200,
-    ].filter((n) => n > limit && n <= cap)
-    if (!choices.length) continue
-    const best = optimize(snapshot, terms, l.service, choices).best
-    if (best) candidates.push({ terms: best.terms, delta: best.minutes - limit })
+  // Extending one clock cannot change an on-time or excluded request. Recheck
+  // its misses, including ones that become pending or ambiguous with more time.
+  const missed = new Set(tested.rows.filter((r) => r.status === 'missed').map((r) => r.id))
+  const byService = new Map<string, Ticket[]>()
+  for (const t of snapshot.tickets) {
+    if (!t.service || !missed.has(t.id)) continue
+    const requests = byService.get(t.service) ?? []
+    requests.push(t)
+    byService.set(t.service, requests)
   }
-  return candidates.sort((a, b) => a.delta - b.delta)[0]?.terms
+  const needed = new Map(
+    tested.monthly.map((m) => [m.month, Math.ceil((m.covered * terms.target) / 10000) - m.met]),
+  )
+  const minimum = [...needed.values()].reduce((sum, n) => sum + Math.max(0, n), 0)
+  const cap = terms.calendar ? 60 * (terms.calendar.end - terms.calendar.start) : 525600
+  const choices = [
+    15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 480, 720, 1440, 2880, 4320, 10080, 20160, 43200,
+  ]
+  let best: Terms | undefined
+  let increase = Number.POSITIVE_INFINITY
+  for (const { service, minutes: base } of terms.limits) {
+    const tickets = byService.get(service)
+    if (!base || !tickets || tickets.length < minimum) continue
+    for (const minutes of choices) {
+      if (minutes <= base) continue
+      if (minutes > cap || minutes - base >= increase) break
+      const remaining = new Map(needed)
+      const trial = { ...terms, limits: [{ service, minutes }] }
+      const complete = tickets.every((ticket) => {
+        const row = firstReply(ticket, trial, snapshot.cutoff, snapshot.zone)
+        if (row.status === 'met') remaining.set(row.month, (remaining.get(row.month) ?? 0) - 1)
+        return row.status === 'met' || row.status === 'missed'
+      })
+      if (!complete || [...remaining.values()].some((n) => n > 0)) continue
+      best = changeLimit(terms, service, minutes)
+      increase = minutes - base
+      break
+    }
+  }
+  // A final whole-window replay independently verifies the winning change.
+  return best && fits(snapshot, best) ? best : undefined
 }
 export const monthlyCost = (s: Staffing) => Math.round((s.base + s.hourly * s.hours) * 100) / 100
 export function costGap(a?: Staffing, b?: Staffing) {
