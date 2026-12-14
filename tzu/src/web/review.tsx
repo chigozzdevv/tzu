@@ -1,4 +1,3 @@
-import { ExternalLink } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Reading, useReading } from '@/review/assistant'
 import { Active, Alerts } from '@/review/monitor'
@@ -13,6 +12,7 @@ import { wording } from '@/ui/format'
 import { Spinner } from '@/ui/spinner'
 import type { Session } from '@/ui/types'
 import { Access } from '@/web/access'
+import { ContractText, OriginalPage, ReviewHistory } from '@/web/contract'
 import { ScopeForm } from '@/web/scope'
 
 type Props = { client: Client; review: string; run?: string; report?: string; mode?: string }
@@ -88,6 +88,8 @@ export function Review({ client, review, run, report, mode }: Props) {
   if (!data || (run && !ready && !data.changed)) return <Spinner label={message} />
   const { source, canEdit, changed } = data
   const watch = items.find((r) => r.id === review)?.watch ?? data.watch
+  const overview = !setup && !prior && !rule
+  const hasResults = data.runs.length > 0 || !!data.plan
   if (!changed) {
     if (run && ready) return <Service data={data} initial={ready} report={report} />
     if (mode === 'schedule' || schedule)
@@ -108,16 +110,7 @@ export function Review({ client, review, run, report, mode }: Props) {
         title={source.title}
         status={watch ? 'Active' : changed ? 'Source changed' : 'In review'}
       >
-        {source.id !== 'direct' && !client.local && (
-          <button
-            type="button"
-            className="bare"
-            aria-label="Open in Confluence"
-            onClick={() => client.open('/wiki/pages/viewpage.action?pageId=' + source.id)}
-          >
-            <ExternalLink size={16} />
-          </button>
-        )}
+        <OriginalPage source={source} />
       </Heading>
       {changed ? (
         <section>
@@ -144,7 +137,7 @@ export function Review({ client, review, run, report, mode }: Props) {
         </section>
       ) : (
         <>
-          {data.ai && !mode && !watch && !setup && !prior && !rule && (
+          {data.ai && !mode && !watch && overview && (
             <Reading
               data={data}
               {...reading}
@@ -155,45 +148,60 @@ export function Review({ client, review, run, report, mode }: Props) {
               }}
             />
           )}
-          {!setup && !prior && !rule && (
-            <details
-              className="passages"
-              open={!data.ai && source.passages.length <= 3 && !data.runs.length && !setup}
-            >
-              <summary>Contract wording</summary>
-              {source.passages
-                .filter((p) => p.text !== 'Embedded content requires review.')
-                .map((p) => (
-                  <blockquote key={p.id}>{p.text}</blockquote>
-                ))}
-              {source.passages.some((p) => p.text === 'Embedded content requires review.') && (
-                <small>Embedded content is outside this review.</small>
-              )}
-            </details>
+          {overview && (
+            <ContractText
+              source={source}
+              expanded={
+                mode === 'source' || (!data.ai && source.passages.length <= 3 && !hasResults)
+              }
+            />
           )}
-          {canEdit && !watch && !setup && !prior && !rule && (!data.ai || mode || reading.page) && (
-            <div className="tc-actions start-review">
-              {data.jira && (
-                <button
-                  type="button"
-                  className="tc-primary"
-                  onClick={() => {
-                    choose(undefined)
-                    configure(true)
-                  }}
-                >
-                  Test service levels
-                </button>
-              )}
-              <button
-                type="button"
-                className={data.jira ? '' : 'tc-primary'}
-                onClick={() => client.navigate(reviewPath(review) + '/schedule')}
-              >
-                {data.plan ? 'Review schedule' : 'Review payments or delivery'}
-              </button>
-            </div>
+          {overview && hasResults && (
+            <ReviewHistory
+              data={data}
+              busy={busy}
+              reuse={
+                canEdit && data.jira
+                  ? (id) =>
+                      task(async () => {
+                        refresh(await collectResult(client, review, id))
+                      })
+                  : undefined
+              }
+            />
           )}
+          {canEdit &&
+            !watch &&
+            overview &&
+            (data.jira || !data.plan) &&
+            (!data.ai || mode || reading.page) && (
+              <section className={hasResults ? 'tc-card new-analysis' : 'start-review'}>
+                {hasResults && <h2>New analysis</h2>}
+                <div className="tc-actions">
+                  {data.jira && (
+                    <button
+                      type="button"
+                      className={hasResults ? '' : 'tc-primary'}
+                      onClick={() => {
+                        choose(undefined)
+                        configure(true)
+                      }}
+                    >
+                      {hasResults ? 'Service levels' : 'Test service levels'}
+                    </button>
+                  )}
+                  {!data.plan && (
+                    <button
+                      type="button"
+                      className={data.jira || hasResults ? '' : 'tc-primary'}
+                      onClick={() => client.navigate(reviewPath(review) + '/schedule')}
+                    >
+                      {hasResults ? 'Payments or delivery' : 'Review payments or delivery'}
+                    </button>
+                  )}
+                </div>
+              </section>
+            )}
           {watch && (
             <button
               type="button"
@@ -203,7 +211,7 @@ export function Review({ client, review, run, report, mode }: Props) {
               View active terms
             </button>
           )}
-          {!data.jira && !data.runs.length && (
+          {!data.jira && !hasResults && (
             <p>
               {client.local
                 ? 'Open Tzu in Atlassian to test service levels against Jira requests.'
@@ -272,38 +280,8 @@ export function Review({ client, review, run, report, mode }: Props) {
           )}
         </section>
       )}
-      {!setup && !prior && !rule && data.runs.length > 0 && (
-        <section className="tc-card">
-          <h2>Review history</h2>
-          {data.runs.map((id, i) => (
-            <div className="tc-row tc-record" key={id}>
-              <button
-                type="button"
-                className="tc-link"
-                onClick={() => client.navigate(reviewPath(review, id))}
-              >
-                {i ? 'Analysis ' + String(data.runs.length - i) : 'Latest analysis'}
-              </button>
-              {canEdit && data.jira && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    task(async () => {
-                      selectRule(undefined)
-                      refresh(await collectResult(client, review, id))
-                    })
-                  }
-                >
-                  Review again
-                </button>
-              )}
-            </div>
-          ))}
-        </section>
-      )}
       {error && <p role="alert">{error}</p>}
-      {canEdit && !setup && !prior && !rule && (
+      {canEdit && overview && (
         <Access client={client} review={review} installation={data.installation} />
       )}
     </div>

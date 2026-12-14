@@ -54,6 +54,7 @@ test('embedded review pins a passage, collects one request and locks the screen 
           installation: 'local',
           jira: true,
           runs: saved ? [run] : [],
+          runDates: saved ? { [run]: Date.UTC(2026, 11, 14, 12, 30) } : {},
         }
       case 'examples':
         return [{ key: 'HELP-89', created: snapshot.tickets[0]?.created }]
@@ -103,7 +104,7 @@ test('embedded review pins a passage, collects one request and locks the screen 
       body: `export async function connect(onLock){
   let notify
   return {history:{location:{pathname:'/'},listen(listener){notify=listener;return ()=>{}}},client:{
-    origin:location.origin,navigate(pathname){notify({pathname})},open(){},
+    origin:location.origin,navigate(pathname){notify({pathname})},open(path){ document.body.dataset.opened = path },
     async call(method,input){const data=await window.testCall(method,input);if(data.denied){onLock('Access unavailable');throw Error('Denied')}return data}
   }}
  }`,
@@ -157,8 +158,27 @@ test('embedded review pins a passage, collects one request and locks the screen 
     scope: { project: 'HELP', support: ['agent'] },
   })
   expect(saved?.scenarios).toHaveLength(1)
-  await app.getByRole('button', { name: 'Contract details', exact: true }).click()
-  await app.getByRole('button', { name: 'Review again' }).click()
+  const view = app.getByRole('button', { name: 'View contract', exact: true })
+  await view.click()
+  const contract = app.getByRole('article', { name: 'Contract text' })
+  await expect(contract).toBeVisible()
+  await expect(contract).toContainText('First public reply in 2 hours')
+  await expect(app.locator('.history time')).toHaveAttribute('datetime', '2026-12-14T12:30:00.000Z')
+  await app.getByRole('button', { name: 'Open in Confluence' }).click()
+  await expect(app.locator('body')).toHaveAttribute(
+    'data-opened',
+    '/wiki/pages/viewpage.action?pageId=42',
+  )
+  const access = app.getByText('Access and removal', { exact: true })
+  await expect(app.getByLabel('Reader account ID')).toBeHidden()
+  await access.press('Enter')
+  await expect(app.getByLabel('Reader account ID')).toBeVisible()
+  await access.press('Space')
+  await expect(app.getByLabel('Reader account ID')).toBeHidden()
+  await app.getByRole('button', { name: 'View results' }).click()
+  await expect(app.getByText(/Provisional results/)).toBeVisible()
+  await view.click()
+  await app.getByRole('button', { name: 'Reuse settings' }).click()
   await expect(app.getByLabel('Customer name')).toHaveValue('Northwind')
   await expect(app.getByLabel('Single request preview')).toHaveValue('')
   await app.getByRole('button', { name: 'Preview matching requests' }).click()

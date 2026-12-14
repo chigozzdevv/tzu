@@ -75,6 +75,7 @@ export function localClient(move: (path: string) => void, seed: boolean): Client
     const id = uuid()
     result.analysis = {
       ...result.analysis,
+      created: Date.now(),
       id,
       snapshot,
       source: row.detail.review,
@@ -265,7 +266,7 @@ export function localClient(move: (path: string) => void, seed: boolean): Client
         title: source?.title ?? documents[0]?.title ?? 'Contract',
         version: 1,
         digest: 'local',
-        kind: source ? 'combined' : documents[0]?.kind,
+        kind: source || documents.length > 1 ? 'combined' : documents[0]?.kind,
         space: '',
         passages,
       })
@@ -275,7 +276,12 @@ export function localClient(move: (path: string) => void, seed: boolean): Client
     const row = get(review)
     switch (method) {
       case 'open':
-        return row.detail
+        return {
+          ...row.detail,
+          runDates: Object.fromEntries(
+            [...row.runs].map(([key, result]) => [key, result.analysis.created]),
+          ),
+        }
       case 'result':
         return run(row, id)
       case 'save': {

@@ -40,7 +40,7 @@ export async function welcome(actor: string) {
     if (!state.watch && !state.latest && !state.plan) {
       // Runs saved before dashboard activity records were introduced.
       const [latest] = await visibleRuns(item.id)
-      if (latest) state.latest = latest
+      if (latest) state.latest = latest.id
     }
     return { ...row, ...state }
   }
@@ -92,14 +92,12 @@ async function storeReview(
 }
 async function visibleRuns(id: string) {
   const records = await list<{ id: string; created: number; expires: number }>(keyFor(id, 'run:'))
-  return records
-    .filter((r) => r.expires > Date.now())
-    .sort((a, b) => b.created - a.created)
-    .map((r) => r.id)
+  return records.filter((r) => r.expires > Date.now()).sort((a, b) => b.created - a.created)
 }
 export async function open(id: string, actor: string): Promise<ReviewData> {
   const { review, source, changed } = await access(id, actor, false, true)
   const { owner, viewers: _, created: __, ...ref } = review
+  const history = changed ? [] : await visibleRuns(id)
   return {
     source,
     ...installation(),
@@ -111,7 +109,8 @@ export async function open(id: string, actor: string): Promise<ReviewData> {
       : {}),
     changed,
     rules: !changed && owner === actor ? await activeRules(id) : [],
-    runs: changed ? [] : await visibleRuns(id),
+    runs: history.map((r) => r.id),
+    runDates: Object.fromEntries(history.map((r) => [r.id, r.created])),
     reports: [],
     decisions: [],
   }

@@ -344,7 +344,10 @@ it('resumes 5 + 2, queues only identifiers and handles repeated replay delivery'
   await calculate(job)
   expect(db.size).toBe(records)
   expect(await ok('result', ids)).toEqual(firstResult)
-  expect((await ok('open', { review })).runs).toEqual([saved.id])
+  expect(await ok('open', { review })).toMatchObject({
+    runs: [saved.id],
+    runDates: { [saved.id]: firstResult?.analysis.created },
+  })
 })
 it('refuses a stale import when Jira changes between batches', async () => {
   flags.count = 7

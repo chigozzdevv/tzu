@@ -50,8 +50,8 @@ export function Heading({
         )}
       </div>
       {onTitle && (
-        <button type="button" className="tc-link details-link" onClick={onTitle}>
-          Contract details
+        <button type="button" className="details-link" onClick={onTitle}>
+          View contract
         </button>
       )}
       {children}

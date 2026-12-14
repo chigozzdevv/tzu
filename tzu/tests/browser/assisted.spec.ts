@@ -15,7 +15,11 @@ test('trace a quoted commitment through nine service types into missed deadlines
     title: 'Juniper agreement',
     id: 'direct',
     kind: 'text',
-    passages: [{ id: 'p1', text: quote, location: 'Support' }],
+    passages: [
+      { id: 'title', text: 'Juniper agreement', location: 'Title' },
+      { id: 'p1', text: quote, location: 'Support' },
+      { id: 'p2', text: 'Deliver a service review by 28 February 2027.', location: 'Delivery' },
+    ],
   }
   const services = Array.from({ length: 9 }, (_, i) => 'Desk ' + (i + 1))
   const snapshot = {
@@ -167,7 +171,9 @@ test('trace a quoted commitment through nine service types into missed deadlines
   expect(saved?.scenarios[0]?.limits).toHaveLength(9)
   const table = app.getByRole('table', { name: 'Contract comparison' })
   await expect(table.getByRole('columnheader', { name: 'Counteroffer' })).toHaveCount(0)
-  await table.getByText('9 request types').click()
+  const requests = table.getByText('9 request types')
+  expect(await requests.evaluate((node) => getComputedStyle(node, '::after').content)).toBe('""')
+  await requests.click()
   await expect(table.getByText('Desk 9')).toBeVisible()
   await app.getByText('View November 2026 evidence').click()
   await expect(app.getByText(/Check which public replies qualify/)).toBeVisible()
@@ -218,4 +224,20 @@ test('trace a quoted commitment through nine service types into missed deadlines
     )
     expect(singleLine, 'Tab labels at ' + width + 'px').toBe(true)
   }
+  await app.getByRole('button', { name: 'View contract' }).click()
+  const text = app.getByRole('article', { name: 'Contract text' })
+  await expect(text).toBeVisible()
+  await expect(text).toContainText(quote)
+  await expect(text).toContainText('Deliver a service review')
+  await expect(app.getByText('Juniper agreement', { exact: true })).toHaveCount(1)
+  await expect(app.getByRole('button', { name: 'Open in Confluence' })).toHaveCount(0)
+  const summary = app.getByText('Contract text', { exact: true })
+  await summary.press('Enter')
+  await expect(text).toBeHidden()
+  await summary.press('Enter')
+  await expect(text).toBeVisible()
+  expect(
+    await app.locator('.desk .body').evaluate((node) => node.scrollWidth <= node.clientWidth),
+  ).toBe(true)
+  expect(calls).toBe(2)
 })

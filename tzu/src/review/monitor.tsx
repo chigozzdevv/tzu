@@ -258,7 +258,7 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           className="tc-link"
           onClick={() => client.navigate(reviewPath(id) + '/source')}
         >
-          Contract details
+          View contract
         </button>
         {watch.policy.enabled && !client.local && (
           <button

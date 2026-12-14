@@ -103,6 +103,7 @@ export type ReviewData = {
   changed: boolean
   rules: Effective[]
   runs: string[]
+  runDates?: Record<string, number>
   reports: Report[]
   decisions: Decision[]
 }

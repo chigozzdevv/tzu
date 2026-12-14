@@ -37,6 +37,71 @@
   font-size: 13px;
   padding-block: 9px;
 }
+.desk .passages > summary,
+.desk details.tc-card > summary {
+  font-size: 16px;
+}
+.desk .passages article {
+  padding: 4px 0 10px;
+}
+.desk .passages :where(article) p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 80ch;
+  font-size: 15px;
+  line-height: 1.65;
+  color: #393941;
+  margin: 0;
+}
+.desk .passages :where(p) + p {
+  margin-top: 12px;
+}
+.desk .history-item + .history-item {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 14px;
+}
+.desk .history-item time {
+  display: block;
+  margin-top: 2px;
+  color: var(--sub);
+  font-size: 13px;
+}
+.desk .history-item .tc-actions {
+  gap: 16px;
+}
+.desk .history-item button,
+.desk .new-analysis button {
+  border-color: var(--line);
+  font-size: 13px;
+  min-height: 38px;
+}
+.desk .new-analysis {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.desk .history h2,
+.desk .new-analysis h2 {
+  font-size: 16px;
+  letter-spacing: -0.018em;
+}
+.desk .new-analysis > h2:first-child {
+  margin: 0;
+}
+@container (max-width: 480px) {
+  .desk .history-item .tc-actions,
+  .desk .new-analysis .tc-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .desk .new-analysis button {
+    flex: auto;
+    padding-inline: 7px;
+  }
+}
 .desk .start-review {
   margin: 20px 0;
 }
