@@ -20,7 +20,7 @@ Jira collection, permission checks and monitoring follow paginated results. Larg
 
 ## Local preview
 
-Use Node 24.24.0 as pinned in `.nvmrc`. From the repository root run
+Use Node 24.24.0 as pinned in `.nvmrc`. If your default Node version differs, follow the [local tool setup](tzu/docs/install.md#local-development-tools). From the repository root run
 
 ```sh
 cd tzu
@@ -84,11 +84,6 @@ The backend entry is `src/index.ts`. An esbuild step resolves `@/` imports to th
 
 ## Forge CLI
 
-From the repository root, install the Atlassian CLI separately to avoid a name collision with Foundry.
-
-```sh
-npm install --prefix .tools/atlassian --save-exact @forge/cli@16.1.0
-export ATLASSIAN_FORGE="$PWD/.tools/atlassian/node_modules/.bin/forge"
-```
+The [local tool setup](tzu/docs/install.md#local-development-tools) keeps Node and the Atlassian CLI in `~/.local/share/tzu/tools`. Use `"$ATLASSIAN_FORGE"` for deployments so Foundry can keep the `forge` command.
 
 Keep credentials, customer records and local installation data outside Git.

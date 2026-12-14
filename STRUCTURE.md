@@ -16,7 +16,6 @@ Tzu/
 ├── STRUCTURE.md                        # This guide
 ├── .nvmrc                              # Supported Node 24 LTS patch
 ├── .gitignore                          # Tools, secrets and build outputs
-├── .tools/atlassian/                   # Local Atlassian CLI, ignored
 └── tzu/                                # Forge project root
     ├── manifest.yml                    # Generated ID, modules and scopes
     ├── package.json                    # App scripts and npm workspaces
@@ -147,7 +146,7 @@ tzu/
 
 ## 3. Setup and release checks
 
-- **Local tools.** This Mac resolves `forge` to Foundry and `node` to 25.6.1. Use a project-local `.tools/atlassian/node_modules/.bin/forge` and pin a [supported Node 24 LTS patch](https://developer.atlassian.com/platform/forge/getting-started/). Keep the CLI version recorded in setup instructions. The deployed runtime is `nodejs24.x`.
+- The [local development tools](tzu/docs/install.md#local-development-tools) live outside the repository in `~/.local/share/tzu/tools`. The deployed runtime is `nodejs24.x`.
 - **Creation.** Use the [Forge create command](https://developer.atlassian.com/platform/forge/cli-reference/create/) from `Tzu/` to generate `tzu/` and keep the registered app ID. The [Confluence starter](https://developer.atlassian.com/platform/forge/build-an-app-compatible-with-confluence-and-jira/) is a starting point. Replace its sample module with the page action and shell. Set [compatibility](https://developer.atlassian.com/platform/forge/app-compatibility/) before the first deployment. Confluence is required. Jira is optional for installation and necessary for real JSM replay on the same site.
 - **Initial permissions.** For the routes above, start with `read:page:confluence`, `read:servicedesk-request` and `storage:app`. Add `read:jira-work` for Jira search and changelogs, and `search:confluence` for CQL discovery. Verify the exact [permissions](https://developer.atlassian.com/platform/forge/manifest-reference/permissions/) with the CLI and the development site.
 - **One correction to the spec.** The optional [JSM SLA list endpoint](https://developer.atlassian.com/cloud/jira/service-desk/rest/api-group-request/#api-rest-servicedeskapi-request-issueidorkey-sla-get) lists classic `read:jira-work` or granular `read:request.sla:jira-service-management`, plus agent and project access. The `read:servicedesk-request` scope shown for that row in `tzu.md` applies to request and comment reads. Skip native SLA cycles for the first replay.

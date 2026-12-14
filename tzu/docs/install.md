@@ -6,13 +6,31 @@ This checkout is a development build. There is no production installation link y
 
 Launch Tzu from the Atlassian app switcher. A connected Jira site enables **Test service levels**. Pasted wording, file intake, Confluence and payment or delivery schedules work without Jira. There is no separate Tzu password.
 
-## Deploy the registered app for development
+## Local development tools
 
-Use Node 24.24.0. On this Mac the plain `forge` command can point to Foundry. From the repository root run
+The repository pins Node in `.nvmrc`. To install a separate copy of Node and the Atlassian CLI for this user, run these commands once from the repository root with npm available.
 
 ```sh
-npm install --prefix .tools/atlassian --save-exact @forge/cli@16.1.0
-export ATLASSIAN_FORGE="$PWD/.tools/atlassian/node_modules/.bin/forge"
+TZU_TOOLS="$HOME/.local/share/tzu/tools"
+npm install --prefix "$TZU_TOOLS/node" --save-exact "node@$(cat .nvmrc)"
+PATH="$TZU_TOOLS/node/node_modules/.bin:$PATH" npm install --prefix "$TZU_TOOLS/atlassian" --save-exact @forge/cli@16.1.0
+```
+
+In each new terminal, select the installed tools for that session. The explicit CLI path keeps Foundry's `forge` command available.
+
+```sh
+TZU_TOOLS="$HOME/.local/share/tzu/tools"
+export PATH="$TZU_TOOLS/node/node_modules/.bin:$PATH"
+export ATLASSIAN_FORGE="$TZU_TOOLS/atlassian/node_modules/.bin/forge"
+node --version
+"$ATLASSIAN_FORGE" --version
+```
+
+## Deploy the registered app for development
+
+After selecting the tools, run these commands from the repository root.
+
+```sh
 cd tzu
 npm ci
 npm run build
