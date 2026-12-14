@@ -1,4 +1,6 @@
+import { gzipSync } from 'node:zlib'
 import { expect, it } from 'vitest'
+import { arrivals } from '@/cli/event-log'
 import { months } from '@/engine/clock'
 import { calendarDays } from '@/forecast/demand'
 import { dailyFile, evaluate, helpDesk } from '@/forecast/evaluation'
@@ -69,4 +71,15 @@ it('withholds the model if simple repetition was more accurate at the same lead 
   }
   const result = evaluate(counts)
   expect(result.folds[0]).toMatchObject({ problem: expect.stringContaining('Repeating') })
+})
+
+it('takes one local arrival per trace even when events arrive out of order', async () => {
+  const file = gzipSync(
+    '<log><trace><event><date key="time:timestamp" value="2016-03-04T09:00:00Z"/></event><event><date key="time:timestamp" value="2016-02-29T23:15:00Z"/></event></trace></log>',
+  )
+  const log = { zone: 'Europe/Amsterdam', from: '2016-03', through: '2016-03', cases: 1 }
+  const days = await arrivals(file, log)
+  expect(days.get('2016-03-01')).toBe(1)
+  expect(days.get('2016-03-04')).toBe(0)
+  await expect(arrivals(file, { ...log, cases: 2 })).rejects.toThrow('Incomplete')
 })
