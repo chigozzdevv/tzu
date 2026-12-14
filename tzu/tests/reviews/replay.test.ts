@@ -185,6 +185,10 @@ it('checks request access on demand without retaining author previews or leaking
   const size = db.size
   const input = { review, key: 'HELP-1' }
   expect(await ok('examples', { review })).toEqual([{ key: 'HELP-1', created: epoch }])
+  expect(await ok('examples', { review, project: 'HELP' })).toEqual([
+    { key: 'HELP-1', created: epoch },
+  ])
+  expect((await invoke('examples', { review, project: 'HELP OR 1=1' })).ok).toBe(false)
   expect(await ok('probe', input)).toEqual({
     key: 'HELP-1',
     created: epoch,
@@ -199,7 +203,9 @@ it('checks request access on demand without retaining author previews or leaking
   expect((await invoke('probe', input, 'stranger')).ok).toBe(false)
   expect((await invoke('probe', { ...input, key: '../admin' })).ok).toBe(false)
   flags.denied = true
-  expect((await invoke('probe', input)).ok).toBe(false)
+  expect(await invoke('probe', input)).toMatchObject({ ok: false, code: 'invalid' })
+  flags.closed = true
+  expect(await invoke('probe', input)).toMatchObject({ ok: false, code: 'forbidden' })
 })
 it('resumes 5 + 2, queues only identifiers and handles repeated replay delivery', async () => {
   flags.count = 7

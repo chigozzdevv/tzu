@@ -1,21 +1,44 @@
-import { verifyIssues } from '@/integrations/jira/search'
+import { recentKeys, verifyIssues } from '@/integrations/jira/search'
 import { comments, recentRequests, request } from '@/integrations/jsm/request'
 import { access, installation } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
+import type { Input, Output } from '@/shared/invoke'
 
 async function verifyOwner(actor: string, review: string) {
   await access(review, actor, true)
   if (!installation().jira) throw new ReviewError('Connect Jira before checking service requests.')
 }
 
-export async function examples(actor: string, { review }: { review: string }) {
-  await verifyOwner(actor, review)
-  return recentRequests()
+async function available(key: string) {
+  try {
+    return await request(key)
+  } catch (error) {
+    if (error instanceof ReviewError && error.code === 'forbidden') return undefined
+    throw error
+  }
 }
 
-export async function probe(actor: string, { review, key }: { review: string; key: string }) {
+export async function examples(actor: string, { review, project }: Input<'examples'>) {
   await verifyOwner(actor, review)
-  const item = await request(key)
+  if (!project) return recentRequests()
+  const candidates = await recentKeys(project)
+  const visible: Output<'examples'> = []
+  for (let i = 0; i < candidates.length; i += 3) {
+    const group = candidates.slice(i, i + 3)
+    const requests = await Promise.all(group.map((issue) => available(issue.id)))
+    for (const [j, item] of requests.entries()) {
+      if (item && item.issueKey === group[j]?.key && item.issueId === group[j]?.id)
+        visible.push({ key: item.issueKey, created: item.createdDate.epochMillis })
+    }
+  }
+  return visible
+}
+
+export async function probe(actor: string, { review, key }: Input<'probe'>) {
+  await verifyOwner(actor, review)
+  const item = await available(key)
+  if (!item)
+    throw new ReviewError('Unable to open that service request. Check the key and your JSM access.')
   if (item.issueKey !== key) denied()
   const [, rows] = await Promise.all([verifyIssues([item.issueId]), comments(item.issueId)])
   const authors = new Set<string>()

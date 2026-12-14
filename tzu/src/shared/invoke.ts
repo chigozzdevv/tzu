@@ -22,7 +22,7 @@ export type Api = {
     recent: (IndexItem & { title: string; changed: boolean })[]
   }
   find: (input: { query: string }) => Discovery[]
-  examples: (input: { review: string }) => { key: string; created: number }[]
+  examples: (input: { review: string; project?: string }) => { key: string; created: number }[]
   probe: (input: { review: string; key: string }) => {
     key: string
     service: string

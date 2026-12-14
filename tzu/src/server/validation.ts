@@ -10,9 +10,10 @@ const label = z.string().trim().min(1).max(100)
 const field = z.string().regex(/^customfield_\d+$/)
 const account = z.string().regex(/^[a-zA-Z0-9:_-]{1,128}$/)
 const month = z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/)
+const project = z.string().regex(/^[A-Z][A-Z0-9_]{0,30}$/)
 const scope = z
   .strictObject({
-    project: z.string().regex(/^[A-Z][A-Z0-9_]{0,30}$/),
+    project,
     customerField: z.union([z.literal('project'), field]),
     customer: label,
     serviceField: z.union([z.literal('requestType'), field]),
@@ -64,7 +65,7 @@ export const reportSettings = z.strictObject({
 export const schemas = {
   welcome: z.strictObject({}),
   find: z.strictObject({ query: label }),
-  examples: z.strictObject(ref),
+  examples: z.strictObject({ ...ref, project: project.optional() }),
   probe: z.strictObject({ ...ref, key: ticketKey }),
   preview: z.strictObject({ page }),
   create: z.strictObject({ page, version: z.int().positive() }),

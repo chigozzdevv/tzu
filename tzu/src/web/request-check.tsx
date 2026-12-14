@@ -14,6 +14,15 @@ export function RequestCheck({ review, client, choose }: Props) {
   const [rows, load] = useState<Output<'examples'>>()
   const [item, show] = useState<Output<'probe'>>()
   const { busy, task, error, note, setNote } = useActivity()
+  const project = key.trim().toUpperCase()
+  const isProject = /^[A-Z][A-Z0-9_]{0,30}$/.test(project)
+  function find() {
+    task(async () => {
+      show(undefined)
+      load(undefined)
+      load(await client.call('examples', { review, ...(isProject ? { project } : {}) }))
+    })
+  }
   function check(text: string) {
     const key = text.trim().toUpperCase()
     show(undefined)
@@ -38,38 +47,32 @@ export function RequestCheck({ review, client, choose }: Props) {
         className="tc-actions"
         onSubmit={(e) => {
           e.preventDefault()
-          check(key)
+          if (isProject) find()
+          else check(key)
         }}
       >
         <input
           aria-label="Request key to check"
-          placeholder="HELP-12"
+          placeholder="HELP or HELP-12"
           value={key}
           disabled={busy}
           onChange={(e) => {
             show(undefined)
+            load(undefined)
             setKey(e.target.value)
           }}
         />
-        <button type="submit" disabled={busy || !key.trim()}>
+        <button type="submit" disabled={busy || !key.trim() || isProject}>
           Check request
         </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() =>
-            task(async () => {
-              show(undefined)
-              load(undefined)
-              load(await client.call('examples', { review }))
-            })
-          }
-        >
-          Find recent requests
+        <button type="button" disabled={busy} onClick={find}>
+          {isProject ? 'Find project requests' : 'Find recent requests'}
         </button>
       </form>
       {rows && !rows.length && (
-        <p>No visible recent requests. Enter a known key or check service project access.</p>
+        <p>
+          No requests returned in this sample. Enter a service project key or a known request key.
+        </p>
       )}
       {rows && (
         <div className="tc-actions">
@@ -88,8 +91,8 @@ export function RequestCheck({ review, client, choose }: Props) {
             {new Date(item.created).toISOString()}
           </p>
           <p>
-            {item.customer} reporter comments · {item.internal} internal notes ·{' '}
-            {item.publicReplies} other public replies · {item.unidentified} unidentified authors
+            Reporter comments {item.customer} · Internal notes {item.internal} · Other public
+            replies {item.publicReplies} · Unidentified authors {item.unidentified}
           </p>
           {item.authors.length > 0 ? (
             <>

@@ -20,6 +20,29 @@ const batch = z.object({
 export type Issue = z.infer<typeof issue>
 const date = (t: number) => new Date(t).toISOString().slice(0, 10)
 
+async function jiraSearch(body: string) {
+  return read(() =>
+    api.asUser().requestJira(route`/rest/api/3/search/jql`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+    }),
+  )
+}
+
+export async function recentKeys(project: string) {
+  const page = batch.parse(
+    await jiraSearch(
+      JSON.stringify({
+        jql: `project = "${project}" ORDER BY created DESC, key DESC`,
+        fields: ['project', 'created', 'updated'],
+        maxResults: 6,
+      }),
+    ),
+  )
+  return page.issues.filter((row) => row.fields.project.key === project).slice(0, 6)
+}
+
 export async function search({ scope, single }: Configuration, cutoff: number) {
   const { zone, from, through, project, customerField, serviceField } = scope
   const start = monthStart(from, zone)
@@ -37,15 +60,7 @@ export async function search({ scope, single }: Configuration, cutoff: number) {
   let nextPageToken: string | undefined
   for (let n = 0; n < 20; n++) {
     const body = JSON.stringify({ jql, fields, maxResults: 100, nextPageToken })
-    const page = batch.parse(
-      await read(() =>
-        api.asUser().requestJira(route`/rest/api/3/search/jql`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body,
-        }),
-      ),
-    )
+    const page = batch.parse(await jiraSearch(body))
     for (const row of page.issues) {
       const instant = Date.parse(row.fields.created)
       if (!Number.isFinite(instant) || row.fields.project.key !== project) denied()
@@ -78,15 +93,7 @@ export async function verifyIssues(ids: string[]) {
     .object({
       issues: z.array(z.object({ id: z.string(), fields: z.object({ updated: z.string() }) })),
     })
-    .parse(
-      await read(() =>
-        api.asUser().requestJira(route`/rest/api/3/search/jql`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body,
-        }),
-      ),
-    )
+    .parse(await jiraSearch(body))
   const found = new Map(page.issues.map((i) => [i.id, i.fields.updated]))
   if (ids.some((id) => !found.has(id))) denied()
   return found
