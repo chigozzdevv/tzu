@@ -66,6 +66,27 @@
   width: 100%;
   margin-bottom: 12px;
 }
+.desk .budget form {
+  margin-top: 6px;
+  gap: 16px;
+}
+.desk .budget legend {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.desk .budget :where(details) small {
+  margin: 0 0 12px;
+}
+.desk .budget small {
+  line-height: 1.5;
+}
+@container (min-width: 640px) {
+  .desk .budget .staffing-rates {
+    grid-template-columns: minmax(100px, 0.5fr) 1fr 1fr;
+  }
+}
 .desk details > summary {
   list-style: none;
   display: flex;

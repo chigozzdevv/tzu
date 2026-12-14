@@ -172,7 +172,11 @@ export function Budget({
             apply(e.currentTarget)
           }}
         >
-          <div className="tc-fields">
+          <small>
+            Enter your team’s staffing figures. Tzu adds the cost of extra hours to the monthly
+            base.
+          </small>
+          <div className="tc-fields staffing-rates">
             <label>
               Currency
               <input
@@ -184,7 +188,7 @@ export function Budget({
               />
             </label>
             <label>
-              Monthly staffing cost
+              Base monthly staffing cost
               <input
                 name="base"
                 type="number"
@@ -206,31 +210,52 @@ export function Budget({
               />
             </label>
           </div>
-          <div className="tc-fields">
-            {runs.map(({ terms: t }, i) => (
-              <label key={t.label}>
-                {t.label} · extra hours
-                <input
-                  name={'h' + i}
-                  type="number"
-                  step=".01"
-                  min="0"
-                  required
-                  disabled={fixedBaseline && i === 0}
-                  placeholder={fixedBaseline && i === 0 && !t.staffing ? 'Unavailable' : undefined}
-                  defaultValue={
-                    t.staffing?.hours ?? (!fixedBaseline && t.label === 'Current' ? 0 : undefined)
-                  }
-                />
-              </label>
-            ))}
-          </div>
+          <fieldset>
+            <legend>Estimated extra hours per month</legend>
+            <div className="tc-fields">
+              {runs.map(({ terms: t }, i) => (
+                <label key={t.label}>
+                  {t.label}
+                  <input
+                    name={'h' + i}
+                    type="number"
+                    step=".01"
+                    min="0"
+                    required
+                    disabled={fixedBaseline && i === 0}
+                    placeholder={
+                      fixedBaseline && i === 0 && !t.staffing ? 'Unavailable' : undefined
+                    }
+                    defaultValue={
+                      t.staffing?.hours ?? (!fixedBaseline && t.label === 'Current' ? 0 : undefined)
+                    }
+                  />
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <details>
             <summary>Check shared capacity</summary>
+            <small>
+              Enter capacity before other commitments. Tzu subtracts hours from active contracts
+              with the same team name.
+            </small>
             <div className="tc-fields">
               <label>
                 Team
-                <input name="pool" maxLength={100} defaultValue={basis?.pool} />
+                <input
+                  name="pool"
+                  maxLength={100}
+                  list="staffing-teams"
+                  defaultValue={basis?.pool}
+                />
+                <datalist id="staffing-teams">
+                  {[...new Set(peers.map(({ staff }) => staff.pool?.trim()).filter(Boolean))].map(
+                    (team) => (
+                      <option key={team} value={team} />
+                    ),
+                  )}
+                </datalist>
               </label>
               <label>
                 Extra hours available per month
@@ -243,7 +268,6 @@ export function Budget({
                 />
               </label>
             </div>
-            <small>Includes active agreements in your dashboard using the same team name.</small>
           </details>
           {error && <p role="alert">{error}</p>}
           <div className="tc-actions">
