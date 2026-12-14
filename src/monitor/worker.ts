@@ -7,6 +7,7 @@ import { replay } from '@/engine/replay'
 import { advanceBatch, type Batch, begin } from '@/evidence/collect'
 import { compareActual, type Ledger, roll } from '@/forecast/tracking'
 import { asOwner } from '@/integrations/identity'
+import { journalFor } from '@/monitor/actuals'
 import { healthFor, missingPending, publish, recordCheck } from '@/monitor/health'
 import { evaluate, todayAt } from '@/monitor/rules'
 import { tracking } from '@/monitor/store'
@@ -172,7 +173,8 @@ export async function checkContract(id: string, cursor?: string) {
       await kvs.set(keyFor(id, 'observed'), { watch: watch.id, expires: end }, { ttl: ttl(end) })
     } else await kvs.delete(keyFor(id, 'observed'))
     if (!(await valid())) return
-    const facts = issue ? [] : evaluate(watch, now, live)
+    const journal = watch.plan && !issue ? await journalFor(id, watch.id) : undefined
+    const facts = issue ? [] : evaluate(watch, now, live, journal)
     for (const event of facts) await publish(id, watch, event, now, expires)
     if (await valid()) await recordCheck(id, watch, expires, now, last, live, issue)
   })

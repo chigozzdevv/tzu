@@ -132,6 +132,27 @@ export const schemas = {
   capacity: z.strictObject({ ...ref, pool: label }),
   welcome: z.strictObject({}),
   alerts: z.strictObject({ ...ref, watch: id, policy }),
+  actuals: z.strictObject({ ...ref, watch: id, revision: z.int().positive().optional() }),
+  recordActuals: z.strictObject({
+    ...ref,
+    watch: id,
+    revision: z.int().nonnegative(),
+    records: z
+      .array(
+        z.union([
+          z.strictObject({ item: label, completed: date, reference: label }),
+          z.strictObject({
+            month,
+            currency: z.string().regex(/^[A-Z]{3}$/),
+            hours: amount,
+            cost: amount,
+            reference: label,
+          }),
+        ]),
+      )
+      .min(1)
+      .max(36),
+  }),
   readAlerts: z.strictObject({ ...ref, ids: z.array(id).min(1).max(100) }),
   live: z.strictObject(ref),
   refresh: z.strictObject(ref),

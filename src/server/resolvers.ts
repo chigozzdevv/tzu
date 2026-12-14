@@ -8,6 +8,7 @@ import { authors, examples, probe } from '@/evidence/probe'
 import { getPage } from '@/integrations/confluence/page'
 import { discover } from '@/integrations/confluence/search'
 import { forecast, projection, savedRoster } from '@/jobs/forecast'
+import { actuals, recordActuals } from '@/monitor/actuals'
 import { confirmPlan, getLive, readAlerts, savePlan, updatePolicy } from '@/monitor/store'
 import { refresh } from '@/monitor/worker'
 import { decide, exportReport, report, revisions } from '@/reports/revisions'
@@ -67,6 +68,8 @@ export const handler = makeResolver<Bridge>({
   capacity: route('capacity', capacity),
   welcome: route('welcome', (actor) => welcome(actor)),
   alerts: route('alerts', updatePolicy),
+  actuals: route('actuals', actuals),
+  recordActuals: route('recordActuals', recordActuals),
   readAlerts: route('readAlerts', readAlerts),
   refresh: route('refresh', refresh),
   live: route('live', getLive),

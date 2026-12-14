@@ -3,9 +3,11 @@ import type { Schedule } from '@/forecast/roster'
 import type { Prediction } from '@/forecast/simulate'
 import type { Brief, Finding, Mapping, PageReading } from '@/shared/insights'
 import type {
+  Actual,
   Choice,
   Enrollment,
   Entry,
+  Journal,
   LiveResult,
   Notice,
   Plan,
@@ -54,6 +56,13 @@ export type Api = {
     recent: Entry[]
   }
   alerts: (input: { review: string; watch: string; policy: Policy }) => Watch
+  actuals: (input: { review: string; watch: string; revision?: number }) => Journal
+  recordActuals: (input: {
+    review: string
+    watch: string
+    revision: number
+    records: Actual[]
+  }) => Journal
   readAlerts: (input: { review: string; ids: string[] }) => Notice[]
   live: (input: { review: string }) => LiveResult | null
   refresh: (input: { review: string }) => { queued: boolean }

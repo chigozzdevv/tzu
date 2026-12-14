@@ -220,6 +220,7 @@ export async function baseline(
   id?: string,
 ) {
   const { review, snapshot, scenarios } = ready.analysis
+  let selectedPlan: { hours: number; rate: Range } | undefined
   let range: Range | undefined
   if (id) {
     const cached = await kvs.get<Cached>(resultKey(review, id))
@@ -241,9 +242,16 @@ export async function baseline(
       digest({ target: t.target, calendar: t.calendar, metric: t.metric, limits: t.limits })
     if (!actual || !expected || rules(actual) !== rules(expected))
       throw new ReviewError('Check the saved terms before tracking the forecast.')
-    range = cached.output.result.rows[selected]?.options[0]?.rate
+    const choices = cached.output.result.rows[selected]?.options ?? []
+    range = choices[0]?.rate
+    const matches = choices.filter(
+      (o) => actual.staffing && Math.abs(o.hours - actual.staffing.hours) < 0.00001,
+    )
+    const option = matches.length === 1 ? matches[0] : undefined
+    if (option) selectedPlan = { hours: option.hours, rate: option.rate }
   }
   const seed = initialize(snapshot, Date.now(), range)
   if (!seed) throw new ReviewError('Refresh the demand forecast before tracking it.')
+  if (selectedPlan && seed.predictions[0]) seed.predictions[0].selected = selectedPlan
   return seed
 }

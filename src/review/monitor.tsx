@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { todayAt } from '@/monitor/rules'
+import { Actuals } from '@/review/actuals'
 import { Switch } from '@/review/decision'
 import { Evidence } from '@/review/evidence'
 import { ReviewNote } from '@/review/review-note'
@@ -14,6 +15,7 @@ import { clockName, goal, metricName, period, serviceName, timestamp } from '@/u
 
 const rules: Record<EventKind, string> = {
   breach: 'Missed monthly target',
+  forecast: 'Results outside the forecast range',
   risk: 'Monthly target at risk',
   miss: 'Three missed deadlines in seven days',
   payment: 'Monthly payment',
@@ -25,7 +27,7 @@ export function Alerts({ title, review, watch }: { title: string; review: string
   const [policy, set] = useState(watch.policy)
   const { busy, task, error } = useActivity()
   const available: EventKind[] = watch.terms
-    ? ['risk', 'miss', 'breach']
+    ? ['risk', 'miss', 'breach', 'forecast']
     : watch.plan?.plan.kind === 'lease'
       ? ['payment', 'due']
       : ['due']
@@ -227,11 +229,20 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
             <small>
               {previous.volume.median} expected · {previous.actual} received
             </small>
-            {previous.regular && previous.rate !== undefined && (
+            {previous.selected && previous.rate !== undefined ? (
               <small>
-                On time with regular shifts · {percent(previous.regular.median)} projected ·{' '}
+                {previous.selected.hours} extra hours planned ·{' '}
+                {percent(previous.selected.rate.median)} projected on time ·{' '}
                 {percent(previous.rate)} actual
               </small>
+            ) : (
+              previous.regular &&
+              previous.rate !== undefined && (
+                <small>
+                  Regular shifts forecast · {percent(previous.regular.median)} projected ·{' '}
+                  {percent(previous.rate)} actual
+                </small>
+              )
             )}
           </span>
           <b>
@@ -272,7 +283,10 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
         </>
       )}
       {watch.terms && !live && <p>{problem || 'No verified results since activation.'}</p>}
-      {plan && price && (
+      {data.canEdit && !client.local && (watch.plan || watch.terms?.staffing) && (
+        <Actuals key={watch.id} review={id} watch={watch} />
+      )}
+      {plan && price && (client.local || !data.canEdit) && (
         <>
           <div className="obligation">
             <span>

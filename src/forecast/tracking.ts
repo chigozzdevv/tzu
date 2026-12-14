@@ -11,7 +11,12 @@ import {
   version,
 } from '@/forecast/demand'
 
-export type Expected = { month: string; volume: Range; regular?: Range }
+export type Expected = {
+  month: string
+  volume: Range
+  regular?: Range
+  selected?: { hours: number; rate: Range }
+}
 export type Ledger = {
   version: string
   asOf: string

@@ -1,12 +1,37 @@
 import { Temporal } from '@js-temporal/polyfill'
-import type { LiveResult, Notice, Watch } from '@/shared/portfolio'
+import type { Journal, LiveResult, Notice, Watch } from '@/shared/portfolio'
 import { dateLabel } from '@/shared/portfolio'
 
 export const todayAt = (now: number, zone: string) =>
   Temporal.Instant.fromEpochMilliseconds(now).toZonedDateTimeISO(zone).toPlainDate()
 export const keepUntil = (date: string, zone: string) =>
   Temporal.PlainDate.from(date).add({ days: 1 }).toZonedDateTime(zone).epochMilliseconds
-export function evaluate(watch: Watch, now: number, live?: LiveResult) {
+export function datesFor(watch: Watch) {
+  if (!watch.plan) return []
+  const { plan, choice } = watch.plan
+  const start = todayAt(watch.started, watch.zone).toString()
+  const first = Temporal.PlainDate.from((choice === 'revise' ? plan.offer : plan.proposal).due)
+  const lease = plan.kind === 'lease'
+  const dates = plan.dates.map((d, i) => ({
+    ...d,
+    item: 'date-' + i,
+    event: 'due' as 'due' | 'payment',
+  }))
+  for (let i = 0; i < plan.months; i++) {
+    const date = first.add({ months: i }).toString()
+    if (date > watch.until) break
+    dates.push({
+      date,
+      item: 'term-' + i,
+      event: lease ? 'payment' : 'due',
+      name: lease ? 'Lease payment' : 'Delivery milestone',
+    })
+  }
+  return dates
+    .filter((d) => d.date >= start && d.date <= watch.until)
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+export function evaluate(watch: Watch, now: number, live?: LiveResult, journal?: Journal) {
   const notes: (Pick<Notice, 'event' | 'message' | 'detail'> & { key: string })[] = []
   const { policy } = watch
   if (!policy.enabled) return notes
@@ -26,22 +51,48 @@ export function evaluate(watch: Watch, now: number, live?: LiveResult) {
   }
   if (policy.renewal) due('renewal', 'Renewal approaching', policy.renewal)
   if (watch.plan) {
-    const { plan, choice } = watch.plan
-    const terms = choice === 'revise' ? plan.offer : plan.proposal
-    for (const event of plan.dates) due('due', event.name, event.date)
-    const first = Temporal.PlainDate.from(terms.due)
-    for (let i = 0; i < plan.months; i++) {
-      const next = first.add({ months: i })
-      if (Temporal.PlainDate.compare(next, today) < 0) continue
-      due(
-        plan.kind === 'lease' ? 'payment' : 'due',
-        plan.kind === 'lease' ? 'Lease payment' : 'Delivery milestone',
-        next.toString(),
-      )
-      break
+    const done = new Set(journal?.records.flatMap((r) => ('item' in r ? [r.item] : [])))
+    let upcoming = false
+    for (const item of datesFor(watch)) {
+      if (done.has(item.item) || !policy.rules.includes(item.event)) continue
+      const days = today.until(Temporal.PlainDate.from(item.date)).days
+      if (days < 0) {
+        if (days >= -30)
+          notes.push({
+            event: 'overdue',
+            key: item.item,
+            message: item.name + ' · confirmation overdue',
+            detail: 'Due ' + dateLabel(item.date) + ' · completion unverified',
+          })
+        continue
+      }
+      if (item.item.startsWith('term-')) {
+        if (upcoming) continue
+        upcoming = true
+      }
+      due(item.event, item.name, item.date)
     }
   }
   if (!live || !watch.terms) return notes
+  const previous = live.forecast?.previous
+  if (previous && policy.rules.includes('forecast')) {
+    const { month, actual, volume, rate, selected } = previous
+    const outside = actual < volume.low || actual > volume.high
+    const service =
+      selected && rate !== undefined && (rate < selected.rate.low || rate > selected.rate.high)
+    if (outside || service)
+      notes.push({
+        event: 'forecast',
+        key: month,
+        message: 'Outside the forecast range',
+        detail:
+          month +
+          ' · ' +
+          (outside
+            ? actual + ' requests, expected ' + volume.low + '–' + volume.high
+            : 'On-time rate outside the staffing projection'),
+      })
+  }
   const { result } = live
   for (const m of result.monthly) {
     const detail = m.month + ' · ' + m.met + ' on time, ' + m.missed + ' missed'

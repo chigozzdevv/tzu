@@ -24,14 +24,14 @@ export type PlanRecord = {
   reason: string
   notify: boolean
 }
-export const events = ['renewal', 'risk', 'miss', 'breach', 'due', 'payment'] as const
+export const events = ['renewal', 'risk', 'miss', 'breach', 'due', 'payment', 'forecast'] as const
 export type EventKind = (typeof events)[number]
 export type Policy = { enabled: boolean; rules: EventKind[]; lead: number; renewal?: string }
 export type Enrollment = { policy: Policy; until: string }
 export type Notice = {
   id: string
   review: string
-  event: EventKind | 'health' | 'overdue' | 'forecast'
+  event: EventKind | 'health' | 'overdue'
   created: number
   read: boolean
   message: string
@@ -67,7 +67,7 @@ export type Entry = IndexItem & {
 }
 export const defaultPolicy = (enabled = false): Policy => ({
   enabled,
-  rules: ['renewal', 'risk', 'miss', 'breach', 'due', 'payment'],
+  rules: ['renewal', 'risk', 'miss', 'breach', 'due', 'payment', 'forecast'],
   lead: 30,
 })
 export function planTotal(plan: Plan, price: Price) {
@@ -93,3 +93,14 @@ export const dateLabel = (date: string) =>
     year: 'numeric',
     timeZone: 'UTC',
   })
+export type Completion = { item: string; completed: string; reference: string }
+export type Expense = {
+  month: string
+  currency: string
+  hours: number
+  cost: number
+  reference: string
+}
+export type Actual = Completion | Expense
+export type Journal = { revision: number; records: (Actual & { created: number })[] }
+export const recordKey = (a: Actual) => ('item' in a ? a.item : a.month)

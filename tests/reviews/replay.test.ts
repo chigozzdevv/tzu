@@ -1433,3 +1433,106 @@ it('binds the quoted target and clock to the correct obligation and holds confli
     question: expect.any(String),
   })
 })
+
+it('tracks overdue confirmations independently of payment reminders and keeps corrected receipts', () =>
+  fixedDate(async (change) => {
+    const { review } = await ok('intake', {
+      documents: [{ title: 'Warehouse', kind: 'text', text: 'Monthly lease due on the last day.' }],
+    })
+    const price = { amount: 300, charge: 0, due: '2026-12-31' }
+    const plan = await ok('plan', {
+      review,
+      revision: 0,
+      choice: 'approve',
+      notify: true,
+      reason: '',
+      plan: {
+        proposal: price,
+        offer: price,
+        kind: 'lease',
+        months: 4,
+        zone: 'UTC',
+        currency: 'USD',
+        dates: [],
+        passage: 'p1',
+      },
+    })
+    const state = await ok('confirmPlan', {
+      review,
+      id: plan.id,
+      enrollment: { policy: defaultPolicy(true), until: '2027-09-15' },
+    })
+    const base = { review, watch: state.id }
+    change('2027-01-01T10:00Z')
+    await checkContract(review)
+    await checkContract(review)
+    const alerts = async () =>
+      (await ok('welcome', {})).recent[0]?.notices?.filter((n) => n.event === 'overdue')
+    expect(await alerts()).toHaveLength(1)
+    const receipt = {
+      ...base,
+      revision: 0,
+      records: [{ item: 'term-0', completed: '2026-12-30', reference: 'Bank 12' }],
+    }
+    expect((await invoke('recordActuals', receipt, 'outsider')).ok).toBe(false)
+    expect(
+      (
+        await invoke('recordActuals', {
+          ...receipt,
+          records: [{ item: 'term-0', completed: '2027-01-05', reference: 'X' }],
+        })
+      ).ok,
+    ).toBe(false)
+    const first = await ok('recordActuals', receipt)
+    expect(await ok('recordActuals', receipt)).toEqual(first)
+    const corrected = { item: 'term-0', completed: '2026-12-31', reference: 'Bank 13' }
+    expect((await invoke('recordActuals', { ...receipt, records: [corrected] })).ok).toBe(false)
+    await ok('recordActuals', { ...receipt, revision: 1, records: [corrected] })
+    expect(await ok('actuals', { ...base, revision: 1 })).toEqual(first)
+    expect(await ok('actuals', base)).toMatchObject({ revision: 2, records: [corrected] })
+    expect((await invoke('actuals', base, 'outsider')).ok).toBe(false)
+    change('2027-01-02T10:00Z')
+    await checkContract(review)
+    expect(await alerts()).toHaveLength(1)
+  }))
+it('restricts costs to the active currency and full closed months in an atomic batch', () =>
+  fixedDate(async (change) => {
+    const { review, args } = await savedTerms()
+    await ok('decide', args)
+    await activateTerms(args)
+    const watch = (await ok('open', { review })).watch
+    if (!watch) throw Error('Missing watch')
+    change('2027-03-01T12:00Z')
+    const january = {
+      month: '2027-01',
+      currency: 'USD',
+      hours: 45,
+      cost: 10350,
+      reference: 'Payroll Jan',
+    }
+    const input = { review, watch: watch.id, revision: 0, records: [january] }
+    for (const invalid of [
+      { currency: 'GBP' },
+      { month: '2027-03' },
+      { month: '2026-12' },
+      { hours: -2 },
+      { reference: '' },
+      {},
+    ]) {
+      expect(
+        (
+          await invoke('recordActuals', {
+            ...input,
+            records: [
+              january,
+              { ...january, month: '2027-02', ...invalid },
+              ...(!Object.keys(invalid).length ? [january] : []),
+            ],
+          })
+        ).ok,
+      ).toBe(false)
+    }
+    expect((await ok('actuals', { review, watch: watch.id })).records).toEqual([])
+    expect((await ok('recordActuals', input)).records).toMatchObject([january])
+    expect((await invoke('actuals', { review, watch: watch.id }, 'second')).ok).toBe(false)
+  }))
