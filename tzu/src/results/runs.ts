@@ -55,7 +55,7 @@ export async function save(actor: string, { review, snapshot, scenarios }: Input
   return { id, ready: false }
 }
 
-export async function result(actor: string, { review, run }: Input<'result'>, write = false) {
+export async function loadRun(actor: string, { review, run }: Input<'result'>, write = false) {
   const membership = await access(review, actor, write)
   const marker = await kvs.get<{ expires: number }>(keyFor(review, `run:${run}`))
   if (!marker) return null
@@ -67,14 +67,15 @@ export async function result(actor: string, { review, run }: Input<'result'>, wr
     data.analysis.snapshot.tickets,
     data.analysis.settings.scope.serviceField === 'requestType',
   )
-  if (membership.review.owner !== actor) {
+  const owner = membership.review.owner === actor
+  if (!owner) {
     data.analysis.settings.scope.support = []
     data.analysis.settings.scope.bots = []
   }
-  return data
+  return { ready: data, owner }
 }
 export async function requireRun(actor: string, ids: Input<'result'>, write = false) {
-  const ready = await result(actor, ids, write)
-  if (!ready) expired()
-  return ready
+  const run = await loadRun(actor, ids, write)
+  if (!run) expired()
+  return run.ready
 }

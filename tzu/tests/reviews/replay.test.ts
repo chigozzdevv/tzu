@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { gunzipSync } from 'node:zlib'
 import { chat } from '@forge/llm'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { validateMeasure } from '@/agent/analysis'
+import { adviceKey, validateMeasure } from '@/agent/analysis'
 import { reserve } from '@/agent/budget'
 import { decode } from '@/agent/provider'
 import { handler } from '@/index'
@@ -825,6 +825,26 @@ const brief = {
   focus: 'missed',
   month: '2026-11',
 }
+it('returns current findings with verified owner results only, without invoking the model', async () => {
+  vi.stubEnv('TZU_AI', 'development')
+  const { review, run } = await fixture()
+  const key = adviceKey(review, run)
+  const input = { review, run }
+  expect((await ok('result', input))?.brief).toBeUndefined()
+  db.set(key, { brief, expires: Date.now() + 60000 })
+  expect((await ok('result', input))?.brief).toEqual(brief)
+  await ok('invite', { review, account: 'reader', remove: false })
+  expect(await ok('result', input, 'reader')).not.toHaveProperty('brief')
+  vi.stubEnv('TZU_AI', '')
+  expect(await ok('result', input)).not.toHaveProperty('brief')
+  vi.stubEnv('TZU_AI', 'development')
+  db.set(key, { brief, expires: Date.now() - 1 })
+  expect(await ok('result', input)).not.toHaveProperty('brief')
+  db.set(key, { brief, expires: Date.now() + 60000 })
+  flags.denied = true
+  expect((await invoke('result', input)).ok).toBe(false)
+  expect(chat).not.toHaveBeenCalled()
+})
 it('keeps first public reply and resolution findings separate', () => {
   expect(() => validateMeasure([draft], ['No verified reply or resolution by cutoff.'])).toThrow(
     /unmeasured/,

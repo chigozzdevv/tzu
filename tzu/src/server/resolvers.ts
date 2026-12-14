@@ -1,6 +1,7 @@
 import { makeResolver } from '@forge/resolver'
-import { analyze } from '@/agent/analysis'
+import { analyze, savedBrief } from '@/agent/analysis'
 import { plan } from '@/agent/chat'
+import { enabled } from '@/agent/provider'
 import { interpretSource, matchServices } from '@/agent/read'
 import { collect } from '@/evidence/collect'
 import { authors, examples, probe } from '@/evidence/probe'
@@ -9,7 +10,7 @@ import { discover } from '@/integrations/confluence/search'
 import { confirmPlan, getLive, readAlerts, savePlan, updatePolicy } from '@/monitor/store'
 import { refresh } from '@/monitor/worker'
 import { decide, exportReport, report, revisions } from '@/reports/revisions'
-import { requireRun, result, save } from '@/results/runs'
+import { loadRun, requireRun, save } from '@/results/runs'
 import { access } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
 import { transfer } from '@/server/transfer'
@@ -78,8 +79,14 @@ export const handler = makeResolver<Bridge>({
   resume: route('resume', (actor, p) => collect(p.review, actor, p)),
   save: route('save', save),
   result: route('result', async (actor, p) => {
-    const data = await result(actor, p)
-    return data ? { ...data, ...(await revisions(actor, p.review, p.run)) } : null
+    const run = await loadRun(actor, p)
+    if (!run) return null
+    // A cache miss can be filled by the owner after the results are on screen.
+    const [history, brief] = await Promise.all([
+      revisions(actor, p.review, p.run),
+      run.owner && enabled() ? savedBrief(p.review, p.run).catch(() => undefined) : undefined,
+    ])
+    return { ...run.ready, ...history, ...(brief && { brief }) }
   }),
   decide: route('decide', decide),
   report: route('report', report),

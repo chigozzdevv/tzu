@@ -1,5 +1,5 @@
 import type { Run, Snapshot, Terms } from '@/engine/types'
-import type { Finding, Mapping, PageReading } from '@/shared/insights'
+import type { Brief, Finding, Mapping, PageReading } from '@/shared/insights'
 import type {
   Choice,
   Enrollment,
@@ -76,7 +76,7 @@ export type Api = {
   result: (input: {
     review: string
     run: string
-  }) => (Ready & { reports: Report[]; decisions: Decision[] }) | null
+  }) => (Ready & { reports: Report[]; decisions: Decision[]; brief?: Brief }) | null
   decide: (input: {
     review: string
     run: string
