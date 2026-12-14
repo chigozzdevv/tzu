@@ -227,6 +227,7 @@ async function commitActivation(
 }
 export async function confirmPlan(actor: string, input: Input<'confirmPlan'>) {
   const { review } = await access(input.review, actor, true)
+  if (input.enrollment.allocation) denied()
   const plan = await planFor(review.id)
   if (
     !plan ||

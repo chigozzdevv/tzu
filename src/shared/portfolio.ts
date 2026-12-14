@@ -27,7 +27,11 @@ export type PlanRecord = {
 export const events = ['renewal', 'risk', 'miss', 'breach', 'due', 'payment', 'forecast'] as const
 export type EventKind = (typeof events)[number]
 export type Policy = { enabled: boolean; rules: EventKind[]; lead: number; renewal?: string }
-export type Enrollment = { policy: Policy; until: string }
+export type Enrollment = {
+  policy: Policy
+  until: string
+  allocation?: import('@/forecast/allocation').Allocation
+}
 export type Notice = {
   id: string
   review: string

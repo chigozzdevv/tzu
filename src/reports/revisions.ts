@@ -1,6 +1,8 @@
 import { kvs } from '@forge/kvs'
 import { reportNote } from '@/agent/analysis'
+import { monthStart } from '@/engine/clock'
 import { evaluateMonths } from '@/engine/evaluation'
+import { scheduledHours } from '@/forecast/allocation'
 import { baseline, reportForecast } from '@/jobs/forecast'
 import { activity, enrollRun, tracking, validateEnrollment } from '@/monitor/store'
 import { forecastSection } from '@/reports/model'
@@ -30,7 +32,20 @@ export async function decide(actor: string, input: Input<'decide'>) {
   if (!chosen) denied()
   if (input.enrollment) {
     if (status !== 'active' || data.analysis.settings.single) denied()
-    validateEnrollment(input.enrollment, data.analysis.snapshot.zone)
+    const zone = data.analysis.snapshot.zone
+    const expires = validateEnrollment(input.enrollment, zone)
+    const slot = input.enrollment.allocation
+    if (
+      slot &&
+      (!chosen.terms.staffing?.pool ||
+        slot.zone !== zone ||
+        monthStart(slot.month, zone, 1) > expires ||
+        scheduledHours(slot) !== chosen.terms.staffing.hours ||
+        !chosen.terms.staffing.hours)
+    )
+      throw new ReviewError(
+        'The shift must match the approved team hours, calendar and active period.',
+      )
   }
   if ((status === 'active' || status === 'approve') && evaluateMonths(chosen.monthly).unresolved)
     throw new ReviewError('Resolve open months and evidence gaps before approval.')
@@ -61,6 +76,7 @@ export async function decide(actor: string, input: Input<'decide'>) {
       await reserveTeam(review, data.analysis.scenarios[row.selected]?.staffing, {
         id: row.id,
         expires,
+        allocation: input.enrollment.allocation,
       })
       await enrollRun(
         actor,
@@ -87,12 +103,11 @@ export async function decide(actor: string, input: Input<'decide'>) {
     return finish(existing)
   }
   if (existing) throw new ReviewError('This revision already exists. Reopen the review.', 'changed')
-  if (status === 'approve' || status === 'active') {
-    const expires = input.enrollment
-      ? validateEnrollment(input.enrollment, data.analysis.snapshot.zone)
-      : undefined
-    await reserveTeam(review, chosen.terms.staffing, expires ? { id, expires } : undefined)
-  }
+  const slot = input.enrollment?.allocation
+  if (slot && monthStart(slot.month, slot.zone) < Date.now())
+    throw new ReviewError('Refresh the shift forecast for a future month.')
+  if (status === 'approve' || (status === 'active' && !input.enrollment))
+    await reserveTeam(review, chosen.terms.staffing)
   const next: Stored<Decision> = {
     id,
     run,

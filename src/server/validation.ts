@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { monthStart, months } from '@/engine/clock'
-import { enrollment, plan, policy } from '@/server/portfolio'
+import { enrollment, plan, policy, shift } from '@/server/portfolio'
 import type { Input, Method } from '@/shared/invoke'
 
 export const id = z.string().regex(/^[a-f0-9-]{24,64}$/)
@@ -83,14 +83,6 @@ export const scenario = z
       t.limits.some((l) => l.minutes !== null) &&
       new Set(t.limits.map((l) => l.service)).size === t.limits.length,
   )
-const shift = z
-  .strictObject({
-    start: z.int().min(0).max(1439),
-    end: z.int().min(1).max(1440),
-    days: z.array(z.int().min(1).max(7)).min(1).max(7),
-    people: z.int().min(1).max(100),
-  })
-  .refine((s) => s.start < s.end && s.days.length === new Set(s.days).size)
 const roster = z
   .strictObject({
     goal: z.int().min(1).max(100),

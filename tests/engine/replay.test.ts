@@ -4,6 +4,7 @@ import { firstReply } from '@/engine/first-reply'
 import { optimize } from '@/engine/optimize'
 import { compare, replay, score } from '@/engine/replay'
 import type { Ticket, Verdict } from '@/engine/types'
+import { recommendation } from '@/review/summary'
 import { counter, current, draft, retained, sample, terms } from '@/samples/renewal'
 
 function ticketAt(i: number) {
@@ -102,6 +103,9 @@ describe('Renewal', () => {
     const result = optimize(both, retained, 'Core', [120])
     expect(result.best).toBeNull()
     expect(result.tested[0]?.violations).toEqual(['2026-12'])
+    const lead = recommendation(both, replay(both, retained), undefined, '2026-11')
+    expect(lead.title).toBe('Hold off on signing')
+    expect(lead.detail).toContain('December 2026')
   })
   it('never promotes a rounded percentage', () => {
     const many = Array.from(

@@ -5,6 +5,7 @@ import { changeLimit } from '@/engine/optimize'
 import { fits, restoreCoverage, scenariosFor, suggest } from '@/engine/options'
 import { replay } from '@/engine/replay'
 import type { Run, Terms } from '@/engine/types'
+import { allocationFor } from '@/forecast/allocation'
 import { buildModel, forecastSection } from '@/reports/model'
 import { useBrief } from '@/review/assistant'
 import { Decision, type Selection } from '@/review/decision'
@@ -209,6 +210,11 @@ export function Service({
     return next
   }
   async function record(input: Selection) {
+    if (input.choice === 'approve') {
+      if (costs.teamIssue) throw Error(costs.teamIssue)
+      if (capacity && capacity.remaining < 0)
+        throw Error('Resolve the shared staffing shortfall before approval.')
+    }
     const state = await persist()
     const item = await client.call('decide', {
       review,
@@ -225,7 +231,8 @@ export function Service({
   function describe(choice: Selection['choice']) {
     if (choice === 'defer') return 'No terms will be activated.'
     const r = choice === 'revise' ? offer : proposal
-    const m = selectedMonth(r, month)
+    const assessment = evaluateMonths(r.monthly)
+    const m = assessment.gap ?? assessment.failed ?? selectedMonth(r, month)
     const clocks =
       r.terms.limits.every((l) => l.minutes === r.terms.limits[0]?.minutes) &&
       r.terms.limits.length > 2
@@ -240,6 +247,7 @@ export function Service({
     return (
       clocks +
       '. ' +
+      (r.monthly.length > 1 ? period(m.month) + ' · ' : '') +
       (m.met + m.missed ? count(m) + ' requests on time. ' : '') +
       margin(m, r.terms.target)
     )
@@ -424,6 +432,15 @@ export function Service({
       {tab === 'Decision' && (
         <Decision
           amendment={data.link?.kind === 'amendment'}
+          slot={allocationFor(
+            snapshot.zone,
+            recorded && session.analysis.scenarios[recorded.selected]?.staffing?.pool
+              ? session.analysis.scenarios[recorded.selected]?.staffing?.hours
+              : undefined,
+            forecast.plan,
+            forecast.result,
+            recorded?.selected,
+          )}
           canFollow={!!forecast.input && !('problem' in forecast.input)}
           noOffer={noOffer}
           review={review}
@@ -438,6 +455,16 @@ export function Service({
           record={record}
           activate={async (enrollment, follow) => {
             if (!recorded) throw Error('Record a decision first.')
+            if (costs.teamIssue) throw Error(costs.teamIssue)
+            const selected = costs.capacities[recorded.selected]
+            if (selected && selected.remaining < 0)
+              throw Error('Resolve the shared staffing shortfall before activation.')
+            if (
+              selected &&
+              !session.analysis.scenarios[recorded.selected]?.staffing &&
+              costs.complete
+            )
+              throw Error('Apply the staffing estimate in Impact before committing these hours.')
             await client.call('decide', {
               review,
               run: session.analysis.id,

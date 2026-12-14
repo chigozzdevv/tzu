@@ -1717,3 +1717,51 @@ it('does not report a signed decision when activation storage fails and can reco
     await activateTerms(args)
     expect((await ok('open', { review })).watch?.run).toBe(run)
   }))
+
+it('prevents overlapping assignments even when two owners fit the monthly team budget', () =>
+  fixedDate(async () => {
+    const a = await savedTerms()
+    const b = await savedTerms(
+      settings.scope,
+      { ...confirmed, staffing: { ...staffPlan, hours: 20 } },
+      'second',
+    )
+    const allocate = (
+      args: Input<'decide'>,
+      actor: string,
+      start: number,
+      end: number,
+      zone = 'UTC',
+    ) =>
+      ok(
+        'decide',
+        {
+          ...args,
+          status: 'active',
+          revision: 1,
+          enrollment: {
+            policy: defaultPolicy(false),
+            until: '2027-10-01',
+            allocation: {
+              month: '2027-01',
+              zone,
+              closed: [],
+              limit: 1,
+              shift: { days: [5], start, end, people: 1 },
+            },
+          },
+        },
+        actor,
+      )
+    await ok('decide', a.args)
+    await ok('decide', b.args, 'second')
+    await allocate(a.args, 'owner', 480, 960)
+    await expect(allocate(b.args, 'second', 540, 780, 'Europe/Paris')).rejects.toThrow(
+      'match the approved',
+    )
+    await expect(allocate(b.args, 'second', 540, 660)).rejects.toThrow('match the approved')
+    await expect(allocate(b.args, 'second', 540, 780)).rejects.toThrow('needs 1 more person')
+    expect((await ok('open', { review: b.review }, 'second')).watch).toBeUndefined()
+    await allocate(b.args, 'second', 960, 1200)
+    expect((await ok('open', { review: b.review }, 'second')).watch?.allocation?.limit).toBe(1)
+  }))

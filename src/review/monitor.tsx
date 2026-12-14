@@ -12,7 +12,7 @@ import { useActivity } from '@/ui/activity'
 import { reviewPath } from '@/ui/client'
 import { ContractLinks } from '@/ui/contract-links'
 import { Heading, useDesk } from '@/ui/desk'
-import { clockName, goal, metricName, period, serviceName, timestamp } from '@/ui/format'
+import { clockName, goal, hour, metricName, period, serviceName, timestamp } from '@/ui/format'
 
 const rules: Record<EventKind, string> = {
   breach: 'Missed monthly target',
@@ -207,6 +207,20 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
             {watch.terms.calendar && <small>{clockName(watch.terms)}</small>}
           </div>
           <b>{goal(watch.terms.target)} monthly</b>
+        </div>
+      )}
+      {watch.allocation && (
+        <div className="obligation">
+          <span>
+            <strong>{period(watch.allocation.month)} · extra shift</strong>
+            <small>
+              {hour(watch.allocation.shift.start)}–{hour(watch.allocation.shift.end)} {watch.zone} ·
+              Recorded shifts only
+            </small>
+          </span>
+          <b>
+            {watch.allocation.shift.people} of {watch.allocation.limit} people
+          </b>
         </div>
       )}
       {live?.result.monthly.map((m) => (

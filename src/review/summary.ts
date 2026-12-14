@@ -82,6 +82,12 @@ export function recommendation(
   selected?: string,
 ) {
   const { terms } = proposal
+  if (
+    selected &&
+    proposal.monthly.length > 1 &&
+    proposal.monthly.find((m) => m.month === selected)?.passed === true
+  )
+    selected = undefined
   const candidates = selected
     ? proposal.monthly.filter((m) => m.month === selected)
     : evaluateMonths(proposal.monthly).tested
@@ -113,7 +119,9 @@ export function recommendation(
             ? 'Month in progress'
             : 'Provisional results'
         : 'No covered requests',
-      detail: [details.join(' · '), snapshot.gaps[0]].filter(Boolean).join('. '),
+      detail: [lead ? period(m.month) : '', details.join(' · '), snapshot.gaps[0]]
+        .filter(Boolean)
+        .join('. '),
       month: m.month,
     }
   }

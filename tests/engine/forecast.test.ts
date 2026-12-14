@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { monthStart } from '@/engine/clock'
 import type { Snapshot, Terms } from '@/engine/types'
+import { collision, scheduledHours } from '@/forecast/allocation'
 import { dailyCounts, prepare, project } from '@/forecast/demand'
 import { coverage, queue, type Schedule } from '@/forecast/roster'
 import { recommended, recordedEffort, simulate } from '@/forecast/simulate'
@@ -240,4 +241,25 @@ it('uses last year only if earlier matching months win on held-out demand', () =
   if ('problem' in projected) throw Error(projected.problem)
   expect(projected.demand.seasonal).toBe(true)
   expect(projected.demand.requests.median).toBe(28 * 3)
+})
+
+it('compares booked shifts across time zones, holidays, adjacent periods and DST transitions', () => {
+  const template = {
+    month: '2027-03',
+    zone: 'America/New_York',
+    shift: { days: [7], start: 60, end: 240, people: 1 },
+    closed: [],
+    limit: 1,
+  }
+  const other = { ...template, zone: 'UTC', shift: { ...template.shift, start: 330, end: 360 } }
+  expect(scheduledHours(template)).toBe(11)
+  expect(collision(template, [other])).toMatchObject({
+    at: Date.parse('2027-03-21T05:30:00Z'),
+    short: 1,
+  })
+  expect(collision(template, [{ ...other, closed: ['2027-03-21', '2027-03-28'] }])).toBeUndefined()
+  expect(collision(template, [{ ...other, limit: 2 }])?.conflict).toBe(true)
+  expect(
+    collision(template, [{ ...other, shift: { ...other.shift, start: 540, end: 600 } }]),
+  ).toBeUndefined()
 })

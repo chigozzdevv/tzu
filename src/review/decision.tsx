@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { Window } from '@/forecast/allocation'
 import {
   type Choice,
   dateLabel,
@@ -9,6 +10,7 @@ import {
 import { useActivity } from '@/ui/activity'
 import { reviewPath } from '@/ui/client'
 import { useDesk } from '@/ui/desk'
+import { hour, period } from '@/ui/format'
 
 const choices: Record<Choice, string> = {
   approve: 'Accept proposal',
@@ -44,6 +46,7 @@ export function Switch({
 export function Decision({
   review,
   amendment,
+  slot,
   initial,
   watch,
   editable,
@@ -58,6 +61,7 @@ export function Decision({
 }: {
   review: string
   amendment?: boolean
+  slot?: Window
   initial?: Selection
   watch?: Watch
   editable: boolean
@@ -75,6 +79,7 @@ export function Decision({
   const [draft, set] = useState(initial ?? defaults)
   const [editing, edit] = useState(!initial && !watch)
   const [confirm, show] = useState(false)
+  const [limit, setLimit] = useState('')
   const [follow, track] = useState(false)
   const { task, error, busy } = useActivity()
   const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
@@ -116,6 +121,7 @@ export function Decision({
             await activate(
               {
                 until,
+                ...(slot && limit && { allocation: { ...slot, limit: Number(limit) } }),
                 policy: {
                   ...defaultPolicy(initial?.notify ?? draft.notify),
                   ...(renewal ? { renewal } : {}),
@@ -165,6 +171,28 @@ export function Decision({
           The approved evidence, decision and saved reports stay with the active terms through this
           date.
         </small>
+        {slot && (
+          <label>
+            Team size available for overlapping shifts (optional)
+            <input
+              type="number"
+              min={slot.shift.people}
+              max={100000}
+              step="1"
+              value={limit}
+              onChange={(e) => setLimit(e.target.value)}
+            />
+            <small>
+              {period(slot.month)} · {slot.shift.people}{' '}
+              {slot.shift.people === 1 ? 'person' : 'people'} ·{' '}
+              {slot.shift.days
+                .map((d) => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][d - 1])
+                .join(', ')}{' '}
+              · {hour(slot.shift.start)}–{hour(slot.shift.end)} {slot.zone}. Enter the team total
+              before commitments to check other recorded shifts. Leave blank for monthly hours only.
+            </small>
+          </label>
+        )}
         {canFollow && initial?.notify && (
           <div>
             <Switch label="Track forecast accuracy" checked={follow} onChange={track} />

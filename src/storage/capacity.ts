@@ -1,6 +1,7 @@
 import { kvs } from '@forge/kvs'
 import { type Load, teamKey } from '@/engine/team'
 import type { Staffing } from '@/engine/types'
+import { type Allocation, collision } from '@/forecast/allocation'
 import type { Tracking } from '@/monitor/store'
 import { access } from '@/server/access'
 import { ReviewError } from '@/server/errors'
@@ -11,7 +12,7 @@ import { keyFor, list, ttl } from '@/storage/records'
 
 type Reference = { id: string; operation: string; expires: number }
 type Head = { version: number; members: Reference[] }
-type Space = { pool: string; hours: number; capacity?: number }
+type Space = { pool: string; hours: number; capacity?: number; allocation?: Allocation }
 type Hold = Space & { expires: number }
 const index = (pool: string) => 'capacity:' + digest(teamKey(pool)) + ':'
 const holdKey = (ref: Reference) => keyFor(ref.id, 'capacity:' + ref.operation)
@@ -31,7 +32,12 @@ async function lookup(ref: Reference, pool: string): Promise<Space | undefined> 
   if (state && state.expires > Date.now()) {
     const data = state.watch.terms?.staffing
     if (!data?.pool || teamKey(data.pool) !== teamKey(pool)) return
-    return { ...data, pool: data.pool }
+    return {
+      pool: data.pool,
+      hours: data.hours,
+      capacity: data.capacity,
+      allocation: state.watch.allocation,
+    }
   }
   const held = await kvs.get<Hold>(holdKey(ref))
   if (held && held.expires > Date.now() && teamKey(held.pool) === teamKey(pool)) return held
@@ -73,6 +79,7 @@ async function current(pool: string, review: string) {
         refs.set(id, { id, operation: active.watch.id, expires: active.expires })
     }
   }
+  const allocations: Allocation[] = []
   const limits = new Set<number>()
   let committed = 0
   const members: Reference[] = []
@@ -85,6 +92,7 @@ async function current(pool: string, review: string) {
       if (!row || !ref) return
       members.push(ref)
       if (ref.id === review || ref.id === replaced) return
+      if (row.allocation) allocations.push(row.allocation)
       committed += row.hours
       if (row.capacity !== undefined) limits.add(row.capacity)
     })
@@ -95,7 +103,7 @@ async function current(pool: string, review: string) {
     ...(limits.size ? { limit: Math.min(...limits) } : {}),
     ...(limits.size > 1 ? { conflict: true } : {}),
   }
-  return { prefix, head, members, load }
+  return { prefix, head, members, load, allocations }
 }
 export async function capacity(actor: string, { review, pool }: Input<'capacity'>) {
   await access(review, actor, true)
@@ -104,12 +112,12 @@ export async function capacity(actor: string, { review, pool }: Input<'capacity'
 export async function reserveTeam(
   review: string,
   staff: Staffing | undefined,
-  activation?: { id: string; expires: number },
+  activation?: { id: string; expires: number; allocation?: Allocation },
 ) {
   if (!staff?.pool) return
   const pool = staff.pool
   for (let i = 0; i < 12; i++) {
-    const { prefix, head, members, load } = await current(pool, review)
+    const { prefix, head, members, load, allocations } = await current(pool, review)
     const own = members.find((r) => r.id === review)
     if (activation && own?.operation === activation.id) return
     if (own && activation)
@@ -137,6 +145,35 @@ export async function reserveTeam(
         'changed',
       )
     if (!activation) return
+    if (activation.allocation) {
+      const slot = activation.allocation
+      const gap = collision(slot, allocations)
+      if (gap) {
+        if (gap.conflict)
+          throw new ReviewError(
+            'Overlapping shifts use different team limits. Confirm the number available before activation.',
+            'changed',
+          )
+        const when = new Date(gap.at).toLocaleString('en-GB', {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+          timeZone: slot.zone,
+        })
+        throw new ReviewError(
+          pool +
+            ' needs ' +
+            gap.short +
+            ' more ' +
+            (gap.short === 1 ? 'person' : 'people') +
+            ' on ' +
+            when +
+            ' (' +
+            slot.zone +
+            '). Revise the shift before activation.',
+          'changed',
+        )
+      }
+    }
     const ref = { id: review, operation: activation.id, expires: activation.expires }
     const expires = Math.min(Date.now() + 300000, ref.expires)
     await kvs.set(
@@ -144,6 +181,7 @@ export async function reserveTeam(
       {
         pool,
         hours: staff.hours,
+        ...(activation.allocation && { allocation: activation.allocation }),
         ...(staff.capacity !== undefined ? { capacity: staff.capacity } : {}),
         expires,
       },
