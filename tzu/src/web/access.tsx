@@ -1,19 +1,23 @@
 import { useState } from 'react'
 import { useActivity } from '@/ui/activity'
-import type { Client } from '@/ui/client'
+import { type Client, reviewPath } from '@/ui/client'
 
-export function Access({ client, review }: { client: Client; review: string }) {
+export function Access({
+  client,
+  review,
+  installation,
+}: {
+  client: Client
+  review: string
+  installation: string
+}) {
   const [account, set] = useState('')
   const [confirm, arm] = useState(false)
   const { task, error, note, setNote, busy } = useActivity()
   function change(remove: boolean) {
     task(async () => {
       await client.call('invite', { review, account: account.trim(), remove })
-      setNote(
-        remove
-          ? 'Review access removed.'
-          : 'Reader added. Copy the protected link from a saved comparison.',
-      )
+      setNote(remove ? 'Review access removed.' : 'Reader added.')
       set('')
     })
   }
@@ -23,8 +27,8 @@ export function Access({ client, review }: { client: Client; review: string }) {
       {!client.local && (
         <>
           <p>
-            Readers need their own access to the page and every request. Adding a reader sends no
-            message. Reports stay private to the owner.
+            Readers can see the contract text. They need their own access to linked Confluence pages
+            and Jira requests. Reports stay private.
           </p>
           <div className="tc-actions">
             <input
@@ -38,6 +42,21 @@ export function Access({ client, review }: { client: Client; review: string }) {
             </button>
             <button type="button" disabled={busy || !account.trim()} onClick={() => change(true)}>
               Remove reader
+            </button>
+            <button
+              type="button"
+              className="tc-link"
+              disabled={busy}
+              onClick={() =>
+                task(async () => {
+                  await navigator.clipboard.writeText(
+                    client.origin + '/apps/' + installation + reviewPath(review),
+                  )
+                  setNote('Review link copied.')
+                })
+              }
+            >
+              Copy review link
             </button>
           </div>
         </>

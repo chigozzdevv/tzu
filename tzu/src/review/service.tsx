@@ -1,6 +1,6 @@
 import { ArrowRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { restoreCoverage, scenariosFor, suggest } from '@/engine/options'
+import { availableHours, restoreCoverage, scenariosFor, suggest } from '@/engine/options'
 import { replay } from '@/engine/replay'
 import type { Run, Terms } from '@/engine/types'
 import { buildModel } from '@/reports/model'
@@ -11,6 +11,7 @@ import { Offer } from '@/review/offer'
 import { ReportView } from '@/review/report'
 import { count, margin, recommendation, selectedMonth, time } from '@/review/summary'
 import { Tabs, useTabs } from '@/review/tabs'
+import { poolMembers } from '@/shared/portfolio'
 import type { Report, ReportSettings, ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { actionsFor, collectResult, reviewPath } from '@/ui/client'
@@ -65,10 +66,26 @@ export function Service({
   const proposal = runs[index] as Run
   const offer = runs[index + 1] as Run
   const baseline = index ? runs[0]?.terms : undefined
-  const lead = useMemo(
+  const performance = useMemo(
     () => recommendation(snapshot, proposal, baseline),
     [snapshot, proposal, baseline],
   )
+  const staff = proposal.terms.staffing
+  const capacity = staff && availableHours(staff, poolMembers(items, review))
+  const lead =
+    capacity && capacity.remaining < 0
+      ? {
+          month: performance.month,
+          title: 'Hold off on signing',
+          detail:
+            staff?.pool +
+            ' would need ' +
+            Number((-capacity.remaining).toFixed(2)) +
+            ' more hours per month to cover the proposal' +
+            (capacity.committed ? ' alongside existing agreements.' : '.') +
+            (performance.title.startsWith('The proposal meets') ? '' : ' ' + performance.detail),
+        }
+      : performance
   const [month, select] = useState(lead.month)
   const [focus, pick] = useState<{ index: number; group?: Group; service?: string }>({ index })
   const inspect: Inspect = (index, group, service) => {
@@ -140,7 +157,12 @@ export function Service({
           serviceName(l.service, snapshot) + (l.minutes ? ' in ' + time(l.minutes) : ' excluded'),
       )
       .join(', ')
-    return clocks + '. ' + count(m) + ' requests on time. ' + margin(m, r.terms.target)
+    return (
+      clocks +
+      '. ' +
+      (m.met + m.missed ? count(m) + ' requests on time. ' : '') +
+      margin(m, r.terms.target)
+    )
   }
   function summary(options: ReportSettings) {
     const sections = [

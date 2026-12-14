@@ -151,7 +151,17 @@ export function localClient(move: (path: string) => void, seed: boolean): Client
       zone: sample.zone,
       id: uuid(),
       run: active.entry.latest,
-      terms: retained,
+      terms: {
+        ...retained,
+        staffing: {
+          base: 12000,
+          hourly: 30,
+          hours: 40,
+          currency: 'USD',
+          pool: 'Support',
+          capacity: 60,
+        },
+      },
       policy: { ...defaultPolicy(true), renewal: dateAfter(160) },
       until: dateAfter(365),
       checked: now,

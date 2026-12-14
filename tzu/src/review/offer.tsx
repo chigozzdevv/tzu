@@ -152,7 +152,13 @@ export function Offer({
       <div className="offer-top">
         <div aria-live="polite">
           <h2>
-            <strong>{percent(m.rate)}</strong> on time
+            {m.rate === null ? (
+              'No measured rate'
+            ) : (
+              <>
+                <strong>{percent(m.rate)}</strong> on time
+              </>
+            )}
           </h2>
           <p>{margin(m, t.target)}</p>
         </div>

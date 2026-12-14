@@ -53,7 +53,11 @@ export function Workspace({ preview = false }: { preview?: boolean }) {
         frame.current = next
       if (dashboard(next)) historyStack.current = []
       else if (historyStack.current.at(-1) === next) historyStack.current.pop()
-      else if (next !== pathRef.current) historyStack.current.push(pathRef.current)
+      else if (
+        next !== pathRef.current &&
+        !(pathRef.current === '/new' && next.startsWith('/reviews/'))
+      )
+        historyStack.current.push(pathRef.current)
       pathRef.current = next
       setPath(next)
       lock('')

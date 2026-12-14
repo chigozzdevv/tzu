@@ -253,7 +253,7 @@ export function Review({ client, review, run, report, mode }: Props) {
         </section>
       )}
       {error && <p role="alert">{error}</p>}
-      {canEdit && <Access client={client} review={review} />}
+      {canEdit && <Access client={client} review={review} installation={data.installation} />}
     </div>
   )
 }

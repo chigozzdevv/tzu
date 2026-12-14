@@ -45,7 +45,9 @@ export function Alerts({ title, review, watch }: { title: string; review: string
         <Switch
           label="Enable alerts"
           checked={policy.enabled}
-          onChange={(enabled) => set({ ...policy, enabled })}
+          onChange={(enabled) =>
+            set({ ...policy, enabled, rules: policy.rules.length ? policy.rules : available })
+          }
         />
         {policy.enabled && (
           <fieldset>
@@ -117,10 +119,16 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
       client
         .call('live', { review: id })
         .then((data) => {
-          if (active) setLive(data)
+          if (active) {
+            warn('')
+            setLive(data)
+          }
         })
         .catch(() => {
-          if (active) warn('Unable to verify the latest requests.')
+          if (active) {
+            setLive(null)
+            warn('Unable to verify the latest requests.')
+          }
         })
     return () => {
       active = false

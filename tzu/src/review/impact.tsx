@@ -165,7 +165,13 @@ export function Impact({
       <p className="takeaway">{lead.detail}</p>
       <Comparison snapshot={snapshot} runs={runs} month={month} inspect={inspect} />
       <div className="actions impact-actions">
-        <Budget runs={runs} update={update} locked={locked || fixedBaseline} review={review} />
+        <Budget
+          runs={runs}
+          update={update}
+          locked={locked}
+          fixedBaseline={fixedBaseline}
+          review={review}
+        />
         <button
           type="button"
           className="tc-primary"

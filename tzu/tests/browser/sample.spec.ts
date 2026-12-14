@@ -137,6 +137,26 @@ test('map a lease, compare its cost and keep the saved decision on the dashboard
   await expect(button(page, 'Mark as active')).toBeVisible()
 })
 
+test('use supplied staffing costs and flag teams already committed elsewhere', async ({ page }) => {
+  await renewal(page)
+  await page.getByText('Cost breakdown', { exact: true }).click()
+  await expect(page.getByText(/1,200 less per month than the proposal/)).toBeVisible()
+  await button(page, 'Edit assumptions').click()
+  await page.getByText('Check shared capacity', { exact: true }).click()
+  await page.getByLabel('Team', { exact: true }).fill('Support')
+  await page.getByLabel('Extra hours available per month').fill('60')
+  await button(page, 'Apply estimate').click()
+  await expect(page.getByText(/Support would need 20 more hours/)).toBeVisible()
+  await expect(page.getByText(/20h short.*Northwind support addendum/)).toBeVisible()
+  await button(page, 'Edit counteroffer').click()
+  await button(page, 'Save counteroffer').click()
+  await page.getByRole('tab', { name: 'Impact' }).click()
+  await expect(page.getByText(/Support would need 20 more hours/)).toBeVisible()
+  await button(page, 'Inbox, 2 unread').click()
+  await button(page, 'Back').click()
+  await expect(page.getByText(/Support would need 20 more hours/)).toBeVisible()
+})
+
 test('mobile inbox, home and all five review tabs fit a narrow viewport', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 810 })
   await renewal(page)

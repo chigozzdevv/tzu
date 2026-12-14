@@ -69,11 +69,7 @@ export function RequestCheck({ review, client, choose }: Props) {
           {isProject ? 'Find project requests' : 'Find recent requests'}
         </button>
       </form>
-      {rows && !rows.length && (
-        <p>
-          No requests returned in this sample. Enter a service project key or a known request key.
-        </p>
-      )}
+      {rows && !rows.length && <p>Enter a service project key or a known request key.</p>}
       {rows && (
         <div className="tc-actions">
           {rows.map((row) => (

@@ -26,11 +26,13 @@ export function Budget({
   runs,
   update,
   review,
+  fixedBaseline,
   locked,
 }: {
   runs: Run[]
   update: (terms: Terms[]) => void
   review: string
+  fixedBaseline: boolean
   locked: boolean
 }) {
   const { items } = useDesk()
@@ -55,16 +57,20 @@ export function Budget({
       warn('Enter both a team and the monthly hours available for extra work.')
       return
     }
-    const data = runs.map(({ terms }, i) => ({
-      ...terms,
-      staffing: {
-        base: Number(f.get('base')),
-        hourly: Number(f.get('hourly')),
-        currency,
-        hours: Number(f.get('h' + i)),
-        ...(pool ? { pool, capacity: Number(capacity) } : {}),
-      },
-    }))
+    const data = runs.map(({ terms }, i) =>
+      fixedBaseline && i === 0
+        ? terms
+        : {
+            ...terms,
+            staffing: {
+              base: Number(f.get('base')),
+              hourly: Number(f.get('hourly')),
+              currency,
+              hours: Number(f.get('h' + i)),
+              ...(pool ? { pool, capacity: Number(capacity) } : {}),
+            },
+          },
+    )
     update(data)
     set(false)
     warn('')
@@ -206,7 +212,11 @@ export function Budget({
                   step=".01"
                   min="0"
                   required
-                  defaultValue={t.staffing?.hours ?? (t.label === 'Current' ? 0 : undefined)}
+                  disabled={fixedBaseline && i === 0}
+                  placeholder={fixedBaseline && i === 0 && !t.staffing ? 'Unavailable' : undefined}
+                  defaultValue={
+                    t.staffing?.hours ?? (!fixedBaseline && t.label === 'Current' ? 0 : undefined)
+                  }
                 />
               </label>
             ))}
