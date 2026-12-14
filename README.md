@@ -2,7 +2,7 @@
 
 Tzu lets a team test a proposed contract against past Jira Service Management requests, compare a counteroffer and monitor the terms they put into effect. Teams can also compare recurring lease payments and one-time delivery commitments against a schedule.
 
-**Development installation** — Forge hosts the workspace, storage, scheduled checks and queues on a temporary Atlassian development site with Confluence and Jira. [Installation and scope](tzu/docs/install.md) explains what the owner must verify. The [workspace verification record](tzu/tests/live/workspace.md) separates installed checks from local tests.
+**Development installation** — Forge hosts the workspace, storage, scheduled checks and queues on a temporary Atlassian development site with Confluence and Jira. [Installation and scope](docs/install.md) explains what the owner must verify. The [workspace verification record](tests/live/workspace.md) separates installed checks from local tests.
 
 ## How a review works
 
@@ -14,21 +14,20 @@ Tzu lets a team test a proposed contract against past Jira Service Management re
 
 When enabled, Claude Sonnet 5.5 on Forge identifies obligations and quotes the relevant wording. It suggests matches for real request types, explains results, investigates monitoring alerts and drafts audience-specific notes. Tzu verifies the quotes, checks proposed deadlines against Jira history and requires confirmation of the scope, clock and target. The replay engine calculates the figures. Rovo tools can inspect a permitted run, explore deadlines and create a private negotiation report on request. Only the owner can approve or activate terms. Tzu cannot sign or send a contract.
 
-**Forecasting** uses complete Jira months to estimate next month's request volume, then tests a confirmed roster against the current terms, proposal and counteroffer. The [engineering record](tzu/docs/engineering.md) explains the evidence thresholds, monthly accuracy checks, limitations and verification history.
+**Forecasting** uses complete Jira months to estimate next month's request volume, then tests a confirmed roster against the current terms, proposal and counteroffer. The [engineering record](docs/engineering.md) explains the evidence thresholds, monthly accuracy checks, limitations and verification history.
 
-Jira collection, permission checks and monitoring follow paginated results. Large snapshots use compressed storage and resumable transfers. The [installation guide](tzu/docs/install.md) describes platform constraints and the development budget.
+Jira collection, permission checks and monitoring follow paginated results. Large snapshots use compressed storage and resumable transfers. The [installation guide](docs/install.md) describes platform constraints and the development budget.
 
 ## Local preview
 
-Use Node 24.24.0 as pinned in `.nvmrc`. If your default Node version differs, follow the [local tool setup](tzu/docs/install.md#local-development-tools). From the repository root run
+Use Node 24.24.0 as pinned in `.nvmrc`. If your default Node version differs, follow the [local tool setup](docs/install.md#local-development-tools). Run the following commands from the repository root, alongside `package.json` and `manifest.yml`.
 
 ```sh
-cd tzu
 npm ci
 npm run dev
 ```
 
-Open the [empty dashboard](http://localhost:3001/) or the [populated workspace](http://localhost:3001/sample). Both keep local work in browser memory until reload. Real Jira and Confluence calls require the embedded Forge app. Run `npm run dev:site` inside `tzu/` for the [public preview](http://localhost:5173/) and [isolated renewal walkthrough](http://localhost:5173/demo.html).
+Open the [empty dashboard](http://localhost:3001/) or the [populated workspace](http://localhost:3001/sample). Both keep local work in browser memory until reload. Real Jira and Confluence calls require the embedded Forge app. Run `npm run dev:site` from the same root for the [public preview](http://localhost:5173/) and [isolated renewal walkthrough](http://localhost:5173/demo.html).
 
 ## Check the fictional sample
 
@@ -39,7 +38,7 @@ Open the [empty dashboard](http://localhost:3001/) or the [populated workspace](
 | Two hours for Core, four for Integrations | 93/100 | 0 | Seven replies miss. |
 | Counteroffer, three hours for Core and four for Integrations | 95/100 | 0 | The rate meets the 95% target exactly. |
 
-Choose **Northwind renewal**. Open **Excluded** and switch the outcome to **Late**. Then decrease the Core deadline to two hours on **Counteroffer** and watch the rate drop to 93%. Restore it to three hours and save. The example uses fictional staffing figures. In a connected review Tzu checks [staffing fields and team commitments](tzu/docs/install.md#costs-and-capacity) before asking for missing figures.
+Choose **Northwind renewal**. Open **Excluded** and switch the outcome to **Late**. Then decrease the Core deadline to two hours on **Counteroffer** and watch the rate drop to 93%. Restore it to three hours and save. The example uses fictional staffing figures. In a connected review Tzu checks [staffing fields and team commitments](docs/install.md#costs-and-capacity) before asking for missing figures.
 
 ## Verify the build
 
@@ -55,7 +54,7 @@ Browser tests use locally installed Chrome. With Playwright Chromium installed, 
 
 ## Implementation map
 
-| Path inside `tzu/` | Responsibility |
+| Path from the repository root | Responsibility |
 | --- | --- |
 | `src/app`, `src/web` | Native shell, Confluence action, authenticated React screens and navigation |
 | `src/review`, `src/ui` | Shared review tabs, schedule editing, comparisons and reports |
@@ -73,17 +72,16 @@ The backend entry is `src/index.ts`. An esbuild step resolves `@/` imports to th
 
 ## Guides
 
-- [Engineering record and verification](tzu/docs/engineering.md)
-- [Installation and configuration](tzu/docs/install.md)
-- [Workspace verification](tzu/tests/live/workspace.md)
-- [Earlier replay checks](tzu/tests/live/roundtrip.md)
-- [Public page review](tzu/docs/design.md)
+- [Engineering record and verification](docs/engineering.md)
+- [Installation and configuration](docs/install.md)
+- [Workspace verification](tests/live/workspace.md)
+- [Earlier replay checks](tests/live/roundtrip.md)
+- [Public page review](docs/design.md)
 - [Product and simulation rules](tzu.md)
-- [Original layout proposal](STRUCTURE.md)
-- [Printable folder map](output/pdf/tzu-project-structure.pdf)
+- [Project structure](STRUCTURE.md)
 
 ## Forge CLI
 
-The [local tool setup](tzu/docs/install.md#local-development-tools) keeps Node and the Atlassian CLI in `~/.local/share/tzu/tools`. Use `"$ATLASSIAN_FORGE"` for deployments so Foundry can keep the `forge` command.
+The [local tool setup](docs/install.md#local-development-tools) keeps Node and the Atlassian CLI in `~/.local/share/tzu/tools`. Use `"$ATLASSIAN_FORGE"` for deployments so Foundry can keep the `forge` command.
 
 Keep credentials, customer records and local installation data outside Git.

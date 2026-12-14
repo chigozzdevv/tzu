@@ -1,67 +1,50 @@
-# Tzu Contracts | Project structure
+# Tzu project structure
 
-**Original layout proposal · 13 December 2026**
+The repository root is also the Forge project and npm workspace root. Run all npm and Forge commands here. See the [README](README.md) for local previews and tests, the [installation guide](docs/install.md) for deployment and the [product specification](tzu.md) for the original design.
 
-For the implemented layout, build commands and pending live checks, see the [README](README.md) and [installation instructions](tzu/docs/install.md). The tree below is the original plan.
-
-Start with a published Confluence page and one Jira Service Management (JSM) request. Verify the first public human support reply, change the deadline and explain both results from the same timeline.
-
-The existing [product specification](./tzu.md) stays in `Tzu/`. Forge creates the child directory `tzu/`. Run application commands there, beside `manifest.yml`. The implementation uses a generated backend bundle for alias resolution.
-
-## 1. First working version
+## 1. Repository layout
 
 ```text
 Tzu/
-├── tzu.md                              # Product specification
-├── STRUCTURE.md                        # This guide
-├── .nvmrc                              # Supported Node 24 LTS patch
-├── .gitignore                          # Tools, secrets and build outputs
-└── tzu/                                # Forge project root
-    ├── manifest.yml                    # Generated ID, modules and scopes
-    ├── package.json                    # App scripts and npm workspaces
-    ├── package-lock.json               # One application lockfile
-    ├── tsconfig.json                   # Backend and UI Kit types
-    ├── src/
-    │   ├── index.ts                    # Export the Forge resolver handler
-    │   ├── app/
-    │   │   ├── shell.tsx               # UI Kit navigation and Frame
-    │   │   └── page-action.tsx         # Simulate with Tzu dialog
-    │   ├── web/
-    │   │   ├── package.json            # React and Vite workspace
-    │   │   ├── vite.config.ts          # Relative URLs and build path
-    │   │   ├── index.html              # Browser entry
-    │   │   ├── main.tsx                # Mount React and sync Forge routes
-    │   │   ├── bridge.ts               # Typed calls to the resolver
-    │   │   └── Replay.tsx              # Ticket timeline and two deadlines
-    │   ├── shared/invoke.ts            # Request and response types only
-    │   ├── server/
-    │   │   ├── resolvers.ts            # Validate inputs and dispatch
-    │   │   ├── access.ts               # Caller, installation and review rights
-    │   │   └── replay-one.ts           # Coordinate one authorised replay
-    │   ├── integrations/
-    │   │   ├── confluence/page.ts      # Published page body and version
-    │   │   └── jsm/
-    │   │       ├── request.ts          # Verify request access and creation
-    │   │       └── comments.ts         # Read every visible comment page
-    │   ├── evidence/timeline.ts        # Order events and classify authors
-    │   ├── engine/first-reply.ts       # Apply the clock and explain the result
-    │   └── storage/reviews.ts          # Expiring private review references
-    ├── static/workspace/               # Generated React build, ignored
-    └── tests/
-        ├── engine/first-reply.test.ts  # Deadlines and missing evidence
-        ├── access/replay-one.test.ts   # Unauthorised and revoked access
-        ├── fixtures/                   # Synthetic or redacted API responses
-        └── live/roundtrip.md           # Two-user development site checklist
+├── src/
+│   ├── index.ts             # Forge exports
+│   ├── app/                 # Native shell and Confluence page action
+│   ├── web/                 # Embedded React workspace
+│   ├── brand/               # Shared logo and icon
+│   ├── review/              # Contract review and monitoring screens
+│   ├── ui/                  # Shared components and styles
+│   ├── engine/              # Replay, scoring and comparisons
+│   ├── forecast/            # Demand and staffing simulations
+│   ├── monitor/             # Scheduled checks and alerts
+│   ├── integrations/        # Confluence, Jira and JSM adapters
+│   └── …                    # See the implementation map for other modules
+├── site/                    # Public site and isolated walkthrough
+├── tests/                   # Automated checks and live verification records
+├── docs/                    # Installation, design and engineering notes
+├── scripts/                 # Build and validation scripts
+├── resources/               # Rovo assets
+├── static/workspace/        # Generated Forge UI, ignored
+├── manifest.yml             # Registered Forge app, resources and permissions
+├── package.json             # Scripts and workspaces
+├── package-lock.json        # Shared dependency lockfile
+├── tsconfig.json            # TypeScript and import aliases
+├── .nvmrc                   # Node version
+├── .gitignore
+├── README.md
+├── STRUCTURE.md
+└── tzu.md
 ```
+
+The [implementation map](README.md#implementation-map) covers the other source modules. The backend build resolves `@/` imports from `src/index.ts` into the generated `src/bundle.js`. Both npm workspaces use paths relative to this repository root.
 
 ### How Forge finds the code
 
-| Forge configuration | Path relative to `tzu/` | Responsibility |
+| Forge configuration | Path from the repository root | Responsibility |
 | --- | --- | --- |
 | `global:ui` with resource `shell` | `src/app/shell.tsx` | Render the native UI Kit sidebar and place `Frame` inside `Main`. |
 | `confluence:contentAction` with resource `page-action` | `src/app/page-action.tsx` | Open the dialog on a page. Confirm the selected published version before starting the private review. |
 | `<Frame resource="workspace" />` | `static/workspace/` | Load the generated `index.html` and assets. Map both `/` and `/for-you` to the home view. |
-| `function` with key `resolver` and handler `index.handler` | `src/index.ts` | Export the handler defined in `src/server/resolvers.ts`. Both UI modules reference this resolver. |
+| `function` with key `resolver` and handler `bundle.handler` | `src/bundle.js` | Export the handler defined in `src/server/resolvers.ts`. Both UI modules reference this resolver. |
 
 Forge bundles the native shell. Vite builds the React workspace separately. With `src/web/` as the Vite root, use `base: "./"` and `build.outDir: "../../static/workspace"`. Rebuild before deployment. If the Preview shell fails on a clean site, a [Confluence global page](https://developer.atlassian.com/platform/forge/manifest-reference/modules/confluence-global-page/) can reuse the built workspace with its own route.
 
@@ -77,12 +60,12 @@ The names above are Tzu conventions. Atlassian documents the [native shell](http
 
 **Acceptance example.** A request arrives at 10:00. A bot replies at 10:01, the customer adds a comment at 10:02 and an agent writes an internal note at 10:04. The first public human support reply arrives at 10:19. A 15-minute promise misses by four minutes. A 20-minute promise passes. Both views must point to the same event. This is a synthetic test case.
 
-## 2. Additions for the first release
+## 2. Original release plan
 
-Keep the first files. Add these paths under the same `tzu/` project as their features become usable. Move `src/web/Replay.tsx` into `src/web/screens/sandbox/` once the comparison screen grows.
+The following tree records the proposed additions from 13 December 2026. For the current paths, see the [repository layout](#1-repository-layout).
 
 ```text
-tzu/
+Tzu/
 ├── src/
 │   ├── worker.ts                       # Export the queue consumer
 │   ├── rovo.ts                         # Export the five native actions
@@ -146,8 +129,8 @@ tzu/
 
 ## 3. Setup and release checks
 
-- The [local development tools](tzu/docs/install.md#local-development-tools) live outside the repository in `~/.local/share/tzu/tools`. The deployed runtime is `nodejs24.x`.
-- **Creation.** Use the [Forge create command](https://developer.atlassian.com/platform/forge/cli-reference/create/) from `Tzu/` to generate `tzu/` and keep the registered app ID. The [Confluence starter](https://developer.atlassian.com/platform/forge/build-an-app-compatible-with-confluence-and-jira/) is a starting point. Replace its sample module with the page action and shell. Set [compatibility](https://developer.atlassian.com/platform/forge/app-compatibility/) before the first deployment. Confluence is required. Jira is optional for installation and necessary for real JSM replay on the same site.
+- The [local development tools](docs/install.md#local-development-tools) live outside the repository in `~/.local/share/tzu/tools`. The deployed runtime is `nodejs24.x`.
+- Keep the existing `app.id` in the root `manifest.yml`. Use the [deployment guide](docs/install.md#deploy-the-registered-app-for-development) for the registered app.
 - **Initial permissions.** For the routes above, start with `read:page:confluence`, `read:servicedesk-request` and `storage:app`. Add `read:jira-work` for Jira search and changelogs, and `search:confluence` for CQL discovery. Verify the exact [permissions](https://developer.atlassian.com/platform/forge/manifest-reference/permissions/) with the CLI and the development site.
 - **One correction to the spec.** The optional [JSM SLA list endpoint](https://developer.atlassian.com/cloud/jira/service-desk/rest/api-group-request/#api-rest-servicedeskapi-request-issueidorkey-sla-get) lists classic `read:jira-work` or granular `read:request.sla:jira-service-management`, plus agent and project access. The `read:servicedesk-request` scope shown for that row in `tzu.md` applies to request and comment reads. Skip native SLA cycles for the first replay.
 - **Development.** Install dependencies at the Forge root, build the embedded workspace, test, lint, [deploy](https://developer.atlassian.com/platform/forge/cli-reference/deploy/), then [install Confluence and connect Jira](https://developer.atlassian.com/platform/forge/add-support-for-jira-as-an-optional-atlassian-app/). Upgrade the installation after permission changes. Record the observed API shapes with customer data removed.

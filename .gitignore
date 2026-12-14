@@ -5,7 +5,7 @@
 node_modules/
 coverage/
 dist/
-tzu/static/workspace/
+/static/workspace/
 *.log
 *.tsbuildinfo
 .taste-skill/
@@ -15,4 +15,4 @@ test-results/
 # Keep any local, generated Forge identity out of template runs.
 *.local.yml
 
-tzu/src/bundle.js
+/src/bundle.js

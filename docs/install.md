@@ -31,7 +31,6 @@ node --version
 After selecting the tools, run these commands from the repository root.
 
 ```sh
-cd tzu
 npm ci
 npm run build
 npm run check:manifest
