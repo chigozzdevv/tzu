@@ -6,8 +6,10 @@ import { adviceKey, validateMeasure } from '@/agent/analysis'
 import { reserve } from '@/agent/budget'
 import { decode } from '@/agent/provider'
 import { handler } from '@/index'
+import { type ForecastJob, runForecast } from '@/jobs/forecast'
 import { calculate, type Job } from '@/jobs/replay'
 import { checkContract, schedule } from '@/monitor/worker'
+import { cleanup } from '@/privacy/cleanup'
 import { gatherContext, generateReport, optimize, readContract, simulate } from '@/rovo'
 import { current, draft } from '@/samples/renewal'
 import { transfer } from '@/server/transfer'
@@ -26,6 +28,7 @@ const flags = vi.hoisted(() => ({
   moved: false,
   count: 1,
   rateFields: false,
+  series: false,
   failRates: false,
   fieldCalls: 0,
   updated: 'stable',
@@ -95,6 +98,7 @@ vi.mock('@forge/api', () => {
               { id: 'customfield_11', name: 'Staffing team' },
               { id: 'customfield_12', name: 'Cost per extra hour' },
               { id: 'customfield_13', name: 'Customer invoice' },
+              { id: 'customfield_16', name: 'First reply handling minutes' },
               { id: 'customfield_14', name: 'Base monthly staffing cost' },
               { id: 'customfield_15', name: 'Proposal extra hours per month' },
             ])
@@ -121,7 +125,7 @@ vi.mock('@forge/api', () => {
               key: 'HELP-' + (i + 1),
               fields: {
                 project: { key: 'HELP' },
-                created: new Date(flags.created).toISOString(),
+                created: new Date(flags.created + (flags.series ? i * 86400000 : 0)).toISOString(),
                 updated: flags.updated,
                 ...(flags.rateFields && fields?.includes('customfield_11')
                   ? {
@@ -130,6 +134,7 @@ vi.mock('@forge/api', () => {
                       customfield_12: 'USD 40',
                       customfield_14: 10000,
                       customfield_15: 10,
+                      ...(flags.series && { customfield_16: 20 }),
                     }
                   : {}),
               },
@@ -163,7 +168,14 @@ vi.mock('@forge/api', () => {
                 id: String(i),
                 public: true,
                 author: { accountId: actor },
-                created: { epochMillis: flags.created + (i ? flags.delay : 1) * 60000 },
+                created: {
+                  epochMillis:
+                    flags.created +
+                    (flags.series
+                      ? (Number(url.match(/request\/(\d+)/)?.[1]) - 100) * 86400000
+                      : 0) +
+                    (i ? flags.delay : 1) * 60000,
+                },
                 body: 'Do not retain',
               })),
         })
@@ -181,7 +193,9 @@ vi.mock('@forge/api', () => {
         serviceDeskId: '3',
         requestTypeId: 'Core',
         requestType: { name: 'Core support' },
-        createdDate: { epochMillis: flags.created },
+        createdDate: {
+          epochMillis: flags.created + (flags.series ? (Number(id) - 100) * 86400000 : 0),
+        },
         reporter: { accountId: 'reporter' },
       })
     },
@@ -312,6 +326,7 @@ beforeEach(() => {
   jobs.length = 0
   flags.count = 1
   flags.rateFields = false
+  flags.series = false
   flags.failRates = false
   flags.fieldCalls = 0
   flags.repeated = false
@@ -462,6 +477,7 @@ it('reads staffing fields on verified Jira issues for the owner only and leaves 
   flags.updated = 'changed'
   expect((await ok('result', { review, run }))?.staffing).toEqual({
     unavailable: true,
+    changed: true,
     values: {},
     conflicts: [],
   })
@@ -811,6 +827,74 @@ it('collects all pages, verifies access across resumptions and exports a 241-req
   ).toHaveLength(241)
   flags.denied = true
   expect((await invoke('result', { review, run })).ok).toBe(false)
+})
+it('queues once, verifies the owner, rechecks Jira, and binds projections to deadlines and the saved evidence', async () => {
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-14T12:00Z'))
+  try {
+    flags.rateFields = flags.series = true
+    flags.count = 183
+    flags.created = Date.parse('2026-06-01T09:00Z')
+    const { review } = await ok('create', { page: '42', version: 1 })
+    let step = await ok('start', {
+      review,
+      settings: { ...settings, scope: { ...settings.scope, from: '2026-06' } },
+    })
+    while (!step.snapshot) step = await ok('resume', { review, collection: step.collection })
+    const proposal = { label: 'Proposal', limits: [{ service: 'Core', minutes: 15 }], target: 9500 }
+    const { id: run } = await continued('save', {
+      review,
+      snapshot: step.snapshot.id,
+      scenarios: [proposal],
+    })
+    await calculate({ review, id: run })
+    jobs.length = 0
+    const plan = {
+      goal: 90,
+      shifts: [{ days: [1, 2, 3, 4, 5, 6, 7], start: 540, end: 600, people: 1 }],
+      closed: [],
+      handling: [{ service: 'Core' }],
+    }
+    const offer = { ...proposal, label: 'Counteroffer', limits: [{ service: 'Core', minutes: 20 }] }
+    const args = { review, run, plan, offer }
+    await ok('invite', { review, account: 'reader', remove: false })
+    expect((await invoke('forecast', args, 'reader')).ok).toBe(false)
+    expect((await invoke('forecast', { ...args, plan: { ...plan, goal: 101 } })).ok).toBe(false)
+    await expect(
+      continued('forecast', { ...args, offer: { ...offer, metric: 'resolution' } }),
+    ).rejects.toThrow('Only change')
+    const { id } = await continued('forecast', args)
+    expect((await continued('forecast', args)).id).toBe(id)
+    expect(jobs).toHaveLength(1)
+    const job = jobs[0] as ForecastJob
+    expect(job).toEqual({ kind: 'forecast', review, id })
+    const poll = { review, run, id }
+    expect(await ok('projection', poll)).toEqual({ id })
+    await runForecast(job)
+    await runForecast(job)
+    expect((await invoke('projection', poll, 'reader')).ok).toBe(false)
+    const completed = await continued('projection', poll)
+    expect(completed.output).toMatchObject({
+      result: { rows: [{ options: [{ successes: 0 }] }, { options: [{ successes: 1000 }] }] },
+    })
+    expect((await continued('result', { review, run }))?.roster).toEqual(plan)
+    expect(await continued('forecast', args)).toEqual(completed)
+    expect((await continued('forecast', { review, run, plan })).id).not.toBe(id)
+    flags.updated = 'changed'
+    await expect(continued('projection', poll)).rejects.toThrow('Jira data changed')
+    flags.updated = 'stable'
+    flags.denied = true
+    await expect(continued('projection', poll)).rejects.toThrow()
+    flags.denied = false
+    await ok('remove', { review })
+    const pending = jobs[1] as ForecastJob
+    await runForecast(pending)
+    expect(db.has(keyFor(review, 'forecast:' + pending.id))).toBe(false)
+    expect((await invoke('projection', poll)).ok).toBe(false)
+    for (let i = 0; i < 4 && db.has('erase:' + review); i++) await cleanup()
+    expect((await list(keyFor(review, ''))).length).toBe(0)
+  } finally {
+    clock.mockRestore()
+  }
 })
 it('stops repeated Jira cursors instead of publishing incomplete counts', async () => {
   flags.count = 201

@@ -1,3 +1,4 @@
+import type { Effort } from '@/forecast/simulate'
 import type { Passage } from '@/shared/review'
 
 export const labels = {
@@ -17,6 +18,8 @@ export type Figures = Partial<
 >
 export type Findings = { values: Figures; conflicts: Field[] }
 export type JiraStaffing = Findings & {
+  effort?: Effort[]
+  changed?: boolean
   logged?: { seconds: number; count: number; total: number }
   unavailable?: boolean
 }

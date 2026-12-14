@@ -72,8 +72,9 @@ export async function verifyTickets(tickets: Ticket[], requestTypes = false, cos
   } catch (error) {
     if (!scan || !(error instanceof ReviewError) || error.code !== 'invalid') throw error
     // An optional field can be unavailable. Always verify all IDs before returning.
-    await verifyIssues(ids)
-    estimates = { values: {}, conflicts: [], unavailable: true }
+    const updates = await verifyIssues(ids)
+    const changed = tickets.some((t) => t.updated && updates.get(t.id) !== t.updated)
+    estimates = { values: {}, conflicts: [], unavailable: true, ...(changed && { changed }) }
   }
   if (requestTypes)
     for (const t of tickets)

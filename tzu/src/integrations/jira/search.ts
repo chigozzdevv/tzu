@@ -114,6 +114,11 @@ export async function verifyIssues(ids: string[], scan?: StaffingScan) {
       const page = verified.parse(await jiraSearch(body))
       for (const i of page.issues) {
         if (!group.includes(i.id)) continue
+        if (found.has(i.id) && found.get(i.id) !== i.fields.updated)
+          throw new ReviewError(
+            'Jira changed during verification. Check the review again.',
+            'changed',
+          )
         found.set(i.id, i.fields.updated)
         scan?.inspect(i.id, i.fields)
       }

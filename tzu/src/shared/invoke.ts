@@ -1,4 +1,6 @@
 import type { Run, Snapshot, Terms } from '@/engine/types'
+import type { Schedule } from '@/forecast/roster'
+import type { Prediction } from '@/forecast/simulate'
 import type { Brief, Finding, Mapping, PageReading } from '@/shared/insights'
 import type {
   Choice,
@@ -32,6 +34,14 @@ export type IndexItem = { id: string; page: string; version: number; created: nu
 export type Api = {
   interpret: (input: { review: string; offset: number }) => PageReading
   match: (input: { review: string; snapshot: string }) => { mapping?: Mapping; problem?: string }
+  forecast: (input: { review: string; run: string; plan: Schedule; offer?: Terms }) => {
+    id: string
+    output?: Prediction
+  }
+  projection: (input: { review: string; run: string; id: string }) => {
+    id: string
+    output?: Prediction
+  }
   analyze: (input: { review: string; run: string }) => Finding
   welcome: (input: Record<string, never>) => {
     jira: boolean
@@ -74,11 +84,14 @@ export type Api = {
   start: (input: { review: string; settings: Configuration }) => Progress
   resume: (input: { review: string; collection: string }) => Progress
   save: (input: { review: string; snapshot: string; scenarios: Terms[] }) => Saved
-  result: (input: {
-    review: string
-    run: string
-  }) =>
-    | (Ready & { reports: Report[]; decisions: Decision[]; brief?: Brief; staffing?: JiraStaffing })
+  result: (input: { review: string; run: string }) =>
+    | (Ready & {
+        reports: Report[]
+        decisions: Decision[]
+        brief?: Brief
+        staffing?: JiraStaffing
+        roster?: Schedule
+      })
     | null
   decide: (input: {
     review: string

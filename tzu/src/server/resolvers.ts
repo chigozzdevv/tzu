@@ -7,6 +7,7 @@ import { collect } from '@/evidence/collect'
 import { authors, examples, probe } from '@/evidence/probe'
 import { getPage } from '@/integrations/confluence/page'
 import { discover } from '@/integrations/confluence/search'
+import { forecast, projection, savedRoster } from '@/jobs/forecast'
 import { confirmPlan, getLive, readAlerts, savePlan, updatePolicy } from '@/monitor/store'
 import { refresh } from '@/monitor/worker'
 import { decide, exportReport, report, revisions } from '@/reports/revisions'
@@ -59,6 +60,8 @@ function route<K extends Method>(
 export const handler = makeResolver<Bridge>({
   interpret: route('interpret', interpretSource),
   match: route('match', matchServices),
+  forecast: route('forecast', forecast),
+  projection: route('projection', projection),
   analyze: route('analyze', analyze),
   welcome: route('welcome', (actor) => welcome(actor)),
   alerts: route('alerts', updatePolicy),
@@ -82,13 +85,15 @@ export const handler = makeResolver<Bridge>({
     const run = await loadRun(actor, p, false, true)
     if (!run) return null
     // A cache miss can be filled by the owner after the results are on screen.
-    const [history, brief] = await Promise.all([
+    const [history, brief, roster] = await Promise.all([
       revisions(actor, p.review, p.run),
       run.owner && enabled() ? savedBrief(p.review, p.run).catch(() => undefined) : undefined,
+      run.owner ? savedRoster(run.ready) : undefined,
     ])
     return {
       ...run.ready,
       ...history,
+      ...(roster && { roster }),
       ...(brief && { brief }),
       ...(run.staffing && { staffing: run.staffing }),
     }

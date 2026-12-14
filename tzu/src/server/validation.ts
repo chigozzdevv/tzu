@@ -81,6 +81,32 @@ export const scenario = z
       t.limits.some((l) => l.minutes !== null) &&
       new Set(t.limits.map((l) => l.service)).size === t.limits.length,
   )
+const shift = z
+  .strictObject({
+    start: z.int().min(0).max(1439),
+    end: z.int().min(1).max(1440),
+    days: z.array(z.int().min(1).max(7)).min(1).max(7),
+    people: z.int().min(1).max(100),
+  })
+  .refine((s) => s.start < s.end && s.days.length === new Set(s.days).size)
+const roster = z
+  .strictObject({
+    goal: z.int().min(1).max(100),
+    shifts: z.array(shift).min(1).max(12),
+    extra: shift.refine((s) => s.people <= 10).optional(),
+    closed: z.array(date).max(100),
+    handling: z
+      .array(
+        z.strictObject({ service: label, minutes: z.number().positive().max(43200).optional() }),
+      )
+      .min(1)
+      .max(500),
+  })
+  .refine(
+    (p) =>
+      p.handling.length === new Set(p.handling.map((h) => h.service)).size &&
+      new Set(p.closed).size === p.closed.length,
+  )
 export const reportSettings = z.strictObject({
   audience: z.enum(['Negotiation', 'Executive', 'Operations']),
   charts: z.boolean(),
@@ -90,6 +116,8 @@ export const reportSettings = z.strictObject({
 export const schemas = {
   interpret: z.strictObject({ ...ref, offset: z.int().min(0).max(1000) }),
   match: z.strictObject({ ...ref, snapshot: id }),
+  forecast: z.strictObject({ ...run, plan: roster, offer: scenario.optional() }),
+  projection: z.strictObject({ ...run, id }),
   analyze: z.strictObject(run),
   welcome: z.strictObject({}),
   alerts: z.strictObject({ ...ref, watch: id, policy }),

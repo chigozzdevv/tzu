@@ -72,10 +72,7 @@ export async function loadRun(
   const staffing = await verifyTickets(
     data.analysis.snapshot.tickets,
     data.analysis.settings.scope.serviceField === 'requestType',
-    owner &&
-      costs &&
-      !data.analysis.settings.single &&
-      data.analysis.scenarios.some((t) => !t.staffing),
+    owner && costs && !data.analysis.settings.single,
   )
   if (!owner) {
     data.analysis.settings.scope.support = []
