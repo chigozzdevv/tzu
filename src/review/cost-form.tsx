@@ -160,7 +160,12 @@ export function CostForm({
   return (
     <>
       {connection && (
-        <Operations key={connection.review} {...connection} team={team}>
+        <Operations
+          key={connection.review}
+          {...connection}
+          team={team}
+          clear={() => select(undefined)}
+        >
           {(feed) => {
             const figures = measures(feed, shiftMonth(month, -1), team, values.currency)
             if (!figures) return <small>Choose the connected team to use these figures.</small>

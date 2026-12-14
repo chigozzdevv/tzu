@@ -38,11 +38,13 @@ export function Operations({
   review,
   zone,
   team,
+  clear,
   children,
 }: {
   review: string
   zone: string
   team?: string
+  clear?: () => void
   children: (feed: Feed) => ReactNode
 }) {
   const { client } = useDesk()
@@ -53,6 +55,7 @@ export function Operations({
   const refresh = () =>
     task(async () => {
       set(undefined)
+      clear?.()
       confirm(false)
       set(await client.call('readFeed', { review }))
     })
@@ -60,7 +63,7 @@ export function Operations({
     <details
       className="adjust operations"
       onToggle={(e) => {
-        if (e.currentTarget.open) void refresh()
+        if (e.target === e.currentTarget && e.currentTarget.open) void refresh()
       }}
     >
       <summary>Payroll and shifts</summary>
@@ -149,6 +152,7 @@ export function Operations({
                   if (!disconnect) return confirm(true)
                   void task(async () => {
                     set(await client.call('changeFeed', { review, previous: feed.connection }))
+                    clear?.()
                     confirm(false)
                   })
                 }}

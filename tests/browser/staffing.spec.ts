@@ -57,7 +57,7 @@ async function openReview(page: Page, values: Figures, team: boolean, clauses: s
         return connected ? feed : null
       case 'changeFeed':
         connected = !!input.connect
-        return connected ? feed : null
+        return connected ? { ...feed, receipts: [] } : null
       case 'welcome':
         return { jira: true, installation: 'site', recent }
       case 'open':
@@ -174,6 +174,10 @@ test('imports a confirmed payroll base and a dedicated shift pool before applyin
   await feed.getByLabel('Team').fill('Support')
   await feed.getByLabel('Runner public key').fill('a'.repeat(43))
   await feed.getByRole('button', { name: 'Connect', exact: true }).click()
+  await expect(feed.getByLabel('Pairing code')).toHaveValue('config')
+  await feed.getByText('Connection settings').click({ timeout: 2500 })
+  await expect(feed.getByText(/Waiting for the first sync/)).toBeVisible({ timeout: 2500 })
+  await feed.getByRole('button', { name: 'Refresh totals' }).click()
   await expect(feed.getByText(/Gusto payroll/)).toBeVisible()
   await expect(budget.getByLabel('Currency')).toHaveValue('')
   await feed.getByRole('button', { name: 'Use in estimate' }).click()
