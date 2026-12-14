@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { gunzipSync } from 'node:zlib'
+import { kvs } from '@forge/kvs'
 import { chat } from '@forge/llm'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { adviceKey, validateMeasure } from '@/agent/analysis'
@@ -41,6 +42,25 @@ const epoch = Date.UTC(2026, 10, 5, 10)
 vi.mock('@forge/kvs', () => ({
   WhereConditions: { beginsWith: (s: string) => s },
   kvs: {
+    transact: () => {
+      const writes = new Map<string, unknown>()
+      const deletes: string[] = []
+      return {
+        set(k: string, v: unknown, _: unknown, opts: { ttl?: unknown }) {
+          if ('keyPolicy' in opts) throw Error('Transactions allow TTL only')
+          writes.set(k, v)
+          return this
+        },
+        delete(k: string) {
+          deletes.push(k)
+          return this
+        },
+        async execute() {
+          for (const [key, value] of writes) db.set(key, structuredClone(value))
+          for (const key of deletes) db.delete(key)
+        },
+      }
+    },
     get: async (k: string) => structuredClone(db.get(k)),
     set: async (k: string, v: unknown, o: { keyPolicy?: string }) => {
       if (o?.keyPolicy && db.has(k)) throw Error('Conflict')
@@ -1535,4 +1555,165 @@ it('restricts costs to the active currency and full closed months in an atomic b
     expect((await ok('actuals', { review, watch: watch.id })).records).toEqual([])
     expect((await ok('recordActuals', input)).records).toMatchObject([january])
     expect((await invoke('actuals', { review, watch: watch.id }, 'second')).ok).toBe(false)
+  }))
+
+async function beginLink(
+  review: string,
+  kind: 'amendment' | 'obligation',
+  operation: string,
+  text?: string,
+) {
+  const { source } = await ok('open', { review })
+  const request = {
+    review,
+    kind,
+    operation: operation.repeat(32),
+    digest: source.digest,
+    version: source.version,
+    ...(text ? { text } : {}),
+  }
+  const child = await ok('linkReview', request)
+  expect(await ok('linkReview', request)).toEqual(child)
+  expect((await invoke('linkReview', request, 'other')).ok).toBe(false)
+  return child.review
+}
+async function linkedPlan(review: string, kind: 'lease' | 'delivery' = 'delivery') {
+  const price = { amount: 2500, charge: 10, due: '2027-02-12' }
+  const plan = await ok('plan', {
+    review,
+    revision: 0,
+    choice: 'approve',
+    notify: true,
+    reason: '',
+    plan: {
+      proposal: price,
+      offer: price,
+      kind,
+      months: 1,
+      zone: 'UTC',
+      currency: 'USD',
+      dates: [],
+      passage: 'p1',
+    },
+  })
+  return { review, id: plan.id, enrollment: { policy: defaultPolicy(true), until: '2027-09-15' } }
+}
+it('tracks multiple obligations independently and restricts amendment activation to one successor', () =>
+  fixedDate(async () => {
+    const { review } = await ok('intake', {
+      documents: [
+        { title: 'Delivery contract', kind: 'text', text: 'Deliver the report by February 12.' },
+      ],
+    })
+    const first = await linkedPlan(review)
+    await ok('confirmPlan', first)
+    const extra = await beginLink(review, 'obligation', '1')
+    await ok('confirmPlan', await linkedPlan(extra, 'lease'))
+    const a = await beginLink(review, 'amendment', '2', 'Deliver within 45 days.')
+    const b = await beginLink(review, 'amendment', '3', 'Deliver within 60 days.')
+    const c = await beginLink(review, 'amendment', '4', 'Lease payments due monthly.')
+    expect((await invoke('confirmPlan', await linkedPlan(c, 'lease'))).ok).toBe(false)
+    expect((await ok('open', { review })).watch?.id).toBe(first.id)
+    const pa = await linkedPlan(a),
+      pb = await linkedPlan(b)
+    const results = await Promise.all([invoke('confirmPlan', pa), invoke('confirmPlan', pb)])
+    expect(results.filter((r) => r.ok)).toHaveLength(1)
+    const winner = results[0]?.ok ? pa : pb
+    expect((await ok('confirmPlan', winner)).id).toBe(winner.id)
+    expect(await ok('open', { review })).toMatchObject({
+      replacedBy: winner.review,
+      canEdit: false,
+    })
+    expect((await ok('open', { review: extra })).watch?.plan?.plan.kind).toBe('lease')
+    expect((await ok('open', { review: winner.review })).link).toMatchObject({
+      agreement: review,
+      kind: 'amendment',
+    })
+    expect((await list<{ id: string }>('watch:')).map((x) => x.id).sort()).toEqual(
+      [extra, winner.review].sort(),
+    )
+    expect((await ok('welcome', {})).recent.filter((x) => x.watch)).toHaveLength(2)
+    expect((await invoke('alerts', { review, watch: first.id, policy: defaultPolicy() })).ok).toBe(
+      false,
+    )
+  }))
+it('moves a reservation once on a confirmed amendment while retaining the original before signature', () =>
+  fixedDate(async () => {
+    const { review, args } = await savedTerms()
+    await ok('decide', args)
+    await activateTerms(args)
+    const child = await beginLink(review, 'amendment', '1')
+    const sibling = await beginLink(review, 'obligation', '2')
+    const load = async (id: string) =>
+      (await ok('capacity', { review: id, pool: 'Desk' })).committed
+    expect(await load(child)).toBe(0)
+    expect(await load(sibling)).toBe(40)
+    const { snapshot } = await ok('start', { review: child, settings })
+    if (!snapshot) throw Error('Missing history')
+    const { id: run } = await ok('save', {
+      review: child,
+      snapshot: snapshot.id,
+      scenarios: [{ ...confirmed, staffing: { ...staffPlan, hours: 55 } }],
+    })
+    const change = { ...args, review: child, run }
+    await ok('decide', change)
+    expect(await load(sibling)).toBe(40)
+    await activateTerms(change)
+    await activateTerms(change)
+    expect(await load(sibling)).toBe(55)
+    expect((await ok('open', { review })).replacedBy).toBe(child)
+    expect((await ok('open', { review: child })).watch?.run).toBe(run)
+  }))
+it('requires the current page and keeps uploaded terms when reviewing an amended Confluence agreement', () =>
+  fixedDate(async () => {
+    const { review } = await ok('intake', {
+      page: { id: '42', version: 1 },
+      documents: [{ title: 'Attachment', text: 'Payment schedule', kind: 'file' }],
+    })
+    await ok('confirmPlan', await linkedPlan(review))
+    const before = await ok('open', { review })
+    flags.version++
+    const changed = await ok('open', { review })
+    expect(changed.activeSource).toBe(true)
+    expect(
+      (
+        await invoke('linkReview', {
+          review,
+          kind: 'amendment',
+          operation: 'c'.repeat(32),
+          digest: before.source.digest,
+          version: before.source.version,
+        })
+      ).ok,
+    ).toBe(false)
+    const amendment = await beginLink(review, 'amendment', 'a')
+    const after = await ok('open', { review: amendment })
+    expect(after.source.version).toBe(2)
+    expect(after.source.passages.at(-1)?.text).toBe('Payment schedule')
+    expect((await invoke('open', { review: amendment }, 'other')).ok).toBe(false)
+  }))
+
+it('does not report a signed decision when activation storage fails and can recover on retry', () =>
+  fixedDate(async () => {
+    const { args, review, run } = await savedTerms()
+    await ok('decide', args)
+    const original = kvs.transact.bind(kvs)
+    const mocked = vi.spyOn(kvs, 'transact').mockImplementationOnce(() => {
+      const tx = original()
+      tx.execute = async () => {
+        throw Error('Unavailable')
+      }
+      return tx
+    })
+    try {
+      await expect(activateTerms(args)).rejects.toThrow('Activation was not confirmed')
+    } finally {
+      mocked.mockRestore()
+    }
+    expect((await ok('open', { review })).watch).toBeUndefined()
+    expect((await ok('result', { review, run }))?.decisions.map((x) => x.status)).toEqual([
+      'approve',
+    ])
+    await activateTerms(args)
+    expect((await ok('open', { review })).watch?.run).toBe(run)
   }))

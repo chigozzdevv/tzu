@@ -43,7 +43,14 @@ export type RecordRef = {
   expires: number
 }
 export type ReaderAccess = 'contract' | 'evidence' | 'finance' | 'decisions'
+export type Link = {
+  agreement: string
+  parent: string
+  kind: 'obligation' | 'amendment'
+  watch: string
+}
 export type Review = RecordRef & {
+  link?: Link
   permissions?: { account: string; grants: ReaderAccess[] }[]
   direct?: boolean
   owner: string
@@ -95,6 +102,9 @@ export type Report = {
   revision: number
 }
 export type ReviewData = {
+  link?: Link
+  replacedBy?: string
+  activeSource?: boolean
   grants?: ReaderAccess[]
   ai?: boolean
   watch?: Watch

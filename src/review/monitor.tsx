@@ -3,6 +3,7 @@ import { todayAt } from '@/monitor/rules'
 import { Actuals } from '@/review/actuals'
 import { Switch } from '@/review/decision'
 import { Evidence } from '@/review/evidence'
+import { LinkedTerms } from '@/review/links'
 import { ReviewNote } from '@/review/review-note'
 import { percent, time } from '@/review/summary'
 import { dateLabel, type EventKind, type LiveResult, money, type Watch } from '@/shared/portfolio'
@@ -309,6 +310,7 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           <b>{dateLabel(watch.policy.renewal)}</b>
         </div>
       )}
+      <LinkedTerms data={data} />
       {watch.policy.enabled && checked && <p>Last checked {timestamp(checked, watch.zone)}</p>}
       {(error || note) && <p role="status">{error || note}</p>}
       <div className="actions">

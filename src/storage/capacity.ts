@@ -5,6 +5,7 @@ import type { Tracking } from '@/monitor/store'
 import { access } from '@/server/access'
 import { ReviewError } from '@/server/errors'
 import type { Input } from '@/shared/invoke'
+import type { Review } from '@/shared/review'
 import { digest } from '@/storage/digest'
 import { keyFor, list, ttl } from '@/storage/records'
 
@@ -25,7 +26,7 @@ async function headFor(prefix: string) {
   throw new ReviewError('Refresh team commitments and retry.', 'retry')
 }
 async function lookup(ref: Reference, pool: string): Promise<Space | undefined> {
-  if (ref.expires <= Date.now()) return
+  if (ref.expires <= Date.now() || (await kvs.get(keyFor(ref.id, 'successor')))) return
   const state = await kvs.get<Tracking>(keyFor(ref.id, 'tracking'))
   if (state && state.expires > Date.now()) {
     const data = state.watch.terms?.staffing
@@ -36,6 +37,28 @@ async function lookup(ref: Reference, pool: string): Promise<Space | undefined> 
   if (held && held.expires > Date.now() && teamKey(held.pool) === teamKey(pool)) return held
 }
 async function current(pool: string, review: string) {
+  const reviewInfo = await kvs.get<Review>(keyFor(review, 'info'))
+  const link = reviewInfo?.link
+  let replaced: string | undefined
+  if (link?.kind === 'amendment') {
+    const old = await kvs.get<Review>(keyFor(link.parent, 'info'))
+    const state = await kvs.get<Tracking>(keyFor(link.parent, 'tracking'))
+    const successor = await kvs.get<{ id: string }>(keyFor(link.parent, 'successor'))
+    if (
+      successor?.id !== review &&
+      (successor ||
+        !old ||
+        old.owner !== reviewInfo?.owner ||
+        !state ||
+        state.watch.id !== link.watch ||
+        state.expires <= Date.now())
+    )
+      throw new ReviewError(
+        'The original terms are no longer active. Refresh this amendment.',
+        'changed',
+      )
+    if (!successor) replaced = link.parent
+  }
   const prefix = index(pool)
   const head = await headFor(prefix)
   const refs = new Map(head.members.map((m) => [m.id, m]))
@@ -61,7 +84,7 @@ async function current(pool: string, review: string) {
       const ref = batch[j]
       if (!row || !ref) return
       members.push(ref)
-      if (ref.id === review) return
+      if (ref.id === review || ref.id === replaced) return
       committed += row.hours
       if (row.capacity !== undefined) limits.add(row.capacity)
     })

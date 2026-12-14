@@ -1,5 +1,6 @@
 import type { Terms } from '@/engine/types'
 import type { Input, Method, Output } from '@/shared/invoke'
+import type { Entry } from '@/shared/portfolio'
 import type { Actions, Session } from '@/ui/types'
 
 export type Client = {
@@ -14,6 +15,12 @@ export function reviewPath(review: string, run?: string, report?: string) {
   return (
     '/reviews/' + review + (run ? '/runs/' + run : '') + (run && report ? '/reports/' + report : '')
   )
+}
+export function entryPath(item: Entry) {
+  if (item.changed) return reviewPath(item.id)
+  if (item.watch) return reviewPath(item.id) + '/active'
+  if (item.plan) return reviewPath(item.id) + '/schedule'
+  return reviewPath(item.id, item.latest)
 }
 export async function collectResult(
   client: Client,

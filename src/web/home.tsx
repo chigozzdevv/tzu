@@ -1,15 +1,10 @@
 import { Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { dateLabel, type Entry } from '@/shared/portfolio'
-import { reviewPath } from '@/ui/client'
+import { entryPath, reviewPath } from '@/ui/client'
 import { useDesk } from '@/ui/desk'
+import { obligationName } from '@/ui/format'
 
-export function entryPath(item: Entry) {
-  if (item.changed) return reviewPath(item.id)
-  if (item.watch) return reviewPath(item.id) + '/active'
-  if (item.plan) return reviewPath(item.id) + '/schedule'
-  return reviewPath(item.id, item.latest)
-}
 function update(row: Entry) {
   if (row.unavailable) return 'Source access lost'
   if (row.changed) return 'Source changed'
@@ -46,6 +41,17 @@ export function Home() {
   const { client, items, tabs } = useDesk()
   const [query, write] = useState(tabs.get('query') ?? '')
   const [stage, filter] = useState(Number(tabs.get('stage') ?? 0))
+  const grouped = (rows: Entry[]) => {
+    const contracts = new Map<string, Entry[]>()
+    for (const r of rows) {
+      const key = r.link?.agreement ?? r.id
+      const group = contracts.get(key) ?? []
+      group.push(r)
+      contracts.set(key, group)
+    }
+    return contracts
+  }
+  const all = grouped(items)
   const result = items.filter(
     (r) => groups[stage]?.test(r) && r.title.toLowerCase().includes(query.toLowerCase().trim()),
   )
@@ -84,7 +90,7 @@ export function Home() {
                 filter(i)
               }}
             >
-              <strong>{items.filter(test).length}</strong>
+              <strong>{grouped(items.filter(test)).size}</strong>
               {label}
             </button>
           ))}
@@ -112,7 +118,7 @@ export function Home() {
           </tr>
         </thead>
         <tbody>
-          {result.map((row) => (
+          {[...grouped(result).values()].flat().map((row) => (
             <tr key={row.id}>
               <td>
                 <button
@@ -123,7 +129,11 @@ export function Home() {
                 >
                   {row.title}
                 </button>
-                <small>You</small>
+                <small>
+                  {(all.get(row.link?.agreement ?? row.id)?.length ?? 0) > 1 || row.link
+                    ? obligationName(row)
+                    : 'You'}
+                </small>
               </td>
               <td>
                 <span className={'stage' + (row.watch || row.active ? ' active' : '')}>

@@ -12,6 +12,7 @@ import type { Decision, Report } from '@/shared/review'
 import { reserveTeam } from '@/storage/capacity'
 import { digest } from '@/storage/digest'
 import { activate } from '@/storage/effective'
+import { serialized } from '@/storage/lock'
 import { preserve } from '@/storage/preserve'
 import { claim, keyFor, list } from '@/storage/records'
 
@@ -54,14 +55,21 @@ export async function decide(actor: string, input: Input<'decide'>) {
   const seed = input.follow
     ? await baseline(data, actor, staffing?.effort ?? [], selected, input.follow.id)
     : undefined
-  async function finish(row: Stored<Decision>) {
+  async function finish(row: Stored<Decision>, signing = false) {
     if (input.enrollment) {
       const expires = validateEnrollment(input.enrollment, data.analysis.snapshot.zone)
       await reserveTeam(review, data.analysis.scenarios[row.selected]?.staffing, {
         id: row.id,
         expires,
       })
-      await enrollRun(actor, data.analysis, row, input.enrollment, seed)
+      await enrollRun(
+        actor,
+        data.analysis,
+        row,
+        input.enrollment,
+        seed,
+        signing ? { key, value: row } : undefined,
+      )
     }
     const expires = input.enrollment ? (await tracking(review))?.expires : undefined
     const until = expires ?? data.analysis.source.expires
@@ -97,7 +105,12 @@ export async function decide(actor: string, input: Input<'decide'>) {
     expires: data.expires,
     actor,
   }
-  const saved = await claim(key, next, data.expires)
+  if (input.enrollment) return finish(next, true)
+  const saved = await serialized(review, async () => {
+    if (await kvs.get(keyFor(review, 'successor')))
+      throw new ReviewError('This obligation has been replaced.', 'changed')
+    return claim(key, next, data.expires)
+  })
   if (saved.value.id !== id)
     throw new ReviewError('This revision already exists. Reopen the review.', 'changed')
   return finish(saved.value)

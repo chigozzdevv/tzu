@@ -6,11 +6,11 @@ import { planFor, statusFor, tracking } from '@/monitor/store'
 import { registerPeople } from '@/privacy/cleanup'
 import { access, checkMember, grantsFor, installation } from '@/server/access'
 import { ReviewError } from '@/server/errors'
-import type { IndexItem, Output } from '@/shared/invoke'
-import type { Intake, ReaderAccess, Review, ReviewData, Source } from '@/shared/review'
+import type { IndexItem, Input, Output } from '@/shared/invoke'
+import type { Intake, Link, ReaderAccess, Review, ReviewData, Source } from '@/shared/review'
 import { digest } from '@/storage/digest'
 import { activeRules } from '@/storage/effective'
-import { createOnce, day, keyFor, list, putBlob, ttl } from '@/storage/records'
+import { claim, day, getBlob, keyFor, list, putBlob, ttl } from '@/storage/records'
 
 import { composeSource, reviewSource } from '@/storage/source'
 
@@ -27,6 +27,8 @@ export async function welcome(actor: string) {
   async function entry(item: IndexItem): Promise<Entry | undefined> {
     const review = await kvs.get<Review>(keyFor(item.id, 'info'))
     if (review?.owner !== actor || review.expires <= Date.now()) return
+    const replacement = await kvs.get<{ id: string }>(keyFor(item.id, 'successor'))
+    if (replacement) return
     let current: Source
     try {
       current = await reviewSource(review)
@@ -46,7 +48,12 @@ export async function welcome(actor: string) {
       }
     }
     const changed = review.digest !== current.digest || review.version !== current.version
-    const row = { ...item, title: current.title, changed }
+    const row = {
+      ...item,
+      title: current.title,
+      changed,
+      ...(review.link && { link: review.link }),
+    }
     const state = await statusFor(item.id)
     if (changed)
       return {
@@ -82,18 +89,50 @@ export async function intake(actor: string, input: Intake) {
   const source = composeSource(input.documents, page)
   return storeReview(actor, source, page?.id ?? 'direct', input.documents)
 }
+export async function linkReview(actor: string, input: Input<'linkReview'>) {
+  const { review, source, changed } = await access(input.review, actor, true, true)
+  const state = await tracking(review.id)
+  if (
+    !state ||
+    state.expires <= Date.now() ||
+    source.version !== input.version ||
+    source.digest !== input.digest
+  )
+    throw new ReviewError('Reopen the active terms before starting a linked review.', 'changed')
+  if (input.kind === 'obligation' && (changed || input.text))
+    throw new ReviewError('Review the updated contract before adding obligations.')
+  if (input.kind === 'amendment' && review.page === 'direct' && !input.text)
+    throw new ReviewError('Provide the revised contract wording.')
+  if (input.text && review.page !== 'direct')
+    throw new ReviewError('Use the published Confluence page for this agreement.')
+  const documents: Intake['documents'] | undefined = input.text
+    ? [{ title: source.title, text: input.text, kind: 'text' }]
+    : review.direct
+      ? await getBlob<Intake['documents']>(keyFor(review.id, 'source'))
+      : undefined
+  const updated = input.text && documents ? composeSource(documents) : source
+  const link: Link = {
+    agreement: review.link?.agreement ?? review.id,
+    parent: review.id,
+    kind: input.kind,
+    watch: state.watch.id,
+  }
+  return storeReview(actor, updated, review.page, documents, { link, id: digest({ actor, input }) })
+}
 async function storeReview(
   actor: string,
   source: Source,
   page: string,
   documents?: Intake['documents'],
+  linked?: { link: Link; id: string },
 ) {
-  const id = randomUUID()
+  const id = linked?.id ?? randomUUID()
   const created = Date.now()
   const review: Review = {
     id,
     page,
     version: source.version,
+    ...(linked && { link: linked.link }),
     ...(documents ? { direct: true } : {}),
     digest: source.digest,
     owner: actor,
@@ -101,10 +140,19 @@ async function storeReview(
     created,
     expires: created + 30 * day,
   }
+  const prior = linked ? await kvs.get<Review>(keyFor(id, 'info')) : undefined
+  if (
+    prior &&
+    (prior.owner !== actor || prior.expires <= created || prior.digest !== source.digest)
+  )
+    throw new ReviewError('Start a new linked review.')
+  if (prior) return { review: id, installation: installation().installation }
   if (documents) await putBlob(keyFor(id, 'source'), documents, review.expires)
   await registerPeople(id, [actor], review.expires)
-  await createOnce(keyFor(id, 'info'), review, review.expires)
-  await kvs.set(actorKey(actor) + id, index(review), { ttl: ttl(review.expires) })
+  const saved = prior ?? (await claim(keyFor(id, 'info'), review, review.expires)).value
+  if (saved.owner !== actor || saved.digest !== source.digest)
+    throw new ReviewError('Reopen your review.', 'changed')
+  await kvs.set(actorKey(actor) + id, index(saved), { ttl: ttl(saved.expires) })
   return { review: id, installation: installation().installation }
 }
 async function visibleRuns(id: string) {
@@ -113,7 +161,9 @@ async function visibleRuns(id: string) {
 }
 export async function open(id: string, actor: string): Promise<ReviewData> {
   const { review, source, changed } = await access(id, actor, false, true)
-  const { owner, viewers: _, created: __, permissions: ___, ...ref } = review
+  const { owner, viewers: _, created: __, permissions: ___, link, ...ref } = review
+  const successor =
+    owner === actor ? await kvs.get<{ id: string }>(keyFor(id, 'successor')) : undefined
   const grants = grantsFor(review, actor)
   const history = changed || !grants.includes('evidence') ? [] : await visibleRuns(id)
   return {
@@ -121,8 +171,13 @@ export async function open(id: string, actor: string): Promise<ReviewData> {
     ...installation(),
     review: ref,
     grants,
-    ai: enabled() && owner === actor,
-    canEdit: owner === actor,
+    ai: enabled() && owner === actor && !successor,
+    canEdit: owner === actor && !successor,
+    ...(owner === actor && link && { link }),
+    ...(successor && { replacedBy: successor.id }),
+    ...(changed && owner === actor && !successor && (await tracking(id))
+      ? { activeSource: true }
+      : {}),
     ...(!changed && owner === actor
       ? { watch: (await tracking(id))?.watch, plan: await planFor(id) }
       : {}),

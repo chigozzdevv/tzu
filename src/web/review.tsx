@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Reading, useReading } from '@/review/assistant'
+import { LinkedTerms } from '@/review/links'
 import { Active, Alerts } from '@/review/monitor'
 import { Schedule } from '@/review/schedule'
 import { Service } from '@/review/service'
@@ -121,14 +122,42 @@ export function Review({ client, review, run, report, mode }: Props) {
     <div>
       <Heading
         title={source.title}
-        status={watch ? 'Active' : changed ? 'Source changed' : 'In review'}
+        status={
+          data.replacedBy
+            ? 'Replaced'
+            : watch
+              ? 'Active'
+              : changed
+                ? 'Source changed'
+                : data.link?.kind === 'amendment'
+                  ? 'Amendment'
+                  : 'In review'
+        }
       >
         <OriginalPage source={source} />
       </Heading>
+      {data.replacedBy && (
+        <button
+          type="button"
+          onClick={() => client.navigate(reviewPath(data.replacedBy ?? review) + '/active')}
+        >
+          Open current terms
+        </button>
+      )}
+      {data.link && !watch && !data.replacedBy && (
+        <button
+          type="button"
+          className="tc-link"
+          onClick={() => client.navigate(reviewPath(data.link?.parent ?? review) + '/active')}
+        >
+          {data.link.kind === 'amendment' ? 'View original terms' : 'View related terms'}
+        </button>
+      )}
       {changed ? (
         <section>
           <p>The published page changed. Previous results are locked.</p>
-          {canEdit && !source.kind && (
+          {data.activeSource && <LinkedTerms data={data} />}
+          {canEdit && !data.activeSource && !source.kind && (
             <button
               type="button"
               className="tc-primary"
@@ -146,7 +175,9 @@ export function Review({ client, review, run, report, mode }: Props) {
               Review updated page
             </button>
           )}
-          {source.kind && <p>Start a new review with the updated page and your attached terms.</p>}
+          {source.kind && !data.activeSource && (
+            <p>Start a new review with the updated page and your attached terms.</p>
+          )}
         </section>
       ) : (
         <>
@@ -295,8 +326,13 @@ export function Review({ client, review, run, report, mode }: Props) {
         </section>
       )}
       {error && <p role="alert">{error}</p>}
-      {canEdit && overview && (
-        <Access client={client} review={review} installation={data.installation} />
+      {(canEdit || data.replacedBy) && overview && (
+        <Access
+          archived={!!data.replacedBy}
+          client={client}
+          review={review}
+          installation={data.installation}
+        />
       )}
     </div>
   )

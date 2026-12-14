@@ -241,6 +241,7 @@ export function Schedule({
       )}
       {tab === 'Decision' && (
         <Decision
+          amendment={data.link?.kind === 'amendment'}
           review={review}
           watch={watch}
           editable={data.canEdit}

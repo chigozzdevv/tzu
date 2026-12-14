@@ -19,7 +19,8 @@ import { transfer } from '@/server/transfer'
 import { schemas } from '@/server/validation'
 import type { Bridge, Envelope, Input, Method, Output } from '@/shared/invoke'
 import { capacity } from '@/storage/capacity'
-import { create, intake, invite, open, remove, welcome } from '@/storage/reviews'
+import { serialized } from '@/storage/lock'
+import { create, intake, invite, linkReview, open, remove, welcome } from '@/storage/reviews'
 
 function route<K extends Method>(
   name: K,
@@ -47,7 +48,17 @@ function route<K extends Method>(
         parsed.data,
         __cursor,
         async (id) => grantsFor((await access(id, actor)).review, actor),
-        () => handler(actor, parsed.data as Input<K>),
+        () => {
+          const execute = () => handler(actor, parsed.data as Input<K>)
+          const input = parsed.data
+          if (
+            ['plan', 'invite', 'alerts', 'remove', 'recordActuals'].includes(name) &&
+            'review' in input &&
+            typeof input.review === 'string'
+          )
+            return serialized(input.review, execute, actor)
+          return execute()
+        },
       )
     } catch (e) {
       if (e instanceof ReviewError) return { ok: false, code: e.code, message: e.message }
@@ -80,6 +91,7 @@ export const handler = makeResolver<Bridge>({
   examples: route('examples', examples),
   probe: route('probe', probe),
   preview: route('preview', (_, p) => getPage(p.page)),
+  linkReview: route('linkReview', linkReview),
   intake: route('intake', intake),
   create: route('create', (actor, p) => create(actor, p.page, p.version)),
   open: route('open', (actor, p) => open(p.review, actor)),

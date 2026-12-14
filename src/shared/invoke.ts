@@ -35,6 +35,14 @@ export type Ready = { analysis: Analysis; results: Run[]; expires: number }
 export type Saved = { id: string; ready: boolean }
 export type IndexItem = { id: string; page: string; version: number; created: number }
 export type Api = {
+  linkReview: (input: {
+    review: string
+    kind: 'obligation' | 'amendment'
+    operation: string
+    digest: string
+    version: number
+    text?: string
+  }) => { review: string; installation: string }
   capacity: (input: { review: string; pool: string }) => import('@/engine/team').Load
   interpret: (input: { review: string; offset: number }) => PageReading
   match: (input: { review: string; snapshot: string; metric?: 'reply' | 'resolution' }) => {

@@ -27,6 +27,10 @@ export function checkMember(review: Review | undefined, actor: string, write: bo
 }
 export async function access(id: string, actor: string, write = false, allowChanged = false) {
   const review = checkMember(await kvs.get<Review>(keyFor(id, 'info')), actor, write)
+  const replaced = await kvs.get(keyFor(id, 'successor'))
+  if (replaced && actor !== review.owner) denied()
+  if (write && replaced)
+    throw new ReviewError('These terms have been replaced. Open the current agreement.', 'changed')
   const source = await reviewSource(review)
   const changed = source.version !== review.version || source.digest !== review.digest
   if (changed && !allowChanged)

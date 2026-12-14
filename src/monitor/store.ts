@@ -9,10 +9,15 @@ import type { Input } from '@/shared/invoke'
 import type { Choice, Enrollment, LiveResult, Notice, PlanRecord, Watch } from '@/shared/portfolio'
 import type { Analysis, Decision, Intake, Review, Scope } from '@/shared/review'
 import { digest } from '@/storage/digest'
+import { serialized } from '@/storage/lock'
 import { claim, day, getBlob, keyFor, list, putBlob, ttl } from '@/storage/records'
 
 export type Tracking = { seed?: Ledger; watch: Watch; scope?: Scope; expires: number }
-export const tracking = (id: string) => kvs.get<Tracking>(keyFor(id, 'tracking'))
+export async function tracking(id: string) {
+  const state = await kvs.get<Tracking>(keyFor(id, 'tracking'))
+  if (!state || state.expires <= Date.now() || (await kvs.get(keyFor(id, 'successor')))) return
+  return state
+}
 export async function planFor(id: string) {
   const rows = await list<PlanRecord>(keyFor(id, 'plan:'))
   return rows.sort((a, b) => b.revision - a.revision)[0]
@@ -113,8 +118,57 @@ export function validateEnrollment(enrollment: Enrollment, zone: string) {
     )
   return expires
 }
-async function enroll(review: Review, watch: Watch, scope?: Scope, seed?: Ledger) {
+async function replacing(review: Review, next: Tracking) {
+  const link = review.link
+  if (link?.kind !== 'amendment') return
+  const prior = await tracking(link.parent)
+  const old = checkMember(await kvs.get<Review>(keyFor(link.parent, 'info')), review.owner, true)
+  if (!prior || prior.watch.id !== link.watch)
+    throw new ReviewError(
+      'The original terms are no longer active. Review the latest agreement.',
+      'changed',
+    )
+  const same =
+    prior.watch.terms && next.watch.terms
+      ? prior.watch.terms.metric === next.watch.terms.metric
+      : !!prior.watch.plan && prior.watch.plan.plan.kind === next.watch.plan?.plan.kind
+  if (!same)
+    throw new ReviewError(
+      'An amendment must cover the same type of obligation. Add a separate obligation for a different commitment.',
+    )
+  return old
+}
+type Signature = { key: string; value: Decision & { actor: string; expires: number } }
+async function enroll(
+  review: Review,
+  watch: Watch,
+  scope?: Scope,
+  seed?: Ledger,
+  signature?: Signature,
+) {
+  const write = () => commitActivation(review, watch, scope, seed, signature)
+  const link = review.link
+  return serialized(review.id, () =>
+    link?.kind === 'amendment' ? serialized(link.parent, write) : write(),
+  )
+}
+async function commitActivation(
+  review: Review,
+  watch: Watch,
+  scope?: Scope,
+  seed?: Ledger,
+  signature?: Signature,
+) {
   const id = review.id
+  if (await kvs.get(keyFor(id, 'successor')))
+    throw new ReviewError('The original terms have changed. Reopen the agreement.', 'changed')
+  if (watch.plan && (await kvs.get(keyFor(id, 'plan:' + (watch.plan.revision + 1)))))
+    throw new ReviewError('Open the latest plan before activating.', 'changed')
+  if (signature) {
+    const concurrent = await kvs.get<Decision>(signature.key)
+    if (concurrent && concurrent.id !== signature.value.id)
+      throw new ReviewError('This revision already exists. Reopen the review.', 'changed')
+  }
   const expires = validateEnrollment(watch, watch.zone)
   const existing = await tracking(id)
   if (existing?.watch.id === watch.id) {
@@ -123,6 +177,8 @@ async function enroll(review: Review, watch: Watch, scope?: Scope, seed?: Ledger
   }
   if (existing)
     throw new ReviewError('These terms are already active. Start a new review for changes.')
+  const next = { watch, expires, ...(scope ? { scope } : {}), ...(seed && { seed }) }
+  const old = await replacing(review, next)
   const retain = Math.max(review.expires, expires)
   if (review.direct) {
     const key = keyFor(id, 'source')
@@ -135,21 +191,39 @@ async function enroll(review: Review, watch: Watch, scope?: Scope, seed?: Ledger
   )
   const info = await kvs.get<Review>(keyFor(id, 'info'))
   if (!info || info.owner !== review.owner) denied()
-  await kvs.set(keyFor(id, 'info'), { ...info, expires: retain }, { ttl: ttl(retain) })
-  await kvs.set(
-    'actor:' + digest(review.owner) + ':' + id,
-    { id, page: review.page, version: review.version, created: review.created },
-    { ttl: ttl(retain) },
-  )
-  const saved = await claim<Tracking>(
-    keyFor(id, 'tracking'),
-    { watch, expires, ...(scope ? { scope } : {}), ...(seed && { seed }) },
-    expires,
-  )
-  if (saved.value.watch.id !== watch.id)
-    throw new ReviewError('Another activation is already in place.')
-  await kvs.set('watch:' + id, { id }, { ttl: ttl(expires) })
-  return saved.value.watch
+  const tx = kvs
+    .transact()
+    .set(keyFor(id, 'info'), { ...info, expires: retain }, undefined, { ttl: ttl(retain) })
+    .set(
+      'actor:' + digest(review.owner) + ':' + id,
+      { id, page: review.page, version: review.version, created: review.created },
+      undefined,
+      { ttl: ttl(retain) },
+    )
+    .set(keyFor(id, 'tracking'), next, undefined, { ttl: ttl(expires) })
+    .set('watch:' + id, { id }, undefined, { ttl: ttl(expires) })
+  if (old)
+    tx.set(keyFor(old.id, 'successor'), { id, watch: watch.id }, undefined, {
+      ttl: ttl(old.expires),
+    }).delete('watch:' + old.id)
+  if (signature)
+    tx.set(signature.key, { ...signature.value, expires: retain }, undefined, {
+      ttl: ttl(retain),
+    })
+  try {
+    await tx.execute()
+  } catch {
+    const saved = await tracking(id)
+    if (saved?.watch.id === watch.id) return saved.watch
+    if (old && (await kvs.get(keyFor(old.id, 'successor'))))
+      throw new ReviewError('Another amendment took effect. Open the latest agreement.', 'changed')
+    if (saved) throw new ReviewError('Another activation is already in place.')
+    throw new ReviewError(
+      'Activation was not confirmed. Reopen the agreement before retrying.',
+      'retry',
+    )
+  }
+  return watch
 }
 export async function confirmPlan(actor: string, input: Input<'confirmPlan'>) {
   const { review } = await access(input.review, actor, true)
@@ -176,6 +250,7 @@ export async function enrollRun(
   decision: Decision,
   enrollment: Enrollment,
   seed?: Ledger,
+  signature?: Signature,
 ) {
   const { review } = await access(analysis.review, actor, true)
   const terms = analysis.scenarios[decision.selected]
@@ -193,6 +268,7 @@ export async function enrollRun(
     },
     scope,
     seed,
+    signature,
   )
 }
 export async function updatePolicy(actor: string, { review, watch, policy }: Input<'alerts'>) {

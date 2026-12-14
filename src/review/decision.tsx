@@ -43,6 +43,7 @@ export function Switch({
 }
 export function Decision({
   review,
+  amendment,
   initial,
   watch,
   editable,
@@ -56,6 +57,7 @@ export function Decision({
   canFollow,
 }: {
   review: string
+  amendment?: boolean
   initial?: Selection
   watch?: Watch
   editable: boolean
@@ -127,7 +129,11 @@ export function Decision({
         }}
       >
         <h2>Are these terms in force?</h2>
-        <p>Confirm only after both parties have agreed and the terms have taken effect.</p>
+        <p>
+          {amendment
+            ? 'Confirming replaces the previous obligation and closes its alerts and reader access. Other obligations stay active.'
+            : 'Confirm only after both parties have agreed and the terms have taken effect.'}
+        </p>
         <div className="clause">{description(selected)}</div>
         <div className="tc-fields">
           <label>

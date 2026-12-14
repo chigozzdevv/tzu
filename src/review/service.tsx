@@ -423,6 +423,7 @@ export function Service({
       )}
       {tab === 'Decision' && (
         <Decision
+          amendment={data.link?.kind === 'amendment'}
           canFollow={!!forecast.input && !('problem' in forecast.input)}
           noOffer={noOffer}
           review={review}

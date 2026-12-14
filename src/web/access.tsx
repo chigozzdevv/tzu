@@ -7,7 +7,9 @@ export function Access({
   client,
   review,
   installation,
+  archived,
 }: {
+  archived?: boolean
   client: Client
   review: string
   installation: string
@@ -26,8 +28,8 @@ export function Access({
   }
   return (
     <details className="tc-card">
-      <summary>{client.local ? 'Remove review' : 'Access and removal'}</summary>
-      {!client.local && (
+      <summary>{client.local || archived ? 'Remove review' : 'Access and removal'}</summary>
+      {!client.local && !archived && (
         <>
           <p>
             Readers see the full source text, including figures in it. Linked records require their

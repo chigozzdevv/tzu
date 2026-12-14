@@ -1,4 +1,5 @@
 import type { Snapshot, Tally, Terms } from '@/engine/types'
+import type { Entry } from '@/shared/portfolio'
 
 export const requestCount = (n: number) => `${n} ${n === 1 ? 'request' : 'requests'}`
 export const pct = (n: number | null) =>
@@ -118,4 +119,11 @@ export function elapsed(ms: number) {
   ]
     .filter(Boolean)
     .join(' ')
+}
+
+export function obligationName(row: Entry) {
+  const watch = row.watch
+  if (watch?.terms) return metricName(watch.terms)
+  if (watch?.plan) return watch.plan.plan.kind === 'lease' ? 'Lease payments' : 'Delivery'
+  return row.link?.kind === 'amendment' ? 'Amendment' : 'Additional obligation'
 }
