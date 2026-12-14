@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { ReaderAccess } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { type Client, reviewPath } from '@/ui/client'
 
@@ -12,13 +13,15 @@ export function Access({
   installation: string
 }) {
   const [account, set] = useState('')
+  const [grants, grant] = useState<ReaderAccess[]>(['contract', 'evidence'])
   const [confirm, arm] = useState(false)
   const { task, error, note, setNote, busy } = useActivity()
   function change(remove: boolean) {
     task(async () => {
-      await client.call('invite', { review, account: account.trim(), remove })
+      await client.call('invite', { review, account: account.trim(), remove, grants })
       setNote(remove ? 'Review access removed.' : 'Reader added.')
       set('')
+      grant(['contract', 'evidence'])
     })
   }
   return (
@@ -27,9 +30,36 @@ export function Access({
       {!client.local && (
         <>
           <p>
-            Readers can see the contract text. They need their own access to linked Confluence pages
-            and Jira requests. Reports stay private.
+            Readers see the full source text, including figures in it. Linked records require their
+            own access. Reports and live staffing data stay private.
           </p>
+          <div className="tc-actions">
+            {(
+              [
+                ['evidence', 'Jira evidence'],
+                ['finance', 'Saved costs and capacity'],
+                ['decisions', 'Decision notes'],
+              ] as const
+            ).map(([key, label]) => (
+              <label className="switch" key={key}>
+                <input
+                  type="checkbox"
+                  checked={grants.includes(key)}
+                  disabled={key !== 'evidence' && !grants.includes('evidence')}
+                  onChange={(e) =>
+                    grant(
+                      e.target.checked
+                        ? [...grants, key]
+                        : key === 'evidence'
+                          ? ['contract']
+                          : grants.filter((x) => x !== key),
+                    )
+                  }
+                />
+                {label}
+              </label>
+            ))}
+          </div>
           <div className="tc-actions">
             <input
               aria-label="Reader account ID"

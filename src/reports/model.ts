@@ -72,7 +72,7 @@ export function buildModel(data: Ready, report: Report) {
     throw Error('Use a saved report for this run.')
   const time = (ts: number) => timestamp(ts, snapshot.zone)
   const sample = source.digest === 'example'
-  const warning = results.some((r) => r.monthly.some((m) => m.passed === null))
+  const warning = results.some((r) => evaluateMonths(r.monthly).unresolved)
   const terms: Section = {
     heading: 'Tested wording for review',
     lines: results.map((r) => r.terms.label + ' · ' + wording(r.terms, snapshot)),
@@ -99,7 +99,7 @@ export function buildModel(data: Ready, report: Report) {
       ...snapshot.gaps,
     ],
   }
-  const empty = first.monthly.filter((m) => !(m.covered + m.scope + m.excluded)).length
+  const empty = first.monthly.filter(inactive).length
   const summary: Section = {
     heading: 'Monthly performance',
     lines: results.map((r) => {
@@ -282,3 +282,5 @@ export function buildModel(data: Ready, report: Report) {
   }
 }
 export type Model = ReturnType<typeof buildModel>
+
+import { evaluateMonths, inactive } from '@/engine/evaluation'

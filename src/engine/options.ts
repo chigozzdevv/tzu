@@ -1,3 +1,4 @@
+import { evaluateMonths } from '@/engine/evaluation'
 import { firstReply } from '@/engine/first-reply'
 import { changeLimit } from '@/engine/optimize'
 import { replay } from '@/engine/replay'
@@ -22,12 +23,12 @@ export function restoreCoverage(proposal: Terms, baseline?: Terms) {
   return terms
 }
 export function fits(snapshot: Snapshot, terms: Terms) {
-  return replay(snapshot, terms).monthly.every((m) => m.passed === true)
+  return evaluateMonths(replay(snapshot, terms).monthly).meets
 }
 export function suggest(snapshot: Snapshot, terms: Terms) {
   const tested = replay(snapshot, terms)
-  if (tested.monthly.some((m) => m.passed === null) || tested.monthly.every((m) => m.passed))
-    return undefined
+  const verdict = evaluateMonths(tested.monthly)
+  if (verdict.unresolved || verdict.meets) return undefined
   // Extending one clock cannot change an on-time or excluded request. Recheck
   // its misses, including ones that become pending or ambiguous with more time.
   const missed = new Set(tested.rows.filter((r) => r.status === 'missed').map((r) => r.id))

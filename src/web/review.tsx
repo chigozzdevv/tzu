@@ -53,12 +53,15 @@ export function Review({ client, review, run, report, mode }: Props) {
             if (live) setMessage('Calculating monthly results…')
           })
           if (!live) return
-          if (first && run) setReady(result)
+          if (run && (first || !latest.canEdit)) setReady(result)
           if (timer) window.clearTimeout(timer)
-          timer = window.setTimeout(
-            () => lock('Evidence expired. Collect a new snapshot.'),
-            Math.max(1, result.expires - Date.now()),
-          )
+          const expires = result.expires
+          function checkExpiry() {
+            const remaining = expires - Date.now()
+            if (remaining <= 0) lock('Evidence expired. Collect a new snapshot.')
+            else timer = window.setTimeout(checkExpiry, Math.min(remaining, 2147483647))
+          }
+          checkExpiry()
         }
         load(latest)
       } catch (e) {
@@ -93,7 +96,15 @@ export function Review({ client, review, run, report, mode }: Props) {
   const hasResults = data.runs.length > 0 || !!data.plan
   if (!changed) {
     if (run && ready && !prior)
-      return <Service data={data} initial={ready} report={report} collect={refresh} />
+      return (
+        <Service
+          key={JSON.stringify(data.grants)}
+          data={data}
+          initial={ready}
+          report={report}
+          collect={refresh}
+        />
+      )
     if (mode === 'schedule' || schedule)
       return (
         <Schedule

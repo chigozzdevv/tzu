@@ -12,7 +12,7 @@ import { confirmPlan, getLive, readAlerts, savePlan, updatePolicy } from '@/moni
 import { refresh } from '@/monitor/worker'
 import { decide, exportReport, report, revisions } from '@/reports/revisions'
 import { loadRun, requireRun, save } from '@/results/runs'
-import { access } from '@/server/access'
+import { access, grantsFor } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
 import { transfer } from '@/server/transfer'
 import { schemas } from '@/server/validation'
@@ -44,7 +44,7 @@ function route<K extends Method>(
         name,
         parsed.data,
         __cursor,
-        (id) => access(id, actor),
+        async (id) => grantsFor((await access(id, actor)).review, actor),
         () => handler(actor, parsed.data as Input<K>),
       )
     } catch (e) {
@@ -86,7 +86,9 @@ export const handler = makeResolver<Bridge>({
     if (!run) return null
     // A cache miss can be filled by the owner after the results are on screen.
     const [history, brief, roster] = await Promise.all([
-      revisions(actor, p.review, p.run),
+      run.grants.includes('decisions')
+        ? revisions(actor, p.review, p.run)
+        : { reports: [], decisions: [] },
       run.owner && enabled() ? savedBrief(p.review, p.run).catch(() => undefined) : undefined,
       run.owner ? savedRoster(run.ready) : undefined,
     ])
@@ -101,7 +103,7 @@ export const handler = makeResolver<Bridge>({
   decide: route('decide', decide),
   report: route('report', report),
   export: route('export', exportReport),
-  invite: route('invite', (actor, p) => invite(p.review, actor, p.account, p.remove)),
+  invite: route('invite', (actor, p) => invite(p.review, actor, p.account, p.remove, p.grants)),
   remove: route('remove', (actor, p) => remove(p.review, actor)),
   chat: route('chat', async (actor, p) => {
     if (p.run) await requireRun(actor, { review: p.review, run: p.run })

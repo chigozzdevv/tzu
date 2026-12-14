@@ -1,5 +1,6 @@
 import { ArrowRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { evaluateMonths } from '@/engine/evaluation'
 import { changeLimit } from '@/engine/optimize'
 import { fits, restoreCoverage, scenariosFor, suggest } from '@/engine/options'
 import { replay } from '@/engine/replay'
@@ -427,7 +428,8 @@ export function Service({
           editable={canEdit}
           description={describe}
           provisional={(choice) =>
-            (choice === 'approve' ? proposal : offer).monthly.some((m) => m.passed === null)
+            evaluateMonths((choice === 'approve' ? proposal : offer).monthly).unresolved ||
+            !!session.staffing?.changed
           }
           record={record}
           activate={async (enrollment, follow) => {

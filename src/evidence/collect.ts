@@ -11,6 +11,7 @@ import { access, installation } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
 import type { Evidence } from '@/shared/invoke'
 import type { Configuration, Progress } from '@/shared/review'
+import { digest } from '@/storage/digest'
 import { verifyRule } from '@/storage/effective'
 import { day, getBlob, keyFor, putBlob } from '@/storage/records'
 
@@ -178,6 +179,7 @@ export async function collect(
   const from = state.settings.single ? monthAt(first.created, scope.zone) : scope.from
   const snapshot = {
     id: collection,
+    population: digest(state.issues.map((i) => i.id).sort()),
     cutoff: state.cutoff,
     zone: scope.zone,
     from,

@@ -9,7 +9,14 @@ import { keyFor, ttl } from '@/storage/records'
 
 type Check = { stamp: string; offset: number; names: Record<string, string> }
 type RequestState = { deadline: number; check?: Check }
-type Cursor = { binding: string; expires: number; check?: Check; part?: string; next?: string }
+type Cursor = {
+  permission?: string
+  binding: string
+  expires: number
+  check?: Check
+  part?: string
+  next?: string
+}
 const context = new AsyncLocalStorage<RequestState>()
 class Continue {
   constructor(readonly check: Check) {}
@@ -58,7 +65,9 @@ export async function transfer<T>(
     if (!state || state.expires <= Date.now()) expired()
     if (state.binding !== binding) denied()
     if (state.part) {
-      await authorize(review)
+      const permission = await authorize(review)
+      if (state.permission !== undefined && state.permission !== digest(permission ?? null))
+        denied()
       return { ok: false, code: 'part', message: '', part: state.part, cursor: state.next }
     }
   }
@@ -76,9 +85,10 @@ export async function transfer<T>(
         const encoded = gzipSync(json, { level: 3 }).toString('base64')
         let next: string | undefined
         const width = 180000
+        const permission = digest((await authorize(review)) ?? null)
         for (let i = Math.floor((encoded.length - 1) / width) * width; i >= width; i -= width)
           next = await save(
-            { part: encoded.slice(i, i + width), ...(next ? { next } : {}) },
+            { permission, part: encoded.slice(i, i + width), ...(next ? { next } : {}) },
             120000,
           )
         return { ok: false, code: 'part', message: '', part: encoded.slice(0, width), cursor: next }

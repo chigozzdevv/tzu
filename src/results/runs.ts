@@ -2,9 +2,10 @@ import { Queue } from '@forge/events'
 import { kvs } from '@forge/kvs'
 import { missingServices, servicesIn } from '@/engine/coverage'
 import { engineVersion } from '@/engine/replay'
+import { remember, searchPage } from '@/integrations/jira/search'
 import type { Job } from '@/jobs/replay'
 import { calculate } from '@/jobs/replay'
-import { access, verifyTickets } from '@/server/access'
+import { access, grantsFor, verifyTickets } from '@/server/access'
 import { denied, expired, ReviewError } from '@/server/errors'
 import type { Evidence, Input, Ready } from '@/shared/invoke'
 import type { Analysis } from '@/shared/review'
@@ -60,8 +61,11 @@ export async function loadRun(
   { review, run }: Input<'result'>,
   write = false,
   costs = false,
+  fresh = false,
 ) {
   const membership = await access(review, actor, write)
+  const grants = grantsFor(membership.review, actor)
+  if (!grants.includes('evidence')) denied()
   const marker = await kvs.get<{ expires: number }>(keyFor(review, `run:${run}`))
   if (!marker) return null
   if (marker.expires <= Date.now()) expired()
@@ -73,12 +77,35 @@ export async function loadRun(
     data.analysis.snapshot.tickets,
     data.analysis.settings.scope.serviceField === 'requestType',
     owner && costs && !data.analysis.settings.single,
+    fresh,
   )
+  if (fresh && data.analysis.snapshot.population) {
+    const { snapshot, settings } = data.analysis
+    const ids = new Set<string>(),
+      tokens = new Set<string>()
+    let cursor: string | undefined
+    do {
+      const page = await searchPage(settings, snapshot.cutoff, cursor)
+      for (const issue of page.issues) ids.add(issue.id)
+      cursor = page.next
+      remember(tokens, cursor)
+    } while (cursor)
+    if (digest([...ids].sort()) !== snapshot.population)
+      throw new ReviewError(
+        'The Jira request list changed. Review again before committing terms.',
+        'changed',
+      )
+  }
   if (!owner) {
     data.analysis.settings.scope.support = []
     data.analysis.settings.scope.bots = []
+    data.analysis.settings.assumption = 'Owner-confirmed scope'
+    if (!grants.includes('finance')) {
+      for (const terms of [...data.analysis.scenarios, ...data.results.map((row) => row.terms)])
+        delete terms.staffing
+    }
   }
-  return { ready: data, owner, staffing }
+  return { ready: data, owner, staffing, grants }
 }
 export async function requireRun(actor: string, ids: Input<'result'>, write = false) {
   const run = await loadRun(actor, ids, write)

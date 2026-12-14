@@ -4,10 +4,10 @@ import { enabled } from '@/agent/model'
 import { getPage } from '@/integrations/confluence/page'
 import { planFor, statusFor, tracking } from '@/monitor/store'
 import { registerPeople } from '@/privacy/cleanup'
-import { access, checkMember, installation } from '@/server/access'
+import { access, checkMember, grantsFor, installation } from '@/server/access'
 import { ReviewError } from '@/server/errors'
 import type { IndexItem, Output } from '@/shared/invoke'
-import type { Intake, Review, ReviewData, Source } from '@/shared/review'
+import type { Intake, ReaderAccess, Review, ReviewData, Source } from '@/shared/review'
 import { digest } from '@/storage/digest'
 import { activeRules } from '@/storage/effective'
 import { createOnce, day, keyFor, list, putBlob, ttl } from '@/storage/records'
@@ -96,12 +96,14 @@ async function visibleRuns(id: string) {
 }
 export async function open(id: string, actor: string): Promise<ReviewData> {
   const { review, source, changed } = await access(id, actor, false, true)
-  const { owner, viewers: _, created: __, ...ref } = review
-  const history = changed ? [] : await visibleRuns(id)
+  const { owner, viewers: _, created: __, permissions: ___, ...ref } = review
+  const grants = grantsFor(review, actor)
+  const history = changed || !grants.includes('evidence') ? [] : await visibleRuns(id)
   return {
     source,
     ...installation(),
     review: ref,
+    grants,
     ai: enabled() && owner === actor,
     canEdit: owner === actor,
     ...(!changed && owner === actor
@@ -115,13 +117,32 @@ export async function open(id: string, actor: string): Promise<ReviewData> {
     decisions: [],
   }
 }
-export async function invite(id: string, actor: string, account: string, remove: boolean) {
+export async function invite(
+  id: string,
+  actor: string,
+  account: string,
+  remove: boolean,
+  grants: ReaderAccess[] = ['contract', 'evidence'],
+) {
   const { review } = await access(id, actor, true)
   const viewers = review.viewers.filter((v) => v !== account)
-  if (!remove && account !== actor) viewers.push(account)
+  const permissions = (review.permissions ?? []).filter((p) => p.account !== account)
+  if (!remove && account !== actor) {
+    if (
+      !grants.includes('contract') ||
+      (!grants.includes('evidence') && grants.some((x) => x !== 'contract'))
+    )
+      throw new ReviewError('Select contract and evidence access first.')
+    viewers.push(account)
+    permissions.push({ account, grants })
+  }
   if (!remove) await registerPeople(id, [account], review.expires)
   if (viewers.length > 10) throw new ReviewError('A review can have up to ten invited readers.')
-  await kvs.set(keyFor(id, 'info'), { ...review, viewers }, { ttl: ttl(review.expires) })
+  await kvs.set(
+    keyFor(id, 'info'),
+    { ...review, viewers, permissions },
+    { ttl: ttl(review.expires) },
+  )
   return { saved: true }
 }
 export async function remove(id: string, actor: string) {

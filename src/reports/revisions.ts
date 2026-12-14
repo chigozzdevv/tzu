@@ -1,5 +1,6 @@
 import { kvs } from '@forge/kvs'
 import { reportNote } from '@/agent/analysis'
+import { evaluateMonths } from '@/engine/evaluation'
 import { baseline, reportForecast } from '@/jobs/forecast'
 import { activity, enrollRun, tracking, validateEnrollment } from '@/monitor/store'
 import { forecastSection } from '@/reports/model'
@@ -10,6 +11,7 @@ import type { Input } from '@/shared/invoke'
 import type { Decision, Report } from '@/shared/review'
 import { digest } from '@/storage/digest'
 import { activate } from '@/storage/effective'
+import { preserve } from '@/storage/preserve'
 import { claim, keyFor, list } from '@/storage/records'
 
 type Stored<T> = T & { expires: number; actor: string }
@@ -17,7 +19,7 @@ type Stored<T> = T & { expires: number; actor: string }
 export async function decide(actor: string, input: Input<'decide'>) {
   const { review, run, revision, selected, reason, status } = input
   if (input.follow && (!input.enrollment?.policy.enabled || status !== 'active')) denied()
-  const session = await loadRun(actor, input, true, !!input.follow)
+  const session = await loadRun(actor, input, true, !!input.follow, status !== 'defer')
   if (!session) expired()
   const { ready: data, staffing } = session
   if (input.follow && (staffing?.changed || data.analysis.snapshot.tickets.some((t) => !t.updated)))
@@ -28,10 +30,7 @@ export async function decide(actor: string, input: Input<'decide'>) {
     if (status !== 'active' || data.analysis.settings.single) denied()
     validateEnrollment(input.enrollment, data.analysis.snapshot.zone)
   }
-  if (
-    (status === 'active' || status === 'approve') &&
-    chosen.monthly.some((m) => m.passed === null)
-  )
+  if ((status === 'active' || status === 'approve') && evaluateMonths(chosen.monthly).unresolved)
     throw new ReviewError('Resolve open months and evidence gaps before approval.')
   const earlier = revision
     ? await kvs.get<Stored<Decision>>(keyFor(review, `decision:${run}:${revision}`))
@@ -57,8 +56,10 @@ export async function decide(actor: string, input: Input<'decide'>) {
   async function finish(row: Stored<Decision>) {
     if (input.enrollment) await enrollRun(actor, data.analysis, row, input.enrollment, seed)
     const expires = input.enrollment ? (await tracking(review))?.expires : undefined
+    const until = expires ?? data.analysis.source.expires
+    if (row.status !== 'defer' && until > data.expires) await preserve(data, row, until)
     await activate(data.analysis, row, expires)
-    await activity(review, data.expires, {
+    await activity(review, row.status === 'defer' ? data.expires : Math.max(data.expires, until), {
       latest: run,
       ...(row.status === 'active' ? {} : { decision: row.status }),
     })

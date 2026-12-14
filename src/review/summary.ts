@@ -1,3 +1,4 @@
+import { evaluateMonths } from '@/engine/evaluation'
 import { restoreCoverage } from '@/engine/options'
 import { replay } from '@/engine/replay'
 import type { Run, Snapshot, Tally, Terms } from '@/engine/types'
@@ -81,9 +82,9 @@ export function recommendation(
   selected?: string,
 ) {
   const { terms } = proposal
-  const candidates = proposal.monthly.filter((m) =>
-    selected ? m.month === selected : volume(m) > 0,
-  )
+  const candidates = selected
+    ? proposal.monthly.filter((m) => m.month === selected)
+    : evaluateMonths(proposal.monthly).tested
   const monthly = candidates.length ? candidates : proposal.monthly
   const held = restoreCoverage(terms, baseline)
   const changedMeasure = baseline && baseline.metric !== terms.metric
@@ -91,10 +92,8 @@ export function recommendation(
     (l) => l.minutes === null && held.limits.find((x) => l.service === x.service)?.minutes,
   )
   const lead = monthly.length > 1
-  const firstGap =
-    monthly.find((m) => m.passed === null && (m.covered || m.scope)) ??
-    monthly.find((m) => m.passed === null)
-  const fail = monthly.find((m) => m.passed === false)
+  const { gap, failed: fail } = evaluateMonths(monthly)
+  const firstGap = gap ?? (monthly.every((m) => m.passed === null) ? monthly[0] : undefined)
   const target = goal(terms.target)
   const subject = terms.metric ? 'resolution' : 'reply'
   if (firstGap) {

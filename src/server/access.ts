@@ -6,7 +6,7 @@ import { staffingScan } from '@/integrations/jira/staffing'
 import { comments, request } from '@/integrations/jsm/request'
 import { denied, expired, ReviewError } from '@/server/errors'
 import { checkPages } from '@/server/transfer'
-import type { Review } from '@/shared/review'
+import type { ReaderAccess, Review } from '@/shared/review'
 import type { JiraStaffing } from '@/shared/staffing'
 import { keyFor } from '@/storage/records'
 import { reviewSource } from '@/storage/source'
@@ -36,7 +36,17 @@ export async function access(id: string, actor: string, write = false, allowChan
     )
   return { review, source, changed }
 }
-export async function verifyTickets(tickets: Ticket[], requestTypes = false, costs = false) {
+export function grantsFor(review: Review, actor: string): ReaderAccess[] {
+  if (actor === review.owner) return ['contract', 'evidence', 'decisions', 'finance']
+  if (!review.viewers.includes(actor)) denied()
+  return review.permissions?.find((x) => x.account === actor)?.grants ?? ['contract', 'evidence']
+}
+export async function verifyTickets(
+  tickets: Ticket[],
+  requestTypes = false,
+  costs = false,
+  fresh = false,
+) {
   if (!installation().jira) denied()
   const labels = await checkPages(tickets, async (t, names) => {
     const live = await request(t.id)
@@ -67,13 +77,26 @@ export async function verifyTickets(tickets: Ticket[], requestTypes = false, cos
   const scan = costs ? await staffingScan(tickets) : undefined
   let estimates: JiraStaffing | undefined
   try {
-    await verifyIssues(ids, scan)
+    const verified = await verifyIssues(ids, scan)
     estimates = scan?.result()
+    const changed = tickets.some((t) => !t.updated || verified.get(t.id) !== t.updated)
+    if (changed && fresh)
+      throw new ReviewError(
+        'Jira evidence changed. Review again before committing terms.',
+        'changed',
+      )
+    if (changed && costs)
+      estimates = { values: {}, conflicts: [], changed: true, unavailable: true }
   } catch (error) {
     if (!scan || !(error instanceof ReviewError) || error.code !== 'invalid') throw error
     // An optional field can be unavailable. Always verify all IDs before returning.
     const updates = await verifyIssues(ids)
-    const changed = tickets.some((t) => t.updated && updates.get(t.id) !== t.updated)
+    const changed = tickets.some((t) => !t.updated || updates.get(t.id) !== t.updated)
+    if (changed && fresh)
+      throw new ReviewError(
+        'Jira evidence changed. Review again before committing terms.',
+        'changed',
+      )
     estimates = { values: {}, conflicts: [], unavailable: true, ...(changed && { changed }) }
   }
   if (requestTypes)

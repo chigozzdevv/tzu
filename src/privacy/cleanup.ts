@@ -8,6 +8,8 @@ type Person = { accountId: string; updatedAt: string; review: string; expires: n
 export async function registerPeople(review: string, accounts: string[], expires: number) {
   for (const accountId of new Set(accounts)) {
     const key = `person:${digest(accountId)}:${review}`
+    const prior = await kvs.get<Person>(key)
+    if (prior && prior.expires >= expires) continue
     await kvs.set(
       key,
       { accountId, review, expires, updatedAt: new Date().toISOString() },

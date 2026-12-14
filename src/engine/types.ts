@@ -13,6 +13,7 @@ export type Ticket = {
   uncertainCustomer?: boolean
 }
 export type Snapshot = {
+  population?: string
   id: string
   zone: string
   from: string

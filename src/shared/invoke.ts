@@ -20,6 +20,7 @@ import type {
   Discovery,
   Intake,
   Progress,
+  ReaderAccess,
   Report,
   ReportSettings,
   ReviewData,
@@ -113,7 +114,12 @@ export type Api = {
     operation: string
   }) => Report
   export: (input: { review: string; report: string }) => { report: Report; ready: Ready }
-  invite: (input: { review: string; account: string; remove: boolean }) => { saved: boolean }
+  invite: (input: {
+    review: string
+    account: string
+    remove: boolean
+    grants?: ReaderAccess[]
+  }) => { saved: boolean }
   chat: (input: { review: string; prompt: string; run?: string }) => Suggestion
   remove: (input: { review: string }) => { removed: boolean }
 }

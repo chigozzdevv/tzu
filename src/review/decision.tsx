@@ -155,6 +155,10 @@ export function Decision({
             />
           </label>
         </div>
+        <small>
+          The approved evidence, decision and saved reports stay with the active terms through this
+          date.
+        </small>
         {canFollow && initial?.notify && (
           <div>
             <Switch label="Track forecast accuracy" checked={follow} onChange={track} />
@@ -258,7 +262,7 @@ export function Decision({
         </div>
       )}
       {provisional && !defer && !watch && (
-        <p>Resolve incomplete months before approval or activation.</p>
+        <p>Refresh changed evidence and resolve incomplete months before approval or activation.</p>
       )}
       {error && <p role="alert">{error}</p>}
       {editing && editable ? (

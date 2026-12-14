@@ -1,3 +1,4 @@
+import { evaluateMonths } from '@/engine/evaluation'
 import { replay } from '@/engine/replay'
 import type { Snapshot, Terms } from '@/engine/types'
 
@@ -28,8 +29,10 @@ export function optimize(
     .map((minutes) => {
       const terms = changeLimit(base, service, minutes)
       const { monthly } = replay(snapshot, terms)
-      const worst = monthly.reduce((a, b) => ((b.rate ?? -1) < (a.rate ?? -1) ? b : a))
-      const violations = monthly
+      const { tested } = evaluateMonths(monthly)
+      const included = tested.length ? tested : monthly
+      const worst = included.reduce((a, b) => ((b.rate ?? -1) < (a.rate ?? -1) ? b : a))
+      const violations = included
         .filter((m) => m.passed !== true || m.covered < minimum)
         .map((m) => m.month)
       return {

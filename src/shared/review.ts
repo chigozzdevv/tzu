@@ -42,7 +42,9 @@ export type RecordRef = {
   digest: string
   expires: number
 }
+export type ReaderAccess = 'contract' | 'evidence' | 'finance' | 'decisions'
 export type Review = RecordRef & {
+  permissions?: { account: string; grants: ReaderAccess[] }[]
   direct?: boolean
   owner: string
   created: number
@@ -93,6 +95,7 @@ export type Report = {
   revision: number
 }
 export type ReviewData = {
+  grants?: ReaderAccess[]
   ai?: boolean
   watch?: Watch
   plan?: PlanRecord

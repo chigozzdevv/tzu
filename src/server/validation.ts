@@ -185,7 +185,16 @@ export const schemas = {
     operation: id,
   }),
   export: z.strictObject({ ...ref, report: id }),
-  invite: z.strictObject({ ...ref, account, remove: z.boolean() }),
+  invite: z.strictObject({
+    ...ref,
+    account,
+    remove: z.boolean(),
+    grants: z
+      .array(z.enum(['contract', 'evidence', 'finance', 'decisions']))
+      .min(1)
+      .max(4)
+      .optional(),
+  }),
   chat: z.strictObject({ ...ref, prompt: z.string().trim().min(1).max(500), run: id.optional() }),
   remove: z.strictObject(ref),
 } satisfies { [K in Method]: z.ZodType<Input<K>> }

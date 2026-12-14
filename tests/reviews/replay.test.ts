@@ -996,6 +996,7 @@ it('rechecks access on each compressed response fragment and rejects cursor reus
     transfer(actor, 'result', input, cursor, authorize, execute)
   let fragment = await read()
   if (fragment.ok || !fragment.cursor) throw Error('Large result missing cursor')
+  const originalCursor = fragment.cursor
   await expect(read(fragment.cursor, 'other')).rejects.toThrow()
   const parts: string[] = []
   while (!fragment.ok && fragment.code === 'part' && fragment.part) {
@@ -1003,7 +1004,9 @@ it('rechecks access on each compressed response fragment and rejects cursor reus
     if (!fragment.cursor) break
     fragment = await read(fragment.cursor)
   }
-  expect(authorize).toHaveBeenCalledTimes(parts.length - 1)
+  expect(authorize).toHaveBeenCalledTimes(parts.length)
+  authorize.mockResolvedValueOnce(false)
+  await expect(read(originalCursor)).rejects.toThrow()
   expect(execute).toHaveBeenCalledTimes(1)
   expect(JSON.parse(gunzipSync(Buffer.from(parts.join(''), 'base64')).toString())).toEqual(data)
 })
@@ -1211,3 +1214,113 @@ it('stops at ten dollars when every request consumes its entire reservation', as
   expect(chat).toHaveBeenCalledTimes(100)
   expect(db.get(budgetHead)).toMatchObject({ used: 10_000_000 })
 })
+
+const staffPlan = { pool: 'Desk', currency: 'USD', hourly: 30, hours: 40, capacity: 60, base: 9000 }
+const confirmed = {
+  label: 'Proposal',
+  limits: [{ service: 'Core', minutes: 180 }],
+  target: 9500,
+  staffing: staffPlan,
+}
+async function savedTerms(scope = settings.scope, terms = confirmed, actor = 'owner') {
+  const { review } = await ok('create', { page: '42', version: 1 }, actor)
+  const { snapshot } = await ok('start', { review, settings: { ...settings, scope } }, actor)
+  if (!snapshot) throw Error('No history')
+  const { id: run } = await ok('save', { review, snapshot: snapshot.id, scenarios: [terms] }, actor)
+  const args = {
+    review,
+    run,
+    selected: 0,
+    reason: 'Internal margin note',
+    status: 'approve' as const,
+    revision: 0,
+  }
+  return { review, run, snapshot, args }
+}
+async function fixedDate(cb: (change: (date: string) => void) => Promise<void>) {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  try {
+    vi.setSystemTime(Date.parse('2026-12-14T12:00Z'))
+    await cb((s) => vi.setSystemTime(Date.parse(s)))
+  } finally {
+    vi.useRealTimers()
+  }
+}
+const activateTerms = (args: Input<'decide'>, actor = 'owner') =>
+  ok(
+    'decide',
+    {
+      ...args,
+      revision: 1,
+      status: 'active',
+      enrollment: { policy: defaultPolicy(true), until: '2027-10-01' },
+    },
+    actor,
+  )
+it('distinguishes closed months without requests from incomplete evidence', () =>
+  fixedDate(async () => {
+    const { args, review, run } = await savedTerms({ ...settings.scope, from: '2026-10' })
+    expect((await ok('result', { review, run }))?.results[0]?.monthly.map((m) => m.passed)).toEqual(
+      [null, true],
+    )
+    expect((await ok('decide', args)).status).toBe('approve')
+    const open = await savedTerms({ ...settings.scope, through: '2026-12' })
+    expect((await invoke('decide', open.args)).ok).toBe(false)
+  }))
+it('rechecks the full Jira set and versions for approval and activation without forecast tracking', () =>
+  fixedDate(async () => {
+    const { args } = await savedTerms()
+    flags.count = 2
+    await expect(ok('decide', args)).rejects.toThrow('request list changed')
+    flags.count = 1
+    flags.updated = 'changed'
+    await expect(ok('decide', args)).rejects.toThrow('evidence changed')
+    flags.updated = 'stable'
+    await ok('decide', args)
+    flags.updated = 'changed again'
+    await expect(activateTerms(args)).rejects.toThrow('evidence changed')
+  }))
+it('enforces granular grants on both saved scenarios and replay results', () =>
+  fixedDate(async () => {
+    const { review, run, args } = await savedTerms()
+    await ok('decide', args)
+    const invite = { review, account: 'reader', remove: false }
+    await ok('invite', invite)
+    const read = () => ok('result', { review, run }, 'reader')
+    const state = await read()
+    expect(state?.analysis.scenarios[0]?.staffing).toBeUndefined()
+    expect(state?.results[0]?.terms.staffing).toBeUndefined()
+    expect(state?.decisions).toEqual([])
+    expect(
+      JSON.stringify(await simulate({ review_id: review, run_id: run }, { accountId: 'reader' })),
+    ).not.toContain('estimatedMonthlyCost')
+    await ok('invite', { ...invite, grants: ['contract', 'evidence', 'finance'] })
+    expect((await read())?.results[0]?.terms.staffing).toEqual(staffPlan)
+    await ok('invite', { ...invite, grants: ['contract', 'evidence', 'decisions'] })
+    expect((await read())?.decisions[0]?.reason).toBe(args.reason)
+    expect((await read())?.results[0]?.terms.staffing).toBeUndefined()
+    await ok('invite', { ...invite, grants: ['contract'] })
+    expect((await ok('open', { review }, 'reader')).runs).toEqual([])
+    await expect(read()).rejects.toThrow('Access')
+  }))
+it('retains signed decisions and exportable reports after the short replay lifetime with access rechecks', () =>
+  fixedDate(async (change) => {
+    const { review, run, args } = await savedTerms()
+    const doc = await ok('report', {
+      review,
+      run,
+      operation: '0123456789abcdef01234567',
+      settings: { audience: 'Executive', detailed: false, charts: true, evidence: false },
+    })
+    await ok('decide', args)
+    await activateTerms(args)
+    change('2027-02-16T12:00Z')
+    expect((await ok('open', { review })).runs).toContain(run)
+    expect((await ok('result', { review, run }))?.decisions.map((d) => d.status)).toEqual([
+      'approve',
+      'active',
+    ])
+    expect((await ok('export', { review, report: doc.id })).report.id).toBe(doc.id)
+    flags.denied = true
+    expect((await invoke('export', { review, report: doc.id })).ok).toBe(false)
+  }))
