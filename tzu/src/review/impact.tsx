@@ -2,6 +2,7 @@ import { ArrowRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Run, Snapshot, Terms } from '@/engine/types'
 import { Budget, costCell } from '@/review/budget'
+import type { CostPlan } from '@/review/estimates'
 import type { Group } from '@/review/evidence'
 import { count, percent, selectedMonth, time, visibleRuns } from '@/review/summary'
 import { clockName, goal, metricName, period, serviceName } from '@/ui/format'
@@ -13,8 +14,16 @@ type TableProps = {
   month: string
   inspect?: Inspect
   hideCosts?: boolean
+  capacities?: CostPlan['capacities']
 }
-export function Comparison({ runs: all, month, inspect, hideCosts, snapshot }: TableProps) {
+export function Comparison({
+  runs: all,
+  month,
+  inspect,
+  hideCosts,
+  snapshot,
+  capacities,
+}: TableProps) {
   const runs = visibleRuns(all)
   const services = Array.from(new Set(runs.flatMap((r) => r.terms.limits.map((l) => l.service))))
   const groups = new Map<string, string[]>()
@@ -145,6 +154,31 @@ export function Comparison({ runs: all, month, inspect, hideCosts, snapshot }: T
             )
           })}
         </tr>
+        {capacities?.some(Boolean) && (
+          <tr>
+            <th>
+              Capacity<small>Per month</small>
+            </th>
+            {runs.map(({ terms }, i) => {
+              const balance = capacities[i]?.remaining
+              return (
+                <td
+                  key={terms.label}
+                  className={balance !== undefined && balance < 0 ? 'attention' : ''}
+                >
+                  {balance === undefined ? (
+                    '—'
+                  ) : (
+                    <>
+                      <strong>{Math.abs(balance)}h</strong>{' '}
+                      <small>{balance < 0 ? 'short' : 'available'}</small>
+                    </>
+                  )}
+                </td>
+              )
+            })}
+          </tr>
+        )}
         {costs && (
           <tr>
             <th>
@@ -168,9 +202,7 @@ export function Comparison({ runs: all, month, inspect, hideCosts, snapshot }: T
 export function Impact({
   snapshot,
   runs,
-  review,
-  locked,
-  fixedBaseline,
+  costs,
   lead,
   insight,
   manual,
@@ -182,9 +214,7 @@ export function Impact({
 }: {
   runs: Run[]
   snapshot: Snapshot
-  review: string
-  locked: boolean
-  fixedBaseline: boolean
+  costs: CostPlan
   insight?: ReactNode
   manual?: boolean
   lead: { title: string; detail: string }
@@ -194,6 +224,7 @@ export function Impact({
   edit: () => void
   update: (terms: Terms[]) => void
 }) {
+  const { locked } = costs
   const first = runs[0]
   if (!first) return null
   const proposal = runs.length - 2
@@ -213,16 +244,16 @@ export function Impact({
       </div>
       {lead.detail && <p className="takeaway">{lead.detail}</p>}
       {insight}
-      <Comparison snapshot={snapshot} runs={runs} month={month} inspect={inspect} />
+      <Comparison
+        snapshot={snapshot}
+        runs={costs.projected}
+        month={month}
+        inspect={inspect}
+        capacities={costs.capacities}
+      />
       {manual && <small className="scenario-note">Deadlines entered manually</small>}
       <div className="actions impact-actions">
-        <Budget
-          runs={runs}
-          update={update}
-          locked={locked}
-          fixedBaseline={fixedBaseline}
-          review={review}
-        />
+        <Budget plan={costs} update={update} />
         <button
           type="button"
           className="tc-primary"

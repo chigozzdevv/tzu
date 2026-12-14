@@ -37,7 +37,7 @@ Open the [empty dashboard](http://localhost:3001/) or the [populated workspace](
 | Two hours for Core, four for Integrations | 93/100 | 0 | Seven replies miss. |
 | Counteroffer, three hours for Core and four for Integrations | 95/100 | 0 | The rate meets the 95% target exactly. |
 
-Choose **Northwind renewal**. Open **Excluded** and switch the outcome to **Late**. Then decrease the Core deadline to two hours on **Counteroffer** and watch the rate drop to 93%. Restore it to three hours and save. The example uses fictional staffing figures. Real estimates require the team's own inputs.
+Choose **Northwind renewal**. Open **Excluded** and switch the outcome to **Late**. Then decrease the Core deadline to two hours on **Counteroffer** and watch the rate drop to 93%. Restore it to three hours and save. The example uses fictional staffing figures. In a connected review Tzu checks [staffing fields and team commitments](tzu/docs/install.md#costs-and-capacity) before asking for missing figures.
 
 ## Verify the build
 

@@ -71,9 +71,24 @@ A window covers 1–24 months. Collection follows all Jira search pages and veri
 
 ### Costs and capacity
 
-Choose **Estimate operating cost** on Impact. Supply currency, monthly base staffing cost, rate per extra hour and the extra hours each option would require. The estimate is the base plus the rate multiplied by those hours. Comparisons use matching currencies. Editing a deadline clears the affected estimate so an old price cannot silently carry forward. Save a counteroffer, decision or report to retain the revised scenarios.
+On **Impact**, Tzu checks saved estimates, the reviewed documents, and matching Jira requests. The owner sees a monthly estimate for each option with sufficient information. **Complete cost estimate** asks for missing or conflicting figures. Use **Edit figures** or **Edit assumptions** to correct a suggestion. **Apply estimate** uses the figures in this comparison. Save a counteroffer, decision or report to retain the scenarios.
 
-Under **Check shared capacity**, supply a team name and the monthly hours available for extra work. Tzu sums additional hours from other active service agreements on your dashboard with the same team name. It flags a shortfall against the proposed hours. This calculation covers the owner's recorded agreements and supplied estimates. It has no payroll, scheduling or organization-wide utilization feed.
+Tzu recognizes the following [Jira custom field names](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-fields/) and the same labels on separate lines in the reviewed text, including attached staffing plans. A text line can read `Cost per extra hour: USD 40`. Each number describes one monthly plan. Repeating a figure on multiple requests counts it once.
+
+| Field | Meaning |
+| --- | --- |
+| Staffing team | Team name used to match active commitments |
+| Staffing currency | Three-letter currency code, also accepted beside an amount |
+| Base monthly staffing cost | Monthly cost before extra hours |
+| Cost per extra hour | Additional cost for one hour of work |
+| Extra hours available per month | Capacity before subtracting other agreements |
+| Current extra hours per month | Hours above base staffing under current terms |
+| Proposal extra hours per month | Hours above base staffing under the proposal |
+| Counteroffer extra hours per month | Hours for an existing counteroffer with unchanged terms |
+
+For a mapped service review, Tzu reads only recognized [fields on the verified requests](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/), using the review owner's access. It skips requests with uncertain customer or service matches and skips figures on requests updated since the snapshot. The numeric Jira time-spent total provides historical context when available. A late reply, a billable price or logged work alone cannot establish overtime. Suggestions stay outside the saved replay until applied and saved. Single-request previews require manual figures.
+
+With a matching team name, Tzu can reuse consistent rates and monthly capacity from other active service agreements on the owner's dashboard. It subtracts their committed hours and then each option's extra hours. The capacity comparison can run without prices. Costs use the monthly base plus the extra hours multiplied by the hourly rate. Tzu compares costs in the same currency. Editing a counteroffer's deadline clears its previous hours. Cross-team comparisons, payroll imports and shift-based workload forecasts require separate data sources.
 
 ## Review a payment or delivery schedule
 

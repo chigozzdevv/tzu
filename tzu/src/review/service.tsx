@@ -7,6 +7,7 @@ import type { Run, Terms } from '@/engine/types'
 import { buildModel } from '@/reports/model'
 import { useBrief } from '@/review/assistant'
 import { Decision, type Selection } from '@/review/decision'
+import { costPlan } from '@/review/estimates'
 import { Evidence, type Group } from '@/review/evidence'
 import { Impact, type Inspect } from '@/review/impact'
 import { Offer } from '@/review/offer'
@@ -25,6 +26,7 @@ import {
 import { Tabs, useTabs } from '@/review/tabs'
 import { poolMembers } from '@/shared/portfolio'
 import type { Report, ReportSettings, ReviewData } from '@/shared/review'
+import { documentFigures } from '@/shared/staffing'
 import { useActivity } from '@/ui/activity'
 import { actionsFor, collectResult, reviewPath } from '@/ui/client'
 import { useDesk } from '@/ui/desk'
@@ -95,8 +97,29 @@ export function Service({
     () => recommendation(snapshot, proposal, baseline, month),
     [snapshot, proposal, baseline, month],
   )
+  const active = items.find((r) => r.id === review)?.watch ?? data.watch
+  const watch = active?.run === session.analysis.id ? active : undefined
+  const locked = !canEdit || !!watch
+  const costs = useMemo(
+    () =>
+      costPlan(
+        runs,
+        {
+          document:
+            !locked && !settings.single && !manual
+              ? documentFigures(source.passages)
+              : { values: {}, conflicts: [] },
+          jira: !locked && !manual ? session.staffing : undefined,
+          savedOffer: scenariosFor(session.analysis.scenarios).offer,
+        },
+        canEdit ? poolMembers(items, review) : [],
+        !!settings.effective,
+        locked,
+      ),
+    [runs, session, items, review, settings, manual, locked, source, canEdit],
+  )
   const staff = proposal.terms.staffing
-  const capacity = staff && availableHours(staff, poolMembers(items, review))
+  const capacity = staff && availableHours(staff, costs.peers)
   const lead =
     capacity && capacity.remaining < 0
       ? {
@@ -118,9 +141,6 @@ export function Service({
     go('Evidence')
   }
   const evidence = runs[focus.index] ?? proposal
-  const active = items.find((r) => r.id === review)?.watch ?? data.watch
-  const watch = active?.run === session.analysis.id ? active : undefined
-  const locked = !canEdit || !!watch
   const recorded = dirty ? undefined : session.decisions.at(-1)
   const initialChoice: Selection | undefined = recorded
     ? {
@@ -283,9 +303,7 @@ export function Service({
           }
           month={month}
           select={select}
-          review={review}
-          locked={locked}
-          fixedBaseline={!!settings.effective}
+          costs={costs}
           inspect={inspect}
           update={(values) =>
             update(values.map((value, i) => ({ ...value, label: terms[i]?.label ?? value.label })))

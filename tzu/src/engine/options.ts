@@ -75,10 +75,17 @@ export function costGap(a?: Staffing, b?: Staffing) {
   if (!a || !b || a.currency !== b.currency) return null
   return Math.round((monthlyCost(a) - monthlyCost(b)) * 100) / 100
 }
-export function availableHours(staff: Staffing, peering: { title: string; staff: Staffing }[]) {
+export function availableHours(
+  staff: Pick<Staffing, 'pool' | 'capacity' | 'hours'>,
+  peering: { title: string; staff: Staffing }[],
+) {
   const pool = staff.pool?.trim().toLowerCase()
   if (!pool || staff.capacity === undefined) return
   const others = peering.filter((p) => p.staff.pool?.trim().toLowerCase() === pool)
-  const committed = others.reduce((sum, p) => sum + p.staff.hours, 0)
-  return { others, committed, remaining: staff.capacity - committed - staff.hours }
+  const committed = Number(others.reduce((sum, p) => sum + p.staff.hours, 0).toFixed(2))
+  return {
+    others,
+    committed,
+    remaining: Number((staff.capacity - committed - staff.hours).toFixed(2)),
+  }
 }

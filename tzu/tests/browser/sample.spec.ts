@@ -164,7 +164,10 @@ test('use supplied staffing costs and flag teams already committed elsewhere', a
   await expect(costs.getByText(/10,400/)).toBeVisible()
   await expect(page.getByText(/1,200 less per month than the proposal/)).toBeVisible()
   await expect(page.getByText(/Support would need 20 more hours/)).toBeVisible()
-  await expect(page.getByText(/20h short.*Northwind support addendum/)).toBeVisible()
+  await expect(page.getByRole('row', { name: /Capacity/ })).toContainText('20h short')
+  await expect(
+    page.getByText(/40h per month allocated to Northwind support addendum/),
+  ).toBeVisible()
   await button(page, 'Edit counteroffer').click()
   await button(page, 'Save counteroffer').click()
   await page.getByRole('tab', { name: 'Impact' }).click()
