@@ -18,7 +18,7 @@ export type Inputs = {
   forecast?: Forecast
   savedOffer?: Terms
 }
-export type Team = { title: string; staff: Staffing }
+export type Team = { title: string; staff: Partial<Staffing> & Pick<Staffing, 'hours'> }
 export type Basis = {
   values: Figures
   sources: Partial<
@@ -175,6 +175,7 @@ export function costPlan(
     !(pending && basis.values.capacity !== undefined && !basis.values.pool) &&
     projected.every((r) => r.terms.staffing || (fixed && r.terms.label === 'Current'))
   return {
+    teamIssue: '',
     runs,
     projected,
     capacities,

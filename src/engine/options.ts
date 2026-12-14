@@ -2,6 +2,7 @@ import { evaluateMonths } from '@/engine/evaluation'
 import { firstReply } from '@/engine/first-reply'
 import { changeLimit } from '@/engine/optimize'
 import { replay } from '@/engine/replay'
+import { teamKey } from '@/engine/team'
 import type { Snapshot, Staffing, Terms, Ticket } from '@/engine/types'
 
 export function scenariosFor(scenarios: Terms[]) {
@@ -78,11 +79,11 @@ export function costGap(a?: Staffing, b?: Staffing) {
 }
 export function availableHours(
   staff: Pick<Staffing, 'pool' | 'capacity' | 'hours'>,
-  peering: { title: string; staff: Staffing }[],
+  peering: { title: string; staff: Pick<Staffing, 'pool' | 'hours'> }[],
 ) {
-  const pool = staff.pool?.trim().toLowerCase()
+  const pool = teamKey(staff.pool)
   if (!pool || staff.capacity === undefined) return
-  const others = peering.filter((p) => p.staff.pool?.trim().toLowerCase() === pool)
+  const others = peering.filter((p) => teamKey(p.staff.pool) === pool)
   const committed = Number(others.reduce((sum, p) => sum + p.staff.hours, 0).toFixed(2))
   return {
     others,

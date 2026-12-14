@@ -9,6 +9,7 @@ import { loadRun, requireRun } from '@/results/runs'
 import { denied, expired, ReviewError } from '@/server/errors'
 import type { Input } from '@/shared/invoke'
 import type { Decision, Report } from '@/shared/review'
+import { reserveTeam } from '@/storage/capacity'
 import { digest } from '@/storage/digest'
 import { activate } from '@/storage/effective'
 import { preserve } from '@/storage/preserve'
@@ -54,7 +55,14 @@ export async function decide(actor: string, input: Input<'decide'>) {
     ? await baseline(data, actor, staffing?.effort ?? [], selected, input.follow.id)
     : undefined
   async function finish(row: Stored<Decision>) {
-    if (input.enrollment) await enrollRun(actor, data.analysis, row, input.enrollment, seed)
+    if (input.enrollment) {
+      const expires = validateEnrollment(input.enrollment, data.analysis.snapshot.zone)
+      await reserveTeam(review, data.analysis.scenarios[row.selected]?.staffing, {
+        id: row.id,
+        expires,
+      })
+      await enrollRun(actor, data.analysis, row, input.enrollment, seed)
+    }
     const expires = input.enrollment ? (await tracking(review))?.expires : undefined
     const until = expires ?? data.analysis.source.expires
     if (row.status !== 'defer' && until > data.expires) await preserve(data, row, until)
@@ -69,6 +77,13 @@ export async function decide(actor: string, input: Input<'decide'>) {
   const existing = await kvs.get<Stored<Decision>>(key)
   if (existing?.id === id) {
     return finish(existing)
+  }
+  if (existing) throw new ReviewError('This revision already exists. Reopen the review.', 'changed')
+  if (status === 'approve' || status === 'active') {
+    const expires = input.enrollment
+      ? validateEnrollment(input.enrollment, data.analysis.snapshot.zone)
+      : undefined
+    await reserveTeam(review, chosen.terms.staffing, expires ? { id, expires } : undefined)
   }
   const next: Stored<Decision> = {
     id,

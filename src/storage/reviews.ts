@@ -167,6 +167,9 @@ export async function remove(id: string, actor: string) {
   await kvs.delete(keyFor(id, 'info'))
   await kvs.delete(actorKey(actor) + id)
   await kvs.delete('watch:' + id)
+  const existing = await tracking(id)
+  if (existing) await kvs.delete(keyFor(id, 'capacity:' + existing.watch.id))
+  await kvs.delete(keyFor(id, 'tracking'))
   await kvs.set(`erase:${id}`, { id })
   return { removed: true }
 }

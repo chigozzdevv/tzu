@@ -17,6 +17,7 @@ import { denied, ReviewError } from '@/server/errors'
 import { transfer } from '@/server/transfer'
 import { schemas } from '@/server/validation'
 import type { Bridge, Envelope, Input, Method, Output } from '@/shared/invoke'
+import { capacity } from '@/storage/capacity'
 import { create, intake, invite, open, remove, welcome } from '@/storage/reviews'
 
 function route<K extends Method>(
@@ -63,6 +64,7 @@ export const handler = makeResolver<Bridge>({
   forecast: route('forecast', forecast),
   projection: route('projection', projection),
   analyze: route('analyze', analyze),
+  capacity: route('capacity', capacity),
   welcome: route('welcome', (actor) => welcome(actor)),
   alerts: route('alerts', updatePolicy),
   readAlerts: route('readAlerts', readAlerts),

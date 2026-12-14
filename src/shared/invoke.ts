@@ -33,6 +33,7 @@ export type Ready = { analysis: Analysis; results: Run[]; expires: number }
 export type Saved = { id: string; ready: boolean }
 export type IndexItem = { id: string; page: string; version: number; created: number }
 export type Api = {
+  capacity: (input: { review: string; pool: string }) => import('@/engine/team').Load
   interpret: (input: { review: string; offset: number }) => PageReading
   match: (input: { review: string; snapshot: string }) => { mapping?: Mapping; problem?: string }
   forecast: (input: { review: string; run: string; plan: Schedule; offer?: Terms }) => {

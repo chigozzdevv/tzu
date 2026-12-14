@@ -26,6 +26,7 @@ import {
   volume,
 } from '@/review/summary'
 import { Tabs, useTabs } from '@/review/tabs'
+import { useCapacity } from '@/review/use-capacity'
 import { useForecast } from '@/review/use-forecast'
 import { poolMembers } from '@/shared/portfolio'
 import type { Report, ReportSettings, ReviewData } from '@/shared/review'
@@ -111,7 +112,7 @@ export function Service({
     noOffer ? undefined : offer.terms,
     !locked && !report && !client.local,
   )
-  const costs = useMemo(
+  const estimates = useMemo(
     () =>
       costPlan(
         runs,
@@ -130,6 +131,7 @@ export function Service({
       ),
     [runs, session, items, review, settings, manual, locked, source, canEdit, forecast.result],
   )
+  const costs = useCapacity(client, review, estimates, !!data.grants && canEdit && !client.local)
   const panel = (
     <ForecastPanel
       state={forecast}
@@ -140,8 +142,9 @@ export function Service({
   )
   const capacity = costs.capacities[index]
   const future = costs.basis.sources.proposal === 'Forecast' ? forecast.result : undefined
-  const lead =
-    capacity && capacity.remaining < 0
+  const lead = costs.teamIssue
+    ? { month: performance.month, title: 'Verify shared capacity', detail: costs.teamIssue }
+    : capacity && capacity.remaining < 0
       ? {
           month: performance.month,
           title: 'Hold off on signing',

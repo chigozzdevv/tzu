@@ -1,3 +1,4 @@
+import { teamKey } from '@/engine/team'
 import type { Effort } from '@/forecast/simulate'
 import type { Passage } from '@/shared/review'
 
@@ -24,7 +25,8 @@ export type JiraStaffing = Findings & {
   unavailable?: boolean
 }
 export const fields = Object.keys(labels) as Field[]
-export const teamKey = (s?: string) => s?.trim().toLowerCase()
+export { teamKey } from '@/engine/team'
+
 const aliases = new Map<string, Field>([
   ...fields.map((field): [string, Field] => [labels[field].toLowerCase(), field]),
   ['staffing team', 'pool'],

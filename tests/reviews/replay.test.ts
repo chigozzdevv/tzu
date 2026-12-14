@@ -1374,3 +1374,41 @@ it('keeps a private health alert visible when the source changes or access is lo
     await ok('readAlerts', { review, ids: [id] })
     expect((await ok('welcome', {})).recent[0]?.notices?.[0]?.read).toBe(true)
   }))
+
+it('reserves shared hours exactly once across owners regardless of document visibility', () =>
+  fixedDate(async () => {
+    const a = await savedTerms()
+    const b = await savedTerms(
+      settings.scope,
+      { ...confirmed, staffing: { ...staffPlan, pool: '  DESK ', hours: 30 } },
+      'second',
+    )
+    await ok('decide', a.args)
+    await ok('decide', b.args, 'second')
+    const trials = await Promise.allSettled([
+      activateTerms(a.args),
+      activateTerms(b.args, 'second'),
+    ])
+    expect(trials.filter((t) => t.status === 'fulfilled')).toHaveLength(1)
+    const first = trials[0]?.status === 'fulfilled'
+    const winner = first ? a : b
+    const owner = first ? 'owner' : 'second'
+    const loser = first ? b : a
+    const other = first ? 'second' : 'owner'
+    await activateTerms(winner.args, owner)
+    await expect(activateTerms(loser.args, other)).rejects.toThrow('short by 10')
+    const query = () => ok('capacity', { review: loser.review, pool: 'desk' }, other)
+    expect(await query()).toEqual({ pool: 'desk', committed: first ? 40 : 30, limit: 60 })
+    const doc = await ok(
+      'intake',
+      { documents: [{ title: 'Other', kind: 'text', text: 'First reply within 3 hours.' }] },
+      other,
+    )
+    flags.version++
+    const status = await ok('capacity', { review: doc.review, pool: 'Desk' }, other)
+    expect(status.committed).toBe(first ? 40 : 30)
+    flags.closed = true
+    expect(await ok('capacity', { review: doc.review, pool: 'Desk' }, other)).toEqual(status)
+    await ok('remove', { review: winner.review }, owner)
+    expect((await ok('capacity', { review: doc.review, pool: 'Desk' }, other)).committed).toBe(0)
+  }))

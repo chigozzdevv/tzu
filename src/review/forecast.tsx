@@ -22,7 +22,9 @@ function Outcomes({ result, costs }: { result: Forecast; costs: CostPlan }) {
         ? { amount: choice.hours * hourly, currency }
         : undefined
     const remaining =
-      choice && availableHours({ pool, capacity, hours: choice.hours }, costs.peers)?.remaining
+      choice && !costs.teamIssue
+        ? availableHours({ pool, capacity, hours: choice.hours }, costs.peers)?.remaining
+        : undefined
     return { ...row, choice, price, remaining }
   })
   const proposal = options.find((row) => row.label === 'Proposal')?.price

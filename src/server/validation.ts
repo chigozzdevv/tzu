@@ -45,14 +45,16 @@ const settings = z.strictObject({
 })
 export const date = z.iso.date()
 const amount = z.number().min(0).max(1e10)
-export const staffing = z.strictObject({
-  currency: z.string().regex(/^[A-Z]{3}$/),
-  base: amount,
-  hourly: amount,
-  hours: amount,
-  pool: label.optional(),
-  capacity: amount.optional(),
-})
+export const staffing = z
+  .strictObject({
+    currency: z.string().regex(/^[A-Z]{3}$/),
+    base: amount,
+    hourly: amount,
+    hours: amount,
+    pool: label.optional(),
+    capacity: amount.optional(),
+  })
+  .refine((s) => s.capacity === undefined || !!s.pool)
 export const scenario = z
   .strictObject({
     label,
@@ -119,6 +121,7 @@ export const schemas = {
   forecast: z.strictObject({ ...run, plan: roster, offer: scenario.optional() }),
   projection: z.strictObject({ ...run, id }),
   analyze: z.strictObject(run),
+  capacity: z.strictObject({ ...ref, pool: label }),
   welcome: z.strictObject({}),
   alerts: z.strictObject({ ...ref, watch: id, policy }),
   readAlerts: z.strictObject({ ...ref, ids: z.array(id).min(1).max(100) }),
