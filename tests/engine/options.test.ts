@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { availableHours, costGap, monthlyCost, restoreCoverage, suggest } from '@/engine/options'
 import { replay } from '@/engine/replay'
 import { dueAt } from '@/engine/schedule'
+import { sameTerms } from '@/review/summary'
 import { current, draft, sample } from '@/samples/renewal'
 
 it('restores lost coverage before searching for qualifying terms', () => {
@@ -106,4 +107,12 @@ it('combines service deadlines while preserving coverage and clearing stale pric
   expect(best?.limits.map((l) => l.minutes)).toEqual([90, 90])
   expect(best?.staffing).toBeUndefined()
   expect(best && replay(snapshot, best).monthly[0]).toMatchObject({ covered: 2, passed: true })
+})
+
+it('compares recorded calendars regardless of key or holiday order', () => {
+  const a = { ...draft, calendar: { start: 9, end: 17, holidays: ['2026-10-02', '2026-11-11'] } }
+  const b = { ...draft, calendar: { end: 17, start: 9, holidays: ['2026-11-11', '2026-10-02'] } }
+  expect(sameTerms(a, b)).toBe(true)
+  b.calendar.end = 16
+  expect(sameTerms(a, b)).toBe(false)
 })

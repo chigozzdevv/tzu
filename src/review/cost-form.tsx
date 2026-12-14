@@ -75,7 +75,13 @@ export function CostForm({
   const [team, pick] = useState(plan.basis.values.pool ?? '')
   const [all, showAll] = useState(edit)
   const [error, warn] = useState('')
-  const [imported, select] = useState<ReturnType<typeof measures>>()
+  const [imported, select] = useState<
+    NonNullable<ReturnType<typeof measures>> & { prior: string }
+  >()
+  function clearImport() {
+    if (imported) pick(imported.prior)
+    select(undefined)
+  }
   const connection = inputs.connection
   const month = connection ? monthAt(Date.now(), connection.zone) : ''
   const basis = estimates(runs, fixed, inputs, peers, team)
@@ -160,12 +166,7 @@ export function CostForm({
   return (
     <>
       {connection && (
-        <Operations
-          key={connection.review}
-          {...connection}
-          team={team}
-          clear={() => select(undefined)}
-        >
+        <Operations key={connection.review} {...connection} team={team} clear={clearImport}>
           {(feed) => {
             const figures = measures(feed, shiftMonth(month, -1), team, values.currency)
             if (!figures) return <small>Choose the connected team to use these figures.</small>
@@ -192,7 +193,7 @@ export function CostForm({
                 <button
                   type="button"
                   onClick={() => {
-                    select(figures)
+                    select({ ...figures, prior: imported?.prior ?? team })
                     pick(feed.team)
                     showAll(true)
                   }}
@@ -209,7 +210,7 @@ export function CostForm({
           Imported {imported.cost !== undefined && 'Gusto payroll'}
           {imported.cost !== undefined && imported.capacity !== undefined && ' and '}
           {imported.capacity !== undefined && 'Deputy shifts'}. Review before applying.{' '}
-          <button className="tc-link" type="button" onClick={() => select(undefined)}>
+          <button className="tc-link" type="button" onClick={clearImport}>
             Undo
           </button>
         </small>
