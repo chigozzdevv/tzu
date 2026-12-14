@@ -8,6 +8,7 @@ type Desk = {
   items: Entry[]
   reload: () => void
   back: () => void
+  saved: (next: string) => void
   path: string
   tabs: Map<string, string>
 }

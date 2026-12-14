@@ -62,6 +62,9 @@ export async function collectOne(
         ? { resolved: Date.parse(fields.resolutiondate) }
         : {}),
     service,
+    ...(scope.serviceField === 'requestType' && service && item.requestType?.name
+      ? { serviceName: item.requestType.name }
+      : {}),
     events,
     complete: complete && raw.length > 0,
     uncertainCustomer: customer === null,

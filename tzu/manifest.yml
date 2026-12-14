@@ -69,7 +69,7 @@ modules:
     - key: tzu-negotiator
       name: Tzu Contracts
       icon: resource:brand;tzu-icon.svg
-      description: Explain first-reply coverage and prepare a private negotiation brief.
+      description: Check reply or resolution targets, compare costs and prepare a private negotiation brief.
       prompt: resource:agent-files;prompt.txt
       actions: [ read_contract, gather_context, simulate, optimize, generate_report ]
   action:
@@ -120,7 +120,7 @@ modules:
       name: Find a counteroffer
       function: fn-optimize
       actionVerb: GET
-      description: Find the shortest qualifying tested first reply for one covered service.
+      description: Test deadlines for one service while preserving current coverage.
       inputs:
         review_id:
           title: review id

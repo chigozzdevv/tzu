@@ -22,23 +22,32 @@ const index = (r: Review): IndexItem => ({
 })
 
 export async function welcome(actor: string) {
-  const recent: Output<'welcome'>['recent'] = []
-  const entries = await list<IndexItem>(actorKey(actor))
-  for (const item of entries.sort((a, b) => b.created - a.created)) {
+  type Entry = Output<'welcome'>['recent'][number]
+  async function entry(item: IndexItem): Promise<Entry | undefined> {
     const review = await kvs.get<Review>(keyFor(item.id, 'info'))
-    if (review?.owner !== actor || review.expires <= Date.now()) continue
+    if (review?.owner !== actor || review.expires <= Date.now()) return
+    let current: Source
     try {
-      const current = await reviewSource(review)
-      const changed = review.digest !== current.digest || review.version !== current.version
-      recent.push({
-        ...(!changed ? await statusFor(item.id) : {}),
-        ...item,
-        title: current.title,
-        changed,
-      })
+      current = await reviewSource(review)
     } catch {
-      /* No title or identifier if the source cannot be verified. */
+      return // Do not return an ID or title when source access cannot be verified.
     }
+    const changed = review.digest !== current.digest || review.version !== current.version
+    const row = { ...item, title: current.title, changed }
+    if (changed) return row
+    const state = await statusFor(item.id)
+    if (!state.watch && !state.latest && !state.plan) {
+      // Runs saved before dashboard activity records were introduced.
+      const [latest] = await visibleRuns(item.id)
+      if (latest) state.latest = latest
+    }
+    return { ...row, ...state }
+  }
+  const recent: Entry[] = []
+  const entries = (await list<IndexItem>(actorKey(actor))).sort((a, b) => b.created - a.created)
+  for (let i = 0; i < entries.length; i += 4) {
+    const rows = await Promise.all(entries.slice(i, i + 4).map(entry))
+    for (const row of rows) if (row) recent.push(row)
   }
   return { ...installation(), recent }
 }
@@ -80,12 +89,16 @@ async function storeReview(
   await kvs.set(actorKey(actor) + id, index(review), { ttl: ttl(review.expires) })
   return { review: id, installation: installation().installation }
 }
+async function visibleRuns(id: string) {
+  const records = await list<{ id: string; created: number; expires: number }>(keyFor(id, 'run:'))
+  return records
+    .filter((r) => r.expires > Date.now())
+    .sort((a, b) => b.created - a.created)
+    .map((r) => r.id)
+}
 export async function open(id: string, actor: string): Promise<ReviewData> {
   const { review, source, changed } = await access(id, actor, false, true)
   const { owner, viewers: _, created: __, ...ref } = review
-  const records = changed
-    ? []
-    : await list<{ id: string; created: number; expires: number }>(keyFor(id, 'run:'))
   return {
     source,
     ...installation(),
@@ -96,10 +109,7 @@ export async function open(id: string, actor: string): Promise<ReviewData> {
       : {}),
     changed,
     rules: !changed && owner === actor ? await activeRules(id) : [],
-    runs: records
-      .filter((r) => r.expires > Date.now())
-      .sort((a, b) => b.created - a.created)
-      .map((r) => r.id),
+    runs: changed ? [] : await visibleRuns(id),
     reports: [],
     decisions: [],
   }

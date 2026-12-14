@@ -1,10 +1,15 @@
 import { RotateCcw } from 'lucide-react'
 import { changeLimit } from '@/engine/optimize'
-import type { Terms } from '@/engine/types'
-import { clockName, duration, goal } from '@/ui/format'
+import type { Snapshot, Terms } from '@/engine/types'
+import { clockName, duration, goal, serviceName } from '@/ui/format'
 
-type Props = { value: Terms; onEdit?: (terms: Terms) => void; reset?: () => void }
-export function TermCard({ value, onEdit, reset }: Props) {
+type Props = {
+  value: Terms
+  snapshot?: Snapshot
+  onEdit?: (terms: Terms) => void
+  reset?: () => void
+}
+export function TermCard({ value, onEdit, reset, snapshot }: Props) {
   return (
     <div className="tc-rule">
       <div className="tc-row">
@@ -19,13 +24,16 @@ export function TermCard({ value, onEdit, reset }: Props) {
       </div>
       {value.limits.map((l) => (
         <div key={l.service} className="tc-line">
-          <span>{l.service}</span>
+          <span>{serviceName(l.service, snapshot)}</span>
           {onEdit ? (
             <div className="tc-inputs">
               {l.minutes !== null ? (
                 <>
                   <input
-                    aria-label={l.service + ' response minutes'}
+                    aria-label={
+                      serviceName(l.service, snapshot) +
+                      (value.metric ? ' resolution minutes' : ' response minutes')
+                    }
                     type="number"
                     min="1"
                     max="525600"
@@ -45,7 +53,7 @@ export function TermCard({ value, onEdit, reset }: Props) {
                   onChange={(e) =>
                     onEdit(changeLimit(value, l.service, e.target.checked ? 240 : null))
                   }
-                  aria-label={'Cover ' + l.service}
+                  aria-label={'Cover ' + serviceName(l.service, snapshot)}
                 />
                 <span />
               </label>

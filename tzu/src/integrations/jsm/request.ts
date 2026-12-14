@@ -9,6 +9,10 @@ const shape = z.object({
   issueKey: z.string(),
   serviceDeskId: z.string(),
   requestTypeId: z.string(),
+  requestType: z
+    .object({ name: z.string().trim().min(1) })
+    .nullish()
+    .catch(undefined),
   createdDate: z.object({ epochMillis: z.int() }),
   reporter: z.object({ accountId: z.string().optional() }).optional(),
 })
@@ -40,7 +44,9 @@ export async function recentRequests() {
 
 export async function request(key: string) {
   const item = shape.parse(
-    await read(() => caller().requestJira(route`/rest/servicedeskapi/request/${key}`)),
+    await read(() =>
+      caller().requestJira(route`/rest/servicedeskapi/request/${key}?expand=requestType`),
+    ),
   )
   if (item.issueId !== key && item.issueKey !== key) denied()
   return item

@@ -8,6 +8,7 @@ export async function connect(onLock: (message: string) => void) {
   const client: Client = {
     origin: new URL(context.siteUrl).origin,
     navigate: (path) => history.push(path),
+    replace: (path) => history.replace(path),
     open: (path) => {
       void router.open(path)
     },

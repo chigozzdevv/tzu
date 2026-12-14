@@ -1,6 +1,6 @@
 import { Copy, Download } from 'lucide-react'
 import { useRef, useState } from 'react'
-import type { Run } from '@/engine/types'
+import type { Run, Snapshot } from '@/engine/types'
 import type { Model } from '@/reports/model'
 import { Comparison } from '@/review/impact'
 import type { Report, ReportSettings } from '@/shared/review'
@@ -8,6 +8,7 @@ import { useActivity } from '@/ui/activity'
 import { useDesk } from '@/web/desk'
 
 export function ReportView({
+  snapshot,
   build,
   save,
   open,
@@ -22,6 +23,7 @@ export function ReportView({
   open?: (report: Report) => Promise<Model>
   initial?: Report
   items?: Report[]
+  snapshot?: Snapshot
   runs?: Run[]
   month?: string
   share?: (item: Report) => Promise<void>
@@ -100,6 +102,7 @@ export function ReportView({
             ))}
             {index === 0 && runs && month && !selected && (
               <Comparison
+                snapshot={snapshot}
                 runs={runs}
                 month={month}
                 hideCosts={settings.audience === 'Negotiation'}

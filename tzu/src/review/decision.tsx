@@ -51,7 +51,7 @@ export function Decision({
   activate,
   report,
   back,
-  provisional = false,
+  provisional: hasGaps,
 }: {
   review: string
   initial?: Selection
@@ -62,7 +62,7 @@ export function Decision({
   activate: (config: Enrollment) => Promise<void>
   report: () => void
   back: () => void
-  provisional?: boolean
+  provisional?: (choice: Choice) => boolean
 }) {
   const { client, reload } = useDesk()
   const defaults: Selection = { choice: 'revise', notify: false, reason: '' }
@@ -76,6 +76,7 @@ export function Decision({
   const [enabled, enable] = useState(watch?.policy.enabled ?? false)
   const selected = editing ? draft.choice : (initial?.choice ?? draft.choice)
   const defer = selected === 'defer'
+  const provisional = !!hasGaps?.(selected)
   const readOnly = !editable || !!watch
   function toggle(checked: boolean) {
     if (watch) {
@@ -83,7 +84,11 @@ export function Decision({
         await client.call('alerts', {
           review,
           watch: watch.id,
-          policy: { ...watch.policy, enabled: checked },
+          policy: {
+            ...watch.policy,
+            enabled: checked,
+            rules: watch.policy.rules.length ? watch.policy.rules : defaultPolicy().rules,
+          },
         })
         enable(checked)
         reload()

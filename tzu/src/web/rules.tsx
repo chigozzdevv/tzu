@@ -4,7 +4,7 @@ import type { Snapshot, Terms } from '@/engine/types'
 import { ClockFields } from '@/review/clock-fields'
 import type { Configuration, Source } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
-import { goal, timestamp } from '@/ui/format'
+import { goal, serviceName, timestamp } from '@/ui/format'
 import { TermCard } from '@/ui/terms'
 import { type Client, saveRun } from '@/web/client'
 
@@ -62,7 +62,7 @@ export function Rules({ client, review, snapshot, source, settings, previous, re
         Request preview ·{' '}
         {snapshot.tickets
           .slice(0, 5)
-          .map((t) => t.key + ' (' + (t.service ?? 'unknown') + ')')
+          .map((t) => t.key + ' (' + serviceName(t.service, snapshot) + ')')
           .join(', ')}
       </p>
       {clause && (
@@ -124,6 +124,7 @@ export function Rules({ client, review, snapshot, source, settings, previous, re
                     disabled={!!settings.effective}
                   />
                   <TermCard
+                    snapshot={snapshot}
                     value={baseline}
                     onEdit={
                       settings.effective
@@ -133,7 +134,7 @@ export function Rules({ client, review, snapshot, source, settings, previous, re
                   />
                 </div>
               )}
-              <TermCard value={proposal} onEdit={setProposal} />
+              <TermCard snapshot={snapshot} value={proposal} onEdit={setProposal} />
             </div>
             <label className="tc-check">
               <input type="checkbox" required disabled={locked || incomplete} />I verified the

@@ -5,7 +5,7 @@ import type { Run, Snapshot, Terms } from '@/engine/types'
 import type { Inspect } from '@/review/impact'
 import { margin, percent, selectedMonth, time } from '@/review/summary'
 import { useActivity } from '@/ui/activity'
-import { metricName, wording } from '@/ui/format'
+import { metricName, serviceName, wording } from '@/ui/format'
 
 export function RevisedClause({ text, original }: { text: string; original: string }) {
   const [compare, toggle] = useState(false)
@@ -201,14 +201,14 @@ export function Offer({
             const before = proposal.terms.limits.find((x) => x.service === l.service)?.minutes
             return (
               <tr key={l.service}>
-                <th>{l.service}</th>
+                <th>{serviceName(l.service, snapshot)}</th>
                 <td data-limit={before || undefined}>{time(before, true)}</td>
                 <td>
                   {locked ? (
                     time(l.minutes, true)
                   ) : (
                     <Deadline
-                      service={l.service}
+                      service={serviceName(l.service, snapshot)}
                       minutes={l.minutes}
                       max={cap}
                       canExclude={canExclude}
@@ -245,7 +245,7 @@ export function Offer({
                     update(changeLimit(t, l.service, e.target.checked ? Math.min(cap, 240) : null))
                   }
                 />
-                {l.service}
+                {serviceName(l.service, snapshot)}
               </label>
             ))}
             <label>
@@ -268,7 +268,7 @@ export function Offer({
           </div>
         </details>
       )}
-      <RevisedClause text={wording(t)} original={original} />
+      <RevisedClause text={wording(t, snapshot)} original={original} />
       <div className="actions">
         {!locked && suggestion && (
           <button className="tc-link" type="button" onClick={() => update(suggestion)}>

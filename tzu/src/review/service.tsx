@@ -1,6 +1,6 @@
 import { ArrowRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { restoreCoverage, suggest } from '@/engine/options'
+import { restoreCoverage, scenariosFor, suggest } from '@/engine/options'
 import { replay } from '@/engine/replay'
 import type { Run, Terms } from '@/engine/types'
 import { buildModel } from '@/reports/model'
@@ -13,22 +13,19 @@ import { count, margin, recommendation, selectedMonth, time } from '@/review/sum
 import { Tabs, useTabs } from '@/review/tabs'
 import type { Report, ReportSettings, ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
-import { goal, period, requestCount, wording } from '@/ui/format'
+import { goal, period, requestCount, serviceName, wording } from '@/ui/format'
 import type { Session } from '@/ui/types'
 import { actionsFor, collectResult, reviewPath } from '@/web/client'
 import { useDesk } from '@/web/desk'
 
 function options(initial: Session) {
   const { snapshot, scenarios } = initial.analysis
-  const savedIndex = scenarios.findIndex((t) => t.label === 'Counteroffer')
-  const proposalIndex = savedIndex > 0 ? savedIndex - 1 : scenarios.length - 1
-  const baseline = proposalIndex > 0 ? scenarios[0] : undefined
-  const proposal = scenarios[proposalIndex] as Terms
+  const { baseline, proposal, offer: recorded } = scenariosFor(scenarios)
   const restored = restoreCoverage(proposal, baseline)
   const best = suggest(snapshot, restored)
   const suggested = { ...(best ?? restored), label: 'Counteroffer' }
-  const offer = scenarios[savedIndex] ?? suggested
-  return { proposalIndex, suggested, values: [...(baseline ? [baseline] : []), proposal, offer] }
+  const offer = recorded ?? suggested
+  return { suggested, values: [...(baseline ? [baseline] : []), proposal, offer] }
 }
 export function Service({
   data,
@@ -39,7 +36,7 @@ export function Service({
   initial: Session
   report?: string
 }) {
-  const { client, reload, items } = useDesk()
+  const { client, reload, items, saved: savePath } = useDesk()
   const { snapshot, settings, review } = initial.analysis
   const { source, canEdit } = data
   const starting = useMemo(() => options(initial), [initial])
@@ -104,7 +101,7 @@ export function Service({
   const original =
     source.passages.find((p) => p.id === settings.passage)?.text ??
     (source.digest === 'example' ? source.passages[0]?.text : undefined) ??
-    wording(proposal.terms)
+    wording(proposal.terms, snapshot)
   function update(next: Terms[]) {
     edit(next)
     mark(true)
@@ -114,6 +111,7 @@ export function Service({
     const saved = await client.call('save', { review, snapshot: snapshot.id, scenarios: terms })
     const next = await collectResult(client, review, saved.id)
     store(next)
+    savePath(reviewPath(review, saved.id))
     mark(false)
     reload()
     return next
@@ -137,7 +135,10 @@ export function Service({
     const r = choice === 'revise' ? offer : proposal
     const m = selectedMonth(r, month)
     const clocks = r.terms.limits
-      .map((l) => l.service + (l.minutes ? ' in ' + time(l.minutes) : ' excluded'))
+      .map(
+        (l) =>
+          serviceName(l.service, snapshot) + (l.minutes ? ' in ' + time(l.minutes) : ' excluded'),
+      )
       .join(', ')
     return clocks + '. ' + count(m) + ' requests on time. ' + margin(m, r.terms.target)
   }
@@ -151,7 +152,7 @@ export function Service({
         ],
       },
       { heading: 'Coverage', lines: [lead.detail] },
-      { heading: 'Counteroffer', lines: [wording(offer.terms)] },
+      { heading: 'Counteroffer', lines: [wording(offer.terms, snapshot)] },
     ]
     if (options.audience === 'Negotiation')
       sections.splice(0, 2, { heading: 'Proposed wording', lines: [original] })
@@ -213,6 +214,7 @@ export function Service({
       {error && <p role="alert">{error}</p>}
       {tab === 'Impact' && (
         <Impact
+          snapshot={snapshot}
           runs={runs}
           lead={lead}
           month={month}
@@ -235,7 +237,12 @@ export function Service({
             initial={focus.group}
             service={focus.service}
             month={month}
-            context={focus.index === index ? undefined : evidence.terms.label}
+            context={[
+              focus.index === index ? '' : evidence.terms.label,
+              proposal.monthly.length > 1 ? period(month) : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           />
           <div className="actions">
             <button type="button" className="tc-link" onClick={() => go('Impact')}>
@@ -274,9 +281,8 @@ export function Service({
           watch={watch}
           editable={canEdit}
           description={describe}
-          provisional={
-            proposal.monthly.some((m) => m.passed === null) ||
-            offer.monthly.some((m) => m.passed === null)
+          provisional={(choice) =>
+            (choice === 'approve' ? proposal : offer).monthly.some((m) => m.passed === null)
           }
           record={record}
           activate={async (enrollment) => {
@@ -298,6 +304,7 @@ export function Service({
       {tab === 'Report' &&
         (protectedReport || !report || dirty || session.analysis.id !== initial.analysis.id ? (
           <ReportView
+            snapshot={snapshot}
             initial={protectedReport}
             build={(options, saved) => (saved ? buildModel(session, saved) : summary(options))}
             items={dirty ? [] : session.reports}

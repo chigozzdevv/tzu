@@ -1,13 +1,19 @@
 import { ArrowRight } from 'lucide-react'
-import type { Run, Terms } from '@/engine/types'
+import type { Run, Snapshot, Terms } from '@/engine/types'
 import { Budget, costCell } from '@/review/budget'
 import type { Group } from '@/review/evidence'
 import { count, percent, selectedMonth, time } from '@/review/summary'
-import { clockName, goal, period } from '@/ui/format'
+import { clockName, goal, period, serviceName } from '@/ui/format'
 
 export type Inspect = (index: number, group?: Group, service?: string) => void
-type TableProps = { runs: Run[]; month: string; inspect?: Inspect; hideCosts?: boolean }
-export function Comparison({ runs, month, inspect, hideCosts }: TableProps) {
+type TableProps = {
+  snapshot?: Snapshot
+  runs: Run[]
+  month: string
+  inspect?: Inspect
+  hideCosts?: boolean
+}
+export function Comparison({ runs, month, inspect, hideCosts, snapshot }: TableProps) {
   const services = Array.from(new Set(runs.flatMap((r) => r.terms.limits.map((l) => l.service))))
   const same = runs.every((r) => r.terms.target === runs[0]?.terms.target)
   const costs = runs.some((r) => r.terms.staffing) && !hideCosts
@@ -25,7 +31,7 @@ export function Comparison({ runs, month, inspect, hideCosts }: TableProps) {
         {services.map((service) => (
           <tr key={service}>
             <th>
-              {service} {runs[0]?.terms.metric ? 'resolution' : 'reply'}
+              {serviceName(service, snapshot)} {runs[0]?.terms.metric ? 'resolution' : 'reply'}
             </th>
             {runs.map(({ terms: t }, i) => {
               const minutes = t.limits.find((x) => x.service === service)?.minutes
@@ -115,6 +121,7 @@ export function Comparison({ runs, month, inspect, hideCosts }: TableProps) {
   )
 }
 export function Impact({
+  snapshot,
   runs,
   review,
   locked,
@@ -127,6 +134,7 @@ export function Impact({
   update,
 }: {
   runs: Run[]
+  snapshot: Snapshot
   review: string
   locked: boolean
   fixedBaseline: boolean
@@ -155,7 +163,7 @@ export function Impact({
         )}
       </div>
       <p className="takeaway">{lead.detail}</p>
-      <Comparison runs={runs} month={month} inspect={inspect} />
+      <Comparison snapshot={snapshot} runs={runs} month={month} inspect={inspect} />
       <div className="actions impact-actions">
         <Budget runs={runs} update={update} locked={locked || fixedBaseline} review={review} />
         <button

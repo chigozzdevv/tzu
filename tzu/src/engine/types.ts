@@ -7,6 +7,7 @@ export type Ticket = {
   updated?: string
   resolved?: number | null
   service: string | null
+  serviceName?: string
   events: Reply[]
   complete: boolean
   uncertainCustomer?: boolean

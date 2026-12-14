@@ -1,7 +1,7 @@
 import { restoreCoverage } from '@/engine/options'
 import { replay } from '@/engine/replay'
 import type { Run, Snapshot, Tally, Terms } from '@/engine/types'
-import { goal, period, requestCount } from '@/ui/format'
+import { goal, period, requestCount, serviceName } from '@/ui/format'
 
 export const percent = (n: number | null) => (n === null ? '—' : Number((n * 100).toFixed(1)) + '%')
 export const time = (n: number | null | undefined, short = false) =>
@@ -69,7 +69,9 @@ export function recommendation(snapshot: Snapshot, proposal: Run, baseline?: Ter
     const weak = retained.monthly.find((m) => m.passed !== true)
     const m = weak ?? retained.monthly[0]
     if (m && lost) {
-      const label = new Intl.ListFormat('en').format(reopened.map((l) => l.service))
+      const label = new Intl.ListFormat('en').format(
+        reopened.map((l) => serviceName(l.service, snapshot)),
+      )
       const covered = new Set(retained.rows.filter((r) => r.status !== 'excluded').map((r) => r.id))
       const number = proposal.rows.filter(
         (r) => r.status === 'excluded' && covered.has(r.id),

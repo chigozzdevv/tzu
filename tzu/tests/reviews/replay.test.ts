@@ -124,13 +124,14 @@ vi.mock('@forge/api', () => {
             { issueKey: 'HELP-1', summary: 'Private', createdDate: { epochMillis: flags.created } },
           ],
         })
-      const last = url.split('/').at(-1)
+      const last = url.split('?')[0]?.split('/').at(-1)
       const id = last === 'HELP-1' ? '100' : last
       return response({
         issueId: id,
         issueKey: 'HELP-' + (Number(id) - 99),
         serviceDeskId: '3',
         requestTypeId: 'Core',
+        requestType: { name: 'Core support' },
         createdDate: { epochMillis: flags.created },
         reporter: { accountId: 'reporter' },
       })
@@ -301,6 +302,7 @@ it('resumes 5 + 2, queues only identifiers and handles repeated replay delivery'
   const { snapshot } = await ok('resume', resume)
   if (!snapshot) throw Error('Missing second batch')
   expect(snapshot.tickets).toHaveLength(7)
+  expect(snapshot.tickets[0]).toMatchObject({ service: 'Core', serviceName: 'Core support' })
   const saved = await ok('save', { review, snapshot: snapshot.id, scenarios: [current, draft] })
   const ids = { review, run: saved.id }
   expect(saved.ready).toBe(false)
@@ -409,6 +411,8 @@ it('validates five native tool results and rejects a forged actor or nested sett
   expect(await simulate(args, who)).toMatchObject({ observed: 1, changes: [{ left: 0 }] })
   expect(await optimize({ ...args, service: 'Core' }, who)).toMatchObject({
     best: { minutes: 150 },
+    coverageRestored: true,
+    metric: 'first-reply',
   })
   const operation_id = 'badfacadebadfacadebadfacade'
   expect(await generateReport({ ...args, operation_id }, who)).toMatchObject({ revision: 1 })

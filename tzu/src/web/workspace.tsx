@@ -18,16 +18,7 @@ export function Screen({ path, client }: { path: string; client: Client }) {
       path,
     )
   if (ids?.[1])
-    return (
-      <Review
-        key={path}
-        client={client}
-        review={ids[1]}
-        run={ids[2]}
-        report={ids[3]}
-        mode={ids[4]}
-      />
-    )
+    return <Review client={client} review={ids[1]} run={ids[2]} report={ids[3]} mode={ids[4]} />
   return <Home />
 }
 export function Workspace({ preview = false }: { preview?: boolean }) {
@@ -41,11 +32,25 @@ export function Workspace({ preview = false }: { preview?: boolean }) {
   const historyStack = useRef<string[]>([])
   const tabs = useRef(new Map<string, string>())
   const pathRef = useRef('/')
+  const replacing = useRef('')
+  const frame = useRef('/')
   useEffect(() => {
     let live = true
     let stop: (() => void) | undefined
     function move(next: string) {
       if (!live) return
+      if (next === replacing.current) {
+        replacing.current = ''
+        pathRef.current = next
+        setPath(next)
+        return
+      }
+      replacing.current = ''
+      if (
+        next !== '/inbox' &&
+        !(pathRef.current === '/inbox' && historyStack.current.at(-1) === next)
+      )
+        frame.current = next
       if (dashboard(next)) historyStack.current = []
       else if (historyStack.current.at(-1) === next) historyStack.current.pop()
       else if (next !== pathRef.current) historyStack.current.push(pathRef.current)
@@ -122,6 +127,12 @@ export function Workspace({ preview = false }: { preview?: boolean }) {
         items: site?.recent ?? [],
         tabs: tabs.current,
         back: () => client.navigate(historyStack.current.at(-1) ?? '/'),
+        saved: (next: string) => {
+          if (next === path || pathRef.current !== path) return
+          tabs.current.set(next, tabs.current.get(path) ?? 'Impact')
+          replacing.current = next
+          ;(client.replace ?? client.navigate)(next)
+        },
         reload,
         path,
       },
@@ -186,7 +197,11 @@ export function Workspace({ preview = false }: { preview?: boolean }) {
           </div>
         ) : client && site && desk ? (
           <DeskContext.Provider value={desk}>
-            <div className="appear" key={screen} hidden={!!underlying}>
+            <div
+              className="appear"
+              key={underlying || path !== '/inbox' ? frame.current : screen}
+              hidden={!!underlying}
+            >
               <Screen client={client} path={screen} />
             </div>
             {underlying && <Inbox />}

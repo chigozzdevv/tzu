@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { optimize } from '@/engine/optimize'
+import { monthlyCost, restoreCoverage, scenariosFor } from '@/engine/options'
 import { compare } from '@/engine/replay'
 import { report } from '@/reports/revisions'
 import { requireRun } from '@/results/runs'
@@ -43,7 +44,8 @@ export function rovo(tool: Suggestion['tool']) {
       const ready = await requireRun(actor, { review, run })
       const { snapshot, scenarios } = ready.analysis
       const baseline = ready.results[0]
-      const terms = scenarios[0]
+      const { proposal, baseline: current } = scenariosFor(scenarios)
+      const terms = restoreCoverage(proposal, current)
       if (!baseline || !terms) denied()
       const link = `${url}/runs/${run}`
       const base = {
@@ -59,27 +61,48 @@ export function rovo(tool: Suggestion['tool']) {
           from: snapshot.from,
           through: snapshot.through,
           zone: snapshot.zone,
-          services: scenarios[0]?.limits.map((x) => x.service),
+          services: terms.limits.map((x) => x.service),
+          metric: terms.metric ?? 'first-reply',
+          calendar: terms.calendar ?? '24/7',
+          targetPercent: terms.target / 100,
         }
       if (tool === 'simulate')
         return {
           ...base,
-          monthly: ready.results.map((r) => ({ name: r.terms.label, months: r.monthly })),
+          monthly: ready.results.map(({ terms: t, monthly }) => ({
+            name: t.label,
+            months: monthly,
+            metric: t.metric ?? 'first-reply',
+            targetPercent: t.target / 100,
+            ...(t.staffing
+              ? { estimatedMonthlyCost: monthlyCost(t.staffing), currency: t.staffing.currency }
+              : {}),
+          })),
           changes: ready.results.slice(1).map((r) => {
             const c = compare(baseline, r)
             return { entered: c.entered.length, left: c.left.length, common: c.common }
           }),
         }
       if (tool === 'optimize') {
-        if (!args.service)
+        if (
+          !args.service ||
+          !terms.limits.some((l) => l.service === args.service && l.minutes !== null)
+        )
           return {
             ...base,
             status: 'needs_input',
-            next_step: 'Select a service from the baseline.',
+            next_step: 'Select a covered service from the review.',
           }
-        const result = optimize(snapshot, terms, args.service, [60, 90, 120, 150, 180, 210, 240])
+        const cap = terms.calendar ? (terms.calendar.end - terms.calendar.start) * 60 : 525600
+        const options = [
+          15, 30, 45, 60, 90, 120, 150, 180, 210, 240, 300, 360, 480, 720, 1440, 2880, 4320, 10080,
+          20160, 43200,
+        ].filter((n) => n <= cap)
+        const result = optimize(snapshot, terms, args.service, options)
         return {
           ...base,
+          metric: terms.metric ?? 'first-reply',
+          coverageRestored: terms !== proposal,
           best: result.best,
           options: result.tested.map((t) => ({ minutes: t.minutes, failed: t.violations })),
         }

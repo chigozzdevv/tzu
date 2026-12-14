@@ -1,5 +1,5 @@
 import { CalendarDays } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { Heading, useDesk } from '@/web/desk'
 
 const names = ['Impact', 'Evidence', 'Counteroffer', 'Decision', 'Report'] as const
@@ -7,6 +7,9 @@ export type Tab = (typeof names)[number]
 export function useTabs(initial?: Tab) {
   const { tabs, path } = useDesk()
   const [tab, set] = useState<Tab>(initial ?? (tabs.get(path) as Tab) ?? 'Impact')
+  useEffect(() => {
+    if (path !== '/inbox') tabs.set(path, tab)
+  }, [tabs, path, tab])
   function go(target: Tab) {
     set(target)
     tabs.set(path, target)

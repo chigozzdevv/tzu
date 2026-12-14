@@ -2,6 +2,14 @@ import { changeLimit, optimize } from '@/engine/optimize'
 import { replay } from '@/engine/replay'
 import type { Snapshot, Staffing, Terms } from '@/engine/types'
 
+export function scenariosFor(scenarios: Terms[]) {
+  const end = scenarios.findIndex((t) => t.label === 'Counteroffer')
+  const proposal = scenarios[end > 0 ? Math.min(1, end - 1) : Math.min(1, scenarios.length - 1)]
+  if (!proposal) throw Error('A proposal is required.')
+  const baseline = scenarios[0] !== proposal ? scenarios[0] : undefined
+  return { proposal, baseline, offer: end > 0 ? scenarios[end] : undefined }
+}
+
 export function restoreCoverage(proposal: Terms, baseline?: Terms) {
   let terms = proposal
   for (const limit of proposal.limits) {

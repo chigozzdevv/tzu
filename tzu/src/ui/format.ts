@@ -1,4 +1,4 @@
-import type { Tally, Terms } from '@/engine/types'
+import type { Snapshot, Tally, Terms } from '@/engine/types'
 
 export const requestCount = (n: number) => `${n} ${n === 1 ? 'request' : 'requests'}`
 export const pct = (n: number | null) =>
@@ -34,7 +34,14 @@ export const clockName = (t: Terms) =>
       hour(t.calendar.end) +
       (t.calendar.holidays.length ? ' excluding ' + t.calendar.holidays.join(', ') : '')
     : '24/7'
-export const wording = (t: Terms) => {
+export function serviceName(id: string | null | undefined, snapshot?: Snapshot) {
+  if (!id) return 'Unknown service'
+  const name = snapshot?.tickets.find((t) => t.service === id && t.serviceName)?.serviceName
+  if (!name) return /^\d+$/.test(id) ? 'Service ' + id : id
+  const collision = snapshot?.tickets.some((t) => t.service !== id && t.serviceName === name)
+  return collision ? name + ' (' + id + ')' : name
+}
+export const wording = (t: Terms, snapshot?: Snapshot) => {
   const requirement =
     t.metric === 'resolution' ? 'be resolved' : 'receive a first public support reply'
   const format = (minutes: number) =>
@@ -42,9 +49,11 @@ export const wording = (t: Terms) => {
       ? minutes + (minutes === 1 ? ' minute' : ' minutes')
       : minutes / 60 + (minutes === 60 ? ' hour' : ' hours')
   const deadlines = t.limits.flatMap((l) =>
-    l.minutes ? [format(l.minutes) + ' for ' + l.service] : [],
+    l.minutes ? [format(l.minutes) + ' for ' + serviceName(l.service, snapshot)] : [],
   )
-  const excluded = t.limits.filter((l) => l.minutes === null).map((l) => l.service)
+  const excluded = t.limits
+    .filter((l) => l.minutes === null)
+    .map((l) => serviceName(l.service, snapshot))
   return (
     'Each month, at least ' +
     goal(t.target) +
@@ -60,6 +69,7 @@ export const wording = (t: Terms) => {
       : '') +
     'Measured ' +
     clockName(t) +
+    (t.calendar && snapshot ? ' in ' + snapshot.zone : '') +
     '.'
   )
 }

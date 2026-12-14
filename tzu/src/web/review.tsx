@@ -64,7 +64,7 @@ export function Review({ client, review, run, report, mode }: Props) {
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', recheck)
     }
-  }, [client, review, run, prior, mode])
+  }, [client, review, run, prior])
 
   if (blocked)
     return (

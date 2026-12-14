@@ -6,7 +6,7 @@ import { percent, time } from '@/review/summary'
 import { dateLabel, type EventKind, type LiveResult, money, type Watch } from '@/shared/portfolio'
 import type { ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
-import { clockName, goal, metricName, period, timestamp } from '@/ui/format'
+import { clockName, goal, metricName, period, serviceName, timestamp } from '@/ui/format'
 import { reviewPath } from '@/web/client'
 import { Heading, useDesk } from '@/web/desk'
 
@@ -154,7 +154,9 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           <div>
             <strong>{metricName(watch.terms)}</strong>
             <small>
-              {watch.terms.limits.map((l) => l.service + ' ' + time(l.minutes, true)).join(' · ')}
+              {watch.terms.limits
+                .map((l) => serviceName(l.service, live?.snapshot) + ' ' + time(l.minutes, true))
+                .join(' · ')}
             </small>
             {watch.terms.calendar && <small>{clockName(watch.terms)}</small>}
           </div>

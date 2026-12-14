@@ -33,7 +33,7 @@ export async function access(id: string, actor: string, write = false, allowChan
     )
   return { review, source, changed }
 }
-export async function verifyTickets(tickets: Ticket[]) {
+export async function verifyTickets(tickets: Ticket[], requestTypes = false) {
   if (!installation().jira) denied()
   await verifyIssues(tickets.map((t) => t.id))
   for (let i = 0; i < tickets.length; i += 3) {
@@ -41,6 +41,14 @@ export async function verifyTickets(tickets: Ticket[]) {
       tickets.slice(i, i + 3).map(async (t) => {
         const live = await request(t.id)
         if (live.issueId !== t.id || live.issueKey !== t.key) denied()
+        // Older runs have only the request type ID. Resolve a display label without altering the saved matching key.
+        if (
+          requestTypes &&
+          !t.serviceName &&
+          live.requestType?.name &&
+          live.requestTypeId === t.service
+        )
+          t.serviceName = live.requestType.name
         // Reading the request alone does not grant access to all of its internal notes.
         if (t.events.length) {
           const visible = new Map((await comments(t.id)).map((c) => [c.id, c]))

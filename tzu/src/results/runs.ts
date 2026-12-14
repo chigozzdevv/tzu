@@ -63,7 +63,10 @@ export async function result(actor: string, { review, run }: Input<'result'>, wr
   const data = await getBlob<Ready>(keyFor(review, `ready:${run}`))
   if (data.analysis.review !== review || data.analysis.id !== run) denied()
   if (data.expires <= Date.now()) expired()
-  await verifyTickets(data.analysis.snapshot.tickets)
+  await verifyTickets(
+    data.analysis.snapshot.tickets,
+    data.analysis.settings.scope.serviceField === 'requestType',
+  )
   if (membership.review.owner !== actor) {
     data.analysis.settings.scope.support = []
     data.analysis.settings.scope.bots = []

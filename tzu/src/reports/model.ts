@@ -3,7 +3,16 @@ import { monthlyCost } from '@/engine/options'
 import { roles, statuses, type Tally } from '@/engine/types'
 import type { Ready } from '@/shared/invoke'
 import type { Report } from '@/shared/review'
-import { fraction, pct, period, requestCount, timestamp, verdict, wording } from '@/ui/format'
+import {
+  fraction,
+  pct,
+  period,
+  requestCount,
+  serviceName,
+  timestamp,
+  verdict,
+  wording,
+} from '@/ui/format'
 
 export type Section = {
   heading: string
@@ -28,7 +37,7 @@ export function buildModel(data: Ready, report: Report) {
   const warning = results.some((r) => r.monthly.some((m) => m.passed === null))
   const terms: Section = {
     heading: 'Tested wording for review',
-    lines: results.map((r) => r.terms.label + ' · ' + wording(r.terms)),
+    lines: results.map((r) => r.terms.label + ' · ' + wording(r.terms, snapshot)),
   }
   const provenance: Section = {
     heading: 'Source and assumptions',
@@ -187,7 +196,7 @@ export function buildModel(data: Ready, report: Report) {
       const ticket = tickets.get(row.id)
       if (!ticket) throw Error('Missing evidence reference.')
       sections.push({
-        heading: ticket.key + ' · ' + (ticket.service ?? 'Unverified service'),
+        heading: ticket.key + ' · ' + serviceName(ticket.service, snapshot),
         lines: [
           'Opened ' + time(ticket.created) + ' · ' + snapshot.zone,
           ...results.map((r) => {

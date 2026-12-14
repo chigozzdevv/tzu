@@ -9,7 +9,7 @@ import {
   type Ticket,
   type Verdict,
 } from '@/engine/types'
-import { elapsed, timestamp } from '@/ui/format'
+import { elapsed, serviceName, timestamp } from '@/ui/format'
 import { useDesk } from '@/web/desk'
 
 const labels = {
@@ -50,14 +50,19 @@ export function Evidence({
           ? 'missed'
           : 'all',
   )
-  const [search, write] = useState(service ?? '')
+  const prefill = service ? serviceName(service, snapshot) : ''
+  const [search, write] = useState(prefill)
   const [index, focus] = useState(0)
   const matches = rows.filter((v) => {
     const ticket = tickets.get(v.id)
     return (
       (group === 'all' || group === v.status) &&
       ticket &&
-      (ticket.key + ' ' + ticket.service).toLowerCase().includes(search.trim().toLowerCase())
+      (service && search === prefill
+        ? ticket.service === service
+        : (ticket.key + ' ' + serviceName(ticket.service, snapshot))
+            .toLowerCase()
+            .includes(search.trim().toLowerCase()))
     )
   })
   const start = Math.floor(index / 4) * 4
@@ -82,7 +87,7 @@ export function Evidence({
           aria-label="Request outcome"
           value={group}
           onChange={(e) => {
-            if (service && search === service) write('')
+            if (service && search === prefill) write('')
             select(e.target.value as Group)
             focus(0)
           }}
@@ -125,7 +130,7 @@ export function Evidence({
                   >
                     <span>
                       {ticket?.key}
-                      <small>{ticket?.service ?? 'Unknown service'}</small>
+                      <small>{serviceName(ticket?.service, snapshot)}</small>
                     </span>
                     <b>
                       {verdict.elapsed !== undefined
@@ -208,7 +213,7 @@ function Timeline({ ticket, verdict, zone }: { ticket: Ticket; verdict: Verdict;
         )}
       </div>
       <small>
-        {ticket.service} · {day(ticket.created)} · {zone}
+        {ticket.serviceName ?? serviceName(ticket.service)} · {day(ticket.created)} · {zone}
       </small>
       <ol>
         {timeline

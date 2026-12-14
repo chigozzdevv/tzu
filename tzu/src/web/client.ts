@@ -5,6 +5,7 @@ import type { Actions, Session } from '@/ui/types'
 export type Client = {
   call: <K extends Method>(name: K, payload: Input<K>) => Promise<Output<K>>
   navigate: (path: string) => void
+  replace?: (path: string) => void
   open: (path: string) => void
   local?: boolean
   origin: string
