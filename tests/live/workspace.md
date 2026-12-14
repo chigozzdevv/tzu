@@ -51,3 +51,17 @@ Forge development version 2.19.0 deployed from `41ba2bd`. The Forge CLI found no
 - The site did not have sufficient verified recent requests to test a positive forecast. No live forecast job or scheduled check was run. This check establishes the guard and the date selection path only.
 
 The same source passed 90 Vitest checks, 14 Chrome flows, import and filename checks, the build and offline manifest checks. Automated checks used synthetic inputs for large samples and monthly transitions. See the [engineering record](../../docs/engineering.md) for the model, data requirements and failure cases.
+
+## 14 December 2026 · Development 2.20.0
+
+Forge deployed application commit `5b8c145` to development. Forge lint reported no issues. The installation reported Latest and Up-to-date with Confluence and Jira connected. A fresh Chrome reload of the installed dashboard showed both existing reviews with decisions pending, zero active agreements and zero awaiting attention. No reviews were activated, shared or amended during the installed check. No production deployment or permission upgrade was made.
+
+Locally, 113 Vitest tests and 16 isolated Chrome flows passed. The build, offline manifest, import and filename checks passed. Both local previews loaded. Mobile checks included a previewed CSV import, the reported cost variance, a delivery confirmation, starting an additional obligation and reviewing revised text.
+
+The following remain simulated in this release.
+
+- A deadline crossing two calendar boundaries, recovery from missing records and duplicate alert handling.
+- Concurrent activation by different owners, conflicting amendments, storage failure and recovery.
+- Shared shift conflicts, forecast deviations, seasonal comparisons and opening backlog.
+
+Forecast accuracy on representative business data, real system cost reconciliation and scheduled monitoring on active site records remain unverified.

@@ -14,6 +14,8 @@ Tzu lets a team test a proposed contract against past Jira Service Management re
 
 When enabled, Claude Sonnet 5.5 on Forge identifies obligations and quotes the relevant wording. It suggests matches for real request types, explains results, investigates monitoring alerts and drafts audience-specific notes. Tzu verifies the quotes, checks proposed deadlines against Jira history and requires confirmation of the scope, clock and target. The replay engine calculates the figures. Rovo tools can inspect a permitted run, explore deadlines and create a private negotiation report on request. Only the owner can approve or activate terms. Tzu cannot sign or send a contract.
 
+An active agreement can have several [linked obligations](docs/install.md#managing-active-agreements). Owners can review an amendment before switching the affected obligation, confirm deliveries and payments with an evidence reference, and reconcile monthly operating costs. Alerts stay in the owner's Tzu inbox.
+
 **Forecasting** uses complete Jira months to estimate next month's request volume, then tests a confirmed roster against the current terms, proposal and counteroffer. The [engineering record](docs/engineering.md) explains the evidence thresholds, monthly accuracy checks, limitations and verification history.
 
 Jira collection, permission checks and monitoring follow paginated results. Large snapshots use compressed storage and resumable transfers. The [installation guide](docs/install.md) describes platform constraints and the development budget.
@@ -59,7 +61,7 @@ Browser tests use locally installed Chrome. With Playwright Chromium installed, 
 | `src/app`, `src/web` | Native shell, Confluence action, authenticated React screens and navigation |
 | `src/review`, `src/ui` | Shared review tabs, schedule editing, comparisons and reports |
 | `src/forecast` | Demand backtests, working shifts, request queues and monthly forecast comparisons |
-| `src/monitor` | Activation, hourly monitoring, live results and private alerts |
+| `src/monitor` | Activation, payment and delivery confirmations, operating costs, hourly monitoring and private alerts |
 | `src/engine`, `src/clauses` | Deterministic calculations and cited passage extraction |
 | `src/integrations`, `src/evidence` | Authenticated reads, historical fields, event classification and resumable batches |
 | `src/server`, `src/shared` | Server validation, caller access and typed transport |
