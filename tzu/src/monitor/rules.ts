@@ -44,7 +44,7 @@ export function evaluate(watch: Watch, now: number, live?: LiveResult) {
   if (!live || !watch.terms) return notes
   const { result } = live
   for (const m of result.monthly) {
-    const detail = m.month + ' · ' + m.met + ' on time, ' + m.missed + ' late'
+    const detail = m.month + ' · ' + m.met + ' on time, ' + m.missed + ' missed'
     if (m.passed === false && policy.rules.includes('breach'))
       notes.push({ event: 'breach', key: m.month, message: 'Monthly target missed', detail })
     const n = m.met + m.missed

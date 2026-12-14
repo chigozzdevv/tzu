@@ -4,7 +4,7 @@ import { sample } from '@/samples/renewal'
 import type { Input } from '@/shared/invoke'
 import type { Configuration } from '@/shared/review'
 
-test('trace a quoted commitment through nine service types into the late replies', async ({
+test('trace a quoted commitment through nine service types into missed deadlines', async ({
   page,
 }) => {
   const review = 'c'.repeat(30)
@@ -26,7 +26,9 @@ test('trace a quoted commitment through nine service types into the late replies
       return {
         ...t,
         created: t.created - shift,
-        events: t.events.map((e) => ({ ...e, at: e.at - shift })),
+        events: t.events
+          .filter((e) => i !== 8 || e.kind !== 'support')
+          .map((e) => ({ ...e, at: e.at - shift })),
         service: services[i % 9] ?? 'Desk 1',
       }
     }),
@@ -94,7 +96,7 @@ test('trace a quoted commitment through nine service types into the late replies
             month: '2026-11',
             focus: 'missed',
             impact: 'Delays affected several desks.',
-            evidence: 'Check late public replies.',
+            evidence: 'Check which public replies qualify.',
           },
         }
       default:
@@ -142,8 +144,15 @@ test('trace a quoted commitment through nine service types into the late replies
   await table.getByText('9 request types').click()
   await expect(table.getByText('Desk 9')).toBeVisible()
   await app.getByText('View November 2026 evidence').click()
-  await expect(app.getByText(/Check late public replies/)).toBeVisible()
+  await expect(app.getByText(/Check which public replies qualify/)).toBeVisible()
   await expect(app.getByLabel('Request outcome')).toHaveValue('missed')
+  await expect(app.getByRole('option', { name: 'Missed (3)' })).toHaveCount(1)
+  await expect(app.getByRole('heading', { name: 'HELP-98 · Missed' })).toBeVisible()
+  await expect(
+    app.getByText('No qualifying reply by the deadline in the verified history.'),
+  ).toBeVisible()
+  await app.getByRole('button', { name: /HELP-99/ }).click()
+  await expect(app.getByRole('heading', { name: /HELP-99.*late/ })).toBeVisible()
   await app.getByRole('tab', { name: 'Counteroffer' }).click()
   await expect(app.getByRole('table').getByRole('row')).toHaveCount(4)
   await app.getByRole('button', { name: 'Show all 9 request types' }).click()

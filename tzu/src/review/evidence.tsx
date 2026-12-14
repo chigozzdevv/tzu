@@ -15,7 +15,7 @@ import { elapsed, serviceName, timestamp } from '@/ui/format'
 const labels = {
   all: 'All requests',
   met: 'On time',
-  missed: 'Late',
+  missed: 'Missed',
   excluded: 'Excluded',
   pending: 'Pending',
   unknown: 'Unverified',
@@ -178,7 +178,7 @@ function Timeline({ ticket, verdict, zone }: { ticket: Ticket; verdict: Verdict;
   const { client } = useDesk()
   const { deadline, reply, resolved, status } = verdict
   const completion = resolved ?? reply?.at
-  const late = deadline && completion && completion > deadline
+  const late = status === 'missed' && deadline && completion && completion > deadline
   const timeline = [
     { at: ticket.created, label: 'Request opened', type: '' },
     ...ticket.events.map((event) => ({
@@ -232,7 +232,7 @@ function Timeline({ ticket, verdict, zone }: { ticket: Ticket; verdict: Verdict;
             </li>
           ))}
       </ol>
-      {!['met', 'missed'].includes(status) && <p>{verdict.reason}</p>}
+      {status !== 'met' && !late && <p>{verdict.reason}</p>}
     </div>
   )
 }

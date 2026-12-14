@@ -199,7 +199,7 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           <span>
             <strong>{period(m.month)}</strong>
             <small>
-              {m.covered} covered · {m.missed} late{m.provisional ? ' · Provisional' : ''}
+              {m.covered} covered · {m.missed} missed{m.provisional ? ' · Provisional' : ''}
             </small>
           </span>
           <b>
@@ -214,7 +214,7 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
             {detail
               ? 'Hide requests'
               : live.result.rows.some((r) => r.status === 'missed')
-                ? 'View late requests'
+                ? 'View missed deadlines'
                 : 'View requests'}
           </button>
           {detail && <Evidence run={live.result} snapshot={live.snapshot} initial="missed" />}

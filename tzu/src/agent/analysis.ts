@@ -54,7 +54,7 @@ function facts(result: Run, snapshot: Snapshot) {
   const missingStop = new Map<string, number>()
   const services = new Map<
     string,
-    { name: string; late: number; met: number; unverified: number }
+    { name: string; missed: number; met: number; unverified: number }
   >()
   for (const row of result.rows) {
     const ticket = byId.get(row.id)
@@ -67,10 +67,10 @@ function facts(result: Run, snapshot: Snapshot) {
     const summary = services.get(id) ?? {
       name: serviceName(id, snapshot),
       met: 0,
-      late: 0,
+      missed: 0,
       unverified: 0,
     }
-    if (row.status === 'missed') summary.late++
+    if (row.status === 'missed') summary.missed++
     if (row.status === 'met') summary.met++
     if (row.status === 'unknown' || row.status === 'scope') summary.unverified++
     services.set(id, summary)
@@ -79,7 +79,7 @@ function facts(result: Run, snapshot: Snapshot) {
     reasons: [...reasons],
     [result.terms.metric ? 'missesWithoutRecordedResolution' : 'missesWithoutVerifiedPublicReply']:
       Object.fromEntries(missingStop),
-    services: [...services].sort((a, b) => b[1].late - a[1].late).slice(0, 30),
+    services: [...services].sort((a, b) => b[1].missed - a[1].missed).slice(0, 30),
   }
 }
 function metrics(r: Run) {
@@ -94,7 +94,7 @@ function metrics(r: Run) {
     months: r.monthly.map((m) => ({
       month: m.month,
       met: m.met,
-      late: m.missed,
+      missed: m.missed,
       unknown: m.unknown + m.scope,
       pending: m.pending,
       excluded: m.excluded,

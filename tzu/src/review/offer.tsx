@@ -192,7 +192,7 @@ export function Offer({
             disabled={!m.missed}
             onClick={() => evidence('missed')}
           >
-            {m.missed} late
+            {m.missed} missed
           </button>
           {!!(m.unknown + m.scope) && (
             <button

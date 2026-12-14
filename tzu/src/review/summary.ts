@@ -50,7 +50,7 @@ export function margin(m: Tally, target: number) {
       : 'No covered requests for this month.'
   const extra = m.met - Math.ceil((target * m.covered) / 10000)
   return extra === 0
-    ? 'One more late request would put you below ' + goal(target) + '.'
+    ? 'One more missed deadline would put you below ' + goal(target) + '.'
     : extra < 0
       ? -extra + ' more on time needed to reach ' + goal(target) + '.'
       : extra + ' above the ' + goal(target) + ' target.'
@@ -100,7 +100,7 @@ export function recommendation(
     const measured = m.met + m.missed
     const details = [
       measured ? count(m) + ' on time' : '',
-      m.missed ? m.missed + ' late' : '',
+      m.missed ? m.missed + ' missed' : '',
       unknown ? unknown + ' unverified' : '',
       m.pending ? m.pending + ' pending' : '',
       m.excluded ? m.excluded + ' excluded' : '',
