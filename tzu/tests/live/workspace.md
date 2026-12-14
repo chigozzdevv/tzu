@@ -23,9 +23,19 @@ On 14 December 2026 the existing development site was used for a second series o
 - Tzu saved an Executive report with an AI note, source assumptions and verified results. No contract was activated, shared or signed. Alerts remained off.
 - Forge usage logs for these checks recorded eight calls, 17,957 input tokens and 2,367 output tokens. The estimated model cost at [Forge’s published prices](https://developer.atlassian.com/platform/forge/runtime-reference/forge-llms-api-pricing/) was $0.014896, including unsuccessful interpretations. This is an estimate based on logged usage.
 
+## Sonnet and budget verification
+
+On 14 December 2026 Forge development version 2.12.0 (`63e43fc`) switched to Claude Sonnet 5.5 and a one-time $10 installation budget. Reopening the two existing reviews generated new assessments of the saved evidence. These checks assessed interpretation of results, negotiation guidance and report previews. The original intake used Haiku. No new contract or report revision was saved.
+
+- Juniper used fictional terms and two seeded requests. Both missed the deadline. Neither had a verified first public reply by the cutoff. Sonnet recommended clarifying which replies qualify and how to classify unverified requests. The history did not establish a benefit from adding more time.
+- Critical Services used a Confluence page with hypothetical four-hour and two-hour reply scenarios. The measured outcomes were identical. May remained provisional with six missed deadlines and one unverified request.
+- One initial finding also mentioned resolution in a first-reply review. Version 2.13.0 (`c2c3994`) added a check for the measured obligation. Both reviews were reopened on the development site and the new findings stayed focused on first replies. The dashboard showed two reviews and zero active contracts. Alerts remained off.
+- Version 2.14.0 (`ef84da5`) aligned the model input and the interface on missed deadlines. Juniper’s live Evidence tab showed two missed deadlines alongside the Sonnet explanation. The selected timeline showed the two-hour deadline, an internal note and an unverified author. Its reason explained why no reply qualified by the deadline.
+- The four Sonnet assessments across versions 2.12.0 and 2.13.0 used 11,818 input tokens and 3,516 output tokens. The estimated model cost at [Forge’s published rates](https://developer.atlassian.com/platform/forge/runtime-reference/forge-llms-api-pricing/) was $0.058796. The budget also retains $0.20 for eight earlier Haiku reservations, which exceeds their estimated token cost. These figures describe the checks and the application guard. Only Atlassian can confirm the invoice.
+
 ## Other verification
 
-The updated local suite passed 67 tests and eight Chrome flows. It covered uploads, narrow screens, permission loss, counteroffer changes, staffing conflicts, schedule decisions, report revisions and PDF generation. Tests with simulated Forge services checked the monitoring queue, owner checks, missing history, repeated delays, the transition to a closed month, duplicate delivery, reminders and opt-out.
+The updated local suite passed 71 tests and eight Chrome flows. The checks covered simultaneous budget reservations, missing usage data, retries, model changes and review-specific metrics. The browser tests verified that a missed deadline with no qualifying reply displays its reason and a confirmed late reply shows the actual delay. The flows also covered uploads, narrow screens, permission loss, counteroffer changes, staffing conflicts, schedule decisions, report revisions and PDF generation. Tests with simulated Forge services checked the monitoring queue, owner checks, missing history, repeated delays, the transition to a closed month, duplicate delivery, reminders and opt-out.
 
 Simulated Jira data covered a 241-request collection, permission checks, report export, continuation of hourly monitoring, access loss and compressed multi-part transfers. A 2,000-request replay across 50 services checked counteroffer selection. The installed site had a small seeded history.
 
