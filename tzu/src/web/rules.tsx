@@ -25,6 +25,8 @@ export function Rules({ client, review, snapshot, source, settings, previous, re
   const [proposal, setProposal] = useState<Terms>(() => ({
     label: clause ? 'Proposed terms' : 'Manual scenario',
     target: clause?.target ?? 9500,
+    ...(clause?.metric ? { metric: clause.metric } : {}),
+    ...(clause?.workHours ? { calendar: { start: 540, end: 1020, holidays: [] } } : {}),
     limits: services.map((service) => ({ service, minutes: clause?.minutes ?? 120 })),
   }))
   const [baseline, setBaseline] = useState<Terms>(() =>
@@ -78,7 +80,10 @@ export function Rules({ client, review, snapshot, source, settings, previous, re
             {clause?.minutes ? 'Suggested from this passage' : 'Editable starting value'} ·{' '}
             {clause?.minutes ?? 120} minutes.{' '}
             {clause?.target !== undefined ? 'Parsed target' : 'Editable target'} ·{' '}
-            {goal(clause?.target ?? 9500)}. Verify every service before replay.
+            {goal(clause?.target ?? 9500)}.{' '}
+            {clause?.workHours
+              ? 'Confirm working hours, holidays and time zone before replay.'
+              : 'Verify every service before replay.'}
           </p>
           <form
             onSubmit={(e) => {

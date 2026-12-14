@@ -8,6 +8,8 @@ export type Passage = {
   state: 'candidate' | 'clarify' | 'unsupported'
   minutes?: number
   target?: number
+  metric?: 'resolution'
+  workHours?: boolean
 }
 export type Intake = {
   documents: { title: string; text: string; kind: 'text' | 'file' }[]

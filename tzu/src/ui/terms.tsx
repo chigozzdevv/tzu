@@ -36,7 +36,7 @@ export function TermCard({ value, onEdit, reset, snapshot }: Props) {
                     }
                     type="number"
                     min="1"
-                    max="525600"
+                    max={value.calendar ? 60 * (value.calendar.end - value.calendar.start) : 525600}
                     required
                     value={l.minutes || ''}
                     onChange={(e) => onEdit(changeLimit(value, l.service, Number(e.target.value)))}

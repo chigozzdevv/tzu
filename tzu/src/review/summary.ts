@@ -30,6 +30,7 @@ export function margin(m: Tally, target: number) {
 export function recommendation(snapshot: Snapshot, proposal: Run, baseline?: Terms) {
   const { terms, monthly } = proposal
   const held = restoreCoverage(terms, baseline)
+  const changedMeasure = baseline && baseline.metric !== terms.metric
   const reopened = terms.limits.filter(
     (l) => l.minutes === null && held.limits.find((x) => l.service === x.service)?.minutes,
   )
@@ -63,6 +64,14 @@ export function recommendation(snapshot: Snapshot, proposal: Run, baseline?: Ter
         ' target.',
       month: fail.month,
     }
+  if (changedMeasure) {
+    return {
+      title: 'Check the change in measure',
+      detail:
+        'The current terms and the proposal measure different deadlines. Compare first replies and resolutions separately.',
+      month: (monthly[0] as Tally).month,
+    }
+  }
   if (reopened.length) {
     const retained = replay(snapshot, held)
     const lost = monthly.reduce((n, m) => n + m.excluded, 0)

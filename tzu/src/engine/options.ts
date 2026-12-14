@@ -11,6 +11,7 @@ export function scenariosFor(scenarios: Terms[]) {
 }
 
 export function restoreCoverage(proposal: Terms, baseline?: Terms) {
+  if (proposal.metric !== baseline?.metric) return proposal
   let terms = proposal
   for (const limit of proposal.limits) {
     const original = baseline?.limits.find((l) => l.service === limit.service)

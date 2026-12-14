@@ -35,6 +35,8 @@ export function rovo(tool: Suggestion['tool']) {
             location: p.location,
             status: p.state,
             minutes: p.minutes,
+            metric: p.state === 'candidate' ? (p.metric ?? 'first-reply') : undefined,
+            requiresWorkSchedule: !!p.workHours,
             target: p.target,
           })),
           url,

@@ -7,6 +7,7 @@ import { current, draft, sample } from '@/samples/renewal'
 it('restores lost coverage before searching for qualifying terms', () => {
   const full = restoreCoverage(draft, current)
   expect(replay(sample, full).monthly[0]?.rate).toBe(0.93)
+  expect(restoreCoverage(draft, { ...current, metric: 'resolution' })).toEqual(draft)
   expect(suggest(sample, full)?.limits.map((l) => l.minutes)).toEqual([180, 240])
   expect(suggest({ ...sample, gaps: ['missing'] }, full)).toBeUndefined()
 })

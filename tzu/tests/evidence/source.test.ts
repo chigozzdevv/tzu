@@ -18,9 +18,28 @@ it('flags missing terms and ignores embedded content', () => {
   const result = passages(
     '<p>First response within 4 hours.</p><p>First reply in 3 business hours.</p><p>First response in 2 or 3 hours unless agreed.</p><ac:structured-macro><p>Respond within 3 hours.</p></ac:structured-macro>',
   )
-  expect(result.map((r) => r.state)).toEqual(['candidate', 'unsupported', 'clarify', 'unsupported'])
+  expect(result.map((r) => r.state)).toEqual(['candidate', 'candidate', 'clarify', 'unsupported'])
+  expect(result[1]).toMatchObject({ workHours: true, minutes: 180 })
   expect(() => passages('<!DOCTYPE page><p>Test</p>')).toThrow()
   expect(() => passages('a'.repeat(524289))).toThrow()
+})
+it('identifies resolution separately and asks for clarification on mixed or ambiguous commitments', () => {
+  const results = passages(
+    '<p>Each month 99% of requests must be resolved within 6 working hours.</p><p>First response and resolution in 4 hours.</p><p>Resolve in 2 or 4 hours.</p><p>Resolution in 3 business days.</p><p>Resolve within 1.5 business hours.</p>',
+  )
+  expect(results[0]).toMatchObject({
+    state: 'candidate',
+    metric: 'resolution',
+    minutes: 360,
+    target: 9900,
+    workHours: true,
+  })
+  expect(results.slice(1).map((x) => x.state)).toEqual([
+    'clarify',
+    'clarify',
+    'unsupported',
+    'clarify',
+  ])
 })
 it('uses historical identifiers and refuses inconsistent history', () => {
   const changes = [

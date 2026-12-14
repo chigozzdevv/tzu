@@ -3,7 +3,7 @@ import type { Run, Snapshot, Terms } from '@/engine/types'
 import { Budget, costCell } from '@/review/budget'
 import type { Group } from '@/review/evidence'
 import { count, percent, selectedMonth, time } from '@/review/summary'
-import { clockName, goal, period, serviceName } from '@/ui/format'
+import { clockName, goal, metricName, period, serviceName } from '@/ui/format'
 
 export type Inspect = (index: number, group?: Group, service?: string) => void
 type TableProps = {
@@ -15,6 +15,7 @@ type TableProps = {
 }
 export function Comparison({ runs, month, inspect, hideCosts, snapshot }: TableProps) {
   const services = Array.from(new Set(runs.flatMap((r) => r.terms.limits.map((l) => l.service))))
+  const mixed = runs.some((r) => r.terms.metric !== runs[0]?.terms.metric)
   const same = runs.every((r) => r.terms.target === runs[0]?.terms.target)
   const costs = runs.some((r) => r.terms.staffing) && !hideCosts
   return (
@@ -28,10 +29,19 @@ export function Comparison({ runs, month, inspect, hideCosts, snapshot }: TableP
         </tr>
       </thead>
       <tbody>
+        {mixed && (
+          <tr>
+            <th>Measure</th>
+            {runs.map((r) => (
+              <td key={r.terms.label}>{metricName(r.terms)}</td>
+            ))}
+          </tr>
+        )}
         {services.map((service) => (
           <tr key={service}>
             <th>
-              {serviceName(service, snapshot)} {runs[0]?.terms.metric ? 'resolution' : 'reply'}
+              {serviceName(service, snapshot)}{' '}
+              {!mixed && (runs[0]?.terms.metric ? 'resolution' : 'reply')}
             </th>
             {runs.map(({ terms: t }, i) => {
               const minutes = t.limits.find((x) => x.service === service)?.minutes
@@ -53,7 +63,7 @@ export function Comparison({ runs, month, inspect, hideCosts, snapshot }: TableP
             })}
           </tr>
         ))}
-        {runs.some((r) => r.terms.calendar || r.terms.metric !== runs[0]?.terms.metric) && (
+        {runs.some((r) => r.terms.calendar) && (
           <tr>
             <th>Clock</th>
             {runs.map((r) => (
