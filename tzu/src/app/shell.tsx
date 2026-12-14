@@ -10,7 +10,7 @@ function Shell() {
         <LinkMenuItem label="New review" href="/new" />
       </Sidebar>
       <Main>
-        <Frame resource="workspace" />
+        <Frame resource="workspace" height="100%" />
       </Main>
     </Global>
   )
