@@ -78,7 +78,6 @@ export function buildModel(data: Ready, report: Report) {
       : audience === 'Executive'
         ? [summary, provenance, terms]
         : [provenance, summary, terms]
-  if (report.insight) sections.unshift({ heading: 'AI assessment', lines: [report.insight] })
   if (analysis.settings.passage === 'manual')
     sections.unshift({
       heading: 'Manual scenario',
@@ -226,6 +225,7 @@ export function buildModel(data: Ready, report: Report) {
   }
   return {
     title: audience + ' brief',
+    ...(report.insight && { insight: report.insight }),
     context:
       (sample ? 'Fictional sample · ' : 'Private · ') +
       settings.scope.customer +

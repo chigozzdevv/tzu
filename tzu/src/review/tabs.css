@@ -8,10 +8,12 @@
 }
 .desk .rail [role="tablist"] {
   display: flex;
-  gap: clamp(15px, 3.5cqw, 32px);
+  gap: clamp(15px, 3cqw, 30px);
+  flex-shrink: 0;
 }
 .desk .rail button.bare {
   position: relative;
+  white-space: nowrap;
   color: var(--sub);
   font-weight: 475;
   font-size: 14px;
@@ -26,7 +28,7 @@
   align-items: center;
   gap: 6px;
 }
-@container (max-width: 720px) {
+@container (max-width: 750px) {
   .desk .rail small {
     display: none;
   }

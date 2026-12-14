@@ -134,13 +134,17 @@
   max-width: 100%;
 }
 .desk .page-head .back {
-  width: 34px;
-  height: 34px;
-  margin-inline-start: -8px;
-  color: var(--sub);
+  width: 40px;
+  height: 40px;
+  margin-inline: -11px -4px;
+  border-radius: 9px;
+  color: var(--ink);
 }
-.desk .page-head .back:hover {
-  background: var(--shade);
+.desk .page-head .back:enabled:hover {
+  background: var(--accent-soft);
+}
+.desk .page-head .back:enabled:active {
+  background: #f2e6ee;
 }
 .desk .stage {
   display: inline-flex;
@@ -341,8 +345,8 @@
     align-items: flex-start;
   }
   .desk .page-head .back {
-    margin-top: -5px;
-    margin-left: -10px;
+    margin-top: -8px;
+    margin-inline-end: -2px;
   }
   .desk .page-head h1,
   .desk .page-head h1 button {
@@ -369,9 +373,9 @@
     min-height: 44px;
   }
   .desk .page-head .back {
-    min-width: 44px;
-    margin-top: -9px;
-    margin-left: -10px;
+    width: 44px;
+    height: 44px;
+    margin-inline-start: -12px;
   }
   .desk :is(select, input:not([type="checkbox"])) {
     font-size: 16px;

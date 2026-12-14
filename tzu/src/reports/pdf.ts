@@ -56,6 +56,7 @@ export function makePdf(model: Model) {
   line(model.title, 23, true)
   line(model.context, 12)
   if (model.warning) line(model.warning, 12, true)
+  if (model.insight) line(model.insight, 12)
   for (const section of model.sections) {
     y += 9
     space(62)

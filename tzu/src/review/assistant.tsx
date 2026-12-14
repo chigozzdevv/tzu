@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { time } from '@/review/summary'
-import type { Finding, Obligation, PageReading } from '@/shared/insights'
+import type { Brief, Finding, Obligation, PageReading } from '@/shared/insights'
 import type { ReviewData } from '@/shared/review'
 import type { Client } from '@/ui/client'
 import { goal } from '@/ui/format'
@@ -45,28 +45,41 @@ export function useReading(client: Client, id: string, enabled: boolean) {
   }, [client, id, enabled, attempt])
   return { page, retry: () => retry((a) => a + 1) }
 }
-export function useBrief(client: Client, review: string, run: string, enabled: boolean) {
-  const [finding, show] = useState<Finding & { id: string }>()
+export function useBrief(
+  client: Client,
+  review: string,
+  run: string,
+  enabled: boolean,
+  saved?: Brief,
+) {
+  const [finding, show] = useState<Finding & { id: string; review: string; attempt: number }>()
   const [attempt, retry] = useState(0)
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled || saved) return
     let live = true
-    if (attempt > 0) show(undefined)
     client
       .call('analyze', { review, run })
       .then((f) => {
-        if (live) show({ ...f, id: run })
+        if (live) show({ ...f, id: run, review, attempt })
       })
       .catch(() => {
-        if (live) show({ problem: 'AI could not finish the analysis.', id: run })
+        if (live) show({ problem: 'Couldn’t load the summary.', id: run, review, attempt })
       })
     return () => {
       live = false
     }
-  }, [client, review, run, enabled, attempt])
+  }, [client, review, run, enabled, saved, attempt])
+  const current =
+    finding?.id === run && finding.review === review && finding.attempt === attempt
+      ? finding
+      : undefined
   return {
-    finding: enabled && finding?.id === run ? finding : undefined,
-    retry: () => retry((i) => i + 1),
+    brief: enabled ? (saved ?? current?.brief) : undefined,
+    status: {
+      pending: enabled && !saved && !current,
+      problem: enabled && !saved ? current?.problem : undefined,
+      retry: () => retry((i) => i + 1),
+    },
   }
 }
 
@@ -129,9 +142,7 @@ export function Reading({
               </div>
             )
           })}
-          <small className="attribution">
-            AI interpretation · Confirm against the original wording.
-          </small>
+          <small className="attribution">Check these terms against the original wording.</small>
         </>
       )}
     </div>

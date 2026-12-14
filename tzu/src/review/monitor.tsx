@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { todayAt } from '@/monitor/rules'
 import { Switch } from '@/review/decision'
 import { Evidence } from '@/review/evidence'
+import { ReviewNote } from '@/review/review-note'
 import { percent, time } from '@/review/summary'
 import { dateLabel, type EventKind, type LiveResult, money, type Watch } from '@/shared/portfolio'
 import type { ReviewData } from '@/shared/review'
@@ -175,7 +176,7 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
             {latest.rate === null ? 'No measured replies' : percent(latest.rate) + ' on time'} ·{' '}
             {goal(watch.terms.target)} target
           </p>
-          {live?.investigation && <small>AI assessment · {live.investigation}</small>}
+          <ReviewNote text={live?.investigation} />
         </div>
       ) : (
         <h2>Obligations</h2>

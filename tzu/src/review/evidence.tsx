@@ -68,7 +68,7 @@ export function Evidence({
   const start = Math.floor(index / 4) * 4
   const row = matches[index]
   const current = row && tickets.get(row.id)
-  const details = (['missed', 'excluded', 'pending', 'unknown', 'scope'] as const)
+  const details = (['excluded', 'pending', 'unknown', 'scope'] as const)
     .filter((n) => count(n))
     .map((n) => count(n) + ' ' + labels[n].toLowerCase())
   return (
@@ -132,11 +132,11 @@ export function Evidence({
                       {ticket?.key}
                       <small>{serviceName(ticket?.service, snapshot)}</small>
                     </span>
-                    <b>
-                      {verdict.elapsed !== undefined
-                        ? compact(verdict.elapsed)
-                        : labels[verdict.status]}
-                    </b>
+                    {verdict.elapsed !== undefined ? (
+                      <b>{compact(verdict.elapsed)}</b>
+                    ) : group === 'all' ? (
+                      <b>{labels[verdict.status]}</b>
+                    ) : null}
                   </button>
                 )
               })}

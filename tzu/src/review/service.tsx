@@ -11,6 +11,7 @@ import { Evidence, type Group } from '@/review/evidence'
 import { Impact, type Inspect } from '@/review/impact'
 import { Offer } from '@/review/offer'
 import { ReportView } from '@/review/report'
+import { ReviewNote } from '@/review/review-note'
 import {
   count,
   margin,
@@ -27,7 +28,7 @@ import type { Report, ReportSettings, ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { actionsFor, collectResult, reviewPath } from '@/ui/client'
 import { useDesk } from '@/ui/desk'
-import { period, requestCount, serviceName, wording } from '@/ui/format'
+import { period, periodRange, requestCount, serviceName, wording } from '@/ui/format'
 import type { Session } from '@/ui/types'
 
 function options(initial: Session) {
@@ -82,13 +83,13 @@ export function Service({
   const baseline = index ? runs[0]?.terms : undefined
   const noOffer = visibleRuns(runs).length !== runs.length
   const manual = settings.passage === 'manual'
-  const { finding, retry } = useBrief(
+  const { brief, status } = useBrief(
     client,
     review,
     session.analysis.id,
-    !!data.ai && !dirty && !report,
+    !!data.ai && !!snapshot.tickets.length && !dirty && !report,
+    session.brief,
   )
-  const brief = finding?.brief
   const [month, select] = useState(() => recommendation(snapshot, proposal, baseline).month)
   const performance = useMemo(
     () => recommendation(snapshot, proposal, baseline, month),
@@ -203,16 +204,11 @@ export function Service({
           ...(initialChoice?.reason ? [initialChoice.reason] : []),
         ],
       },
-      { heading: 'Coverage', lines: [lead.detail] },
+      { heading: 'Coverage', lines: [lead.detail || lead.title] },
       ...(!noOffer ? [{ heading: 'Counteroffer', lines: [wording(offer.terms, snapshot)] }] : []),
     ]
     if (options.audience === 'Negotiation')
       sections.splice(0, 2, { heading: 'Proposed wording', lines: [original] })
-    if (brief && options.audience !== 'Negotiation')
-      sections.unshift({
-        heading: 'AI assessment',
-        lines: [options.audience === 'Executive' ? brief.executive : brief.operations],
-      })
     if (manual)
       sections.unshift({
         heading: 'Manual scenario',
@@ -229,6 +225,12 @@ export function Service({
     })
     return {
       title: source.title,
+      insight:
+        options.audience === 'Negotiation'
+          ? undefined
+          : options.audience === 'Executive'
+            ? brief?.executive
+            : brief?.operations,
       context: period(month) + ' · ' + requestCount(volume(selectedMonth(proposal, month))),
       warning: '',
       sections,
@@ -242,10 +244,7 @@ export function Service({
     !dirty && report && initial.analysis.id === session.analysis.id
       ? session.reports.find((r) => r.id === report)
       : undefined
-  const periodLabel =
-    snapshot.from === snapshot.through
-      ? period(month)
-      : period(snapshot.from) + ' – ' + period(snapshot.through)
+  const periodLabel = periodRange(snapshot.from, snapshot.through)
   return (
     <Tabs
       {...tabs}
@@ -266,14 +265,8 @@ export function Service({
           lead={lead}
           manual={manual}
           insight={
-            brief ? (
-              <div className="ai-finding">
-                <span>
-                  {proposal.monthly.length > 1
-                    ? 'AI assessment across all months'
-                    : 'AI assessment'}
-                </span>
-                <p>{brief.impact}</p>
+            <ReviewNote text={brief?.impact} status={status}>
+              {brief && (!locked || brief.month !== month) && (
                 <button
                   type="button"
                   className="tc-link"
@@ -282,21 +275,12 @@ export function Service({
                     inspect(index, brief.focus)
                   }}
                 >
-                  View {period(brief.month)} evidence
+                  {brief.month === month
+                    ? 'View evidence'
+                    : 'View ' + period(brief.month) + ' evidence'}
                 </button>
-              </div>
-            ) : finding?.problem ? (
-              <small className="ai-problem">
-                {finding.problem}{' '}
-                <button type="button" className="tc-link" onClick={retry}>
-                  Retry
-                </button>
-              </small>
-            ) : data.ai && !dirty && !report ? (
-              <small role="status" className="ai-problem">
-                Analysing the evidence…
-              </small>
-            ) : null
+              )}
+            </ReviewNote>
           }
           month={month}
           select={select}
@@ -312,10 +296,8 @@ export function Service({
       )}
       {tab === 'Evidence' && (
         <>
-          {brief && month === brief.month && focus.index === index && (
-            <p className="ai-finding">
-              <span>AI assessment</span> {brief.evidence}
-            </p>
+          {focus.index === index && (!brief || brief.month === month) && (
+            <ReviewNote text={brief?.evidence} status={status} />
           )}
           <Evidence
             run={evidence}
@@ -343,36 +325,32 @@ export function Service({
       )}
       {tab === 'Counteroffer' && (
         <>
-          {brief && (
-            <div className="ai-finding">
-              <span>Negotiation guidance</span>
-              <p>{brief.negotiation}</p>
-              {brief.alternative && !locked && (
-                <button
-                  className="tc-link"
-                  type="button"
-                  onClick={() => {
-                    const a = brief.alternative
-                    if (a)
-                      update([
-                        ...terms.slice(0, -1),
-                        {
-                          ...changeLimit(
-                            restoreCoverage(proposal.terms, baseline),
-                            a.service,
-                            a.minutes,
-                          ),
-                          label: 'Counteroffer',
-                        },
-                      ])
-                  }}
-                >
-                  Test {time(brief.alternative.minutes)} for{' '}
-                  {serviceName(brief.alternative.service, snapshot)}
-                </button>
-              )}
-            </div>
-          )}
+          <ReviewNote text={brief?.negotiation} status={status}>
+            {brief?.alternative && !locked && (
+              <button
+                className="tc-link"
+                type="button"
+                onClick={() => {
+                  const a = brief.alternative
+                  if (a)
+                    update([
+                      ...terms.slice(0, -1),
+                      {
+                        ...changeLimit(
+                          restoreCoverage(proposal.terms, baseline),
+                          a.service,
+                          a.minutes,
+                        ),
+                        label: 'Counteroffer',
+                      },
+                    ])
+                }}
+              >
+                Test {time(brief.alternative.minutes)} for{' '}
+                {serviceName(brief.alternative.service, snapshot)}
+              </button>
+            )}
+          </ReviewNote>
           <Offer
             key={month}
             runs={runs}
@@ -424,6 +402,7 @@ export function Service({
       {tab === 'Report' &&
         (protectedReport || !report || dirty || session.analysis.id !== initial.analysis.id ? (
           <ReportView
+            status={status}
             snapshot={snapshot}
             initial={protectedReport}
             build={(options, saved) => (saved ? buildModel(session, saved) : summary(options))}

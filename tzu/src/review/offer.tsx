@@ -154,7 +154,7 @@ export function Offer({
   const evidence = (group: 'met' | 'missed') => inspect(runs.length - 1, group)
   return (
     <>
-      {identical && <p>Change a deadline, target or service to test a counteroffer.</p>}
+      {identical && !locked && <p>Adjust the terms to test a counteroffer.</p>}
       <div className="offer-top">
         <div aria-live="polite">
           {offer.monthly.length > 1 && <small>{period(m.month)}</small>}

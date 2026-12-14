@@ -35,6 +35,20 @@ test('trace a quoted commitment through nine service types into missed deadlines
   }
   let settings: Configuration | undefined
   let saved: Input<'save'> | undefined
+  let calls = 0
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const brief = {
+    month: '2026-11',
+    focus: 'missed',
+    impact: 'Delays affected several desks.',
+    evidence: 'Check which public replies qualify.',
+    negotiation: 'Agree which replies count before extending the deadline.',
+    executive: 'Confirm the scope before signing.',
+    operations: 'Check the reply authors.',
+  }
   await page.exposeFunction('testCall', (method: string, input: Input<'start'> & Input<'save'>) => {
     switch (method) {
       case 'welcome':
@@ -85,20 +99,16 @@ test('trace a quoted commitment through nine service types into missed deadlines
       case 'result':
         return {
           expires,
+          brief: calls === 2 ? brief : undefined,
           decisions: [],
           reports: [],
           results: saved?.scenarios.map((t) => replay(snapshot, t)),
           analysis: { review, id: run, source, settings, snapshot, scenarios: saved?.scenarios },
         }
       case 'analyze':
-        return {
-          brief: {
-            month: '2026-11',
-            focus: 'missed',
-            impact: 'Delays affected several desks.',
-            evidence: 'Check which public replies qualify.',
-          },
-        }
+        calls++
+        if (calls === 1) return { problem: 'Summary unavailable.' }
+        return pending.then(() => ({ brief }))
       default:
         throw Error(method)
     }
@@ -108,7 +118,7 @@ test('trace a quoted commitment through nine service types into missed deadlines
       contentType: 'text/javascript',
       body: `export async function connect(){
    let move
-   return {history:{location:{pathname:'/reviews/${review}'},listen(f){move=f;return ()=>{}}},client:{origin:location.origin,navigate(pathname){move({pathname})},call:window.testCall}}
+   return {history:{location:{pathname:'/reviews/${review}${saved ? '/runs/' + run : ''}'},listen(f){move=f;return ()=>{}}},client:{origin:location.origin,navigate(pathname){move({pathname})},call:window.testCall}}
  }`,
     }),
   )
@@ -129,14 +139,30 @@ test('trace a quoted commitment through nine service types into missed deadlines
   await expect(app.getByLabel('Auto · App')).toBeDisabled()
   await app.getByLabel('Support agent').check()
   await app.getByText('Preview matching requests').click()
-  await expect(app.getByText('AI service matches')).toBeVisible()
+  await expect(app.getByText('Suggested service matches')).toBeVisible()
   await expect(app.getByLabel('Desk 9 response minutes')).toHaveValue('120')
   await expect(app.getByLabel('Monthly target percent')).toHaveValue('')
   await expect(app.getByText('Run proposal')).toBeDisabled()
   await app.getByLabel('Monthly target percent').fill('95')
   await app.getByLabel('I verified').check()
   await app.getByText('Run proposal').click()
-  await expect(app.getByText('Delays affected several desks.')).toBeVisible()
+  const back = app.getByRole('button', { name: 'Back', exact: true })
+  await expect(back.locator('svg')).toBeVisible()
+  await expect(back).toHaveText('')
+  await expect(app.getByText('Summary unavailable.')).toBeVisible()
+  await app.getByRole('button', { name: 'Retry' }).click()
+  const loading = app.getByRole('status', { name: 'Preparing summary' })
+  await expect(loading).toBeVisible()
+  await expect(app.getByLabel('Review month')).toHaveValue('2026-10')
+  await expect(app.getByRole('table', { name: 'Contract comparison' })).toBeVisible()
+  for (const name of ['Evidence', 'Counteroffer', 'Report', 'Impact']) {
+    await app.getByRole('tab', { name }).click()
+    await expect(loading).toBeVisible()
+  }
+  release()
+  await expect(app.getByText(brief.impact)).toBeVisible()
+  await expect(loading).toHaveCount(0)
+  await expect(app.getByText(/AI assessment|Analysing the evidence/)).toHaveCount(0)
   expect(settings?.scope.support).toEqual(['agent'])
   expect(saved?.scenarios[0]?.limits).toHaveLength(9)
   const table = app.getByRole('table', { name: 'Contract comparison' })
@@ -154,12 +180,42 @@ test('trace a quoted commitment through nine service types into missed deadlines
   await app.getByRole('button', { name: /HELP-99/ }).click()
   await expect(app.getByRole('heading', { name: /HELP-99.*late/ })).toBeVisible()
   await app.getByRole('tab', { name: 'Counteroffer' }).click()
+  await expect(app.getByText(brief.negotiation)).toBeVisible()
   await expect(app.getByRole('table').getByRole('row')).toHaveCount(4)
   await app.getByRole('button', { name: 'Show all 9 request types' }).click()
   await expect(app.getByRole('table').getByRole('row')).toHaveCount(10)
   await expect(app.getByText('0 / 0')).toHaveCount(0)
   await app.getByRole('tab', { name: 'Report' }).click()
+  await expect(app.getByText(brief.executive)).toBeVisible()
+  await expect(app.getByRole('heading', { name: source.title })).toHaveCount(1)
+  await app.getByLabel('Audience').selectOption('Negotiation')
+  await expect(app.getByText(brief.executive)).toHaveCount(0)
+  await app.getByLabel('Audience').selectOption('Operations')
+  await expect(app.getByText(brief.operations)).toBeVisible()
   await expect(app.getByText('November 2026 · 3 requests')).toBeVisible()
   await expect(app.getByText('No requests in 1 month.')).toBeVisible()
   await expect(app.getByText(/0 of 0/)).toHaveCount(0)
+  await page.reload()
+  await expect(app.getByText(brief.impact)).toBeVisible()
+  await expect(loading).toHaveCount(0)
+  expect(calls).toBe(2)
+  await app.getByLabel('Review month').selectOption('2026-09')
+  await expect(app.getByRole('heading', { name: 'No covered requests' })).toBeVisible()
+  await expect(app.getByText(/0 of 0/)).toHaveCount(0)
+  await app.getByLabel('Review month').selectOption('2026-10')
+  for (const width of [1440, 1024, 820, 768, 390, 320]) {
+    await page
+      .locator('iframe')
+      .evaluate((frame, width) => frame.setAttribute('width', String(width)), width)
+    const body = app.locator('.desk .body')
+    expect(await body.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
+    const singleLine = await app.getByRole('tab').evaluateAll((tabs) =>
+      tabs.every((tab) => {
+        const range = document.createRange()
+        range.selectNodeContents(tab)
+        return range.getClientRects().length === 1
+      }),
+    )
+    expect(singleLine, 'Tab labels at ' + width + 'px').toBe(true)
+  }
 })

@@ -81,7 +81,10 @@ export function recommendation(
   selected?: string,
 ) {
   const { terms } = proposal
-  const monthly = selected ? proposal.monthly.filter((m) => m.month === selected) : proposal.monthly
+  const candidates = proposal.monthly.filter((m) =>
+    selected ? m.month === selected : volume(m) > 0,
+  )
+  const monthly = candidates.length ? candidates : proposal.monthly
   const held = restoreCoverage(terms, baseline)
   const changedMeasure = baseline && baseline.metric !== terms.metric
   const reopened = terms.limits.filter(
@@ -97,11 +100,9 @@ export function recommendation(
   if (firstGap) {
     const m = firstGap
     const unknown = m.unknown + m.scope
-    const measured = m.met + m.missed
     const details = [
-      measured ? count(m) + ' on time' : '',
-      m.missed ? m.missed + ' missed' : '',
-      unknown ? unknown + ' unverified' : '',
+      m.missed ? m.missed + (m.missed === 1 ? ' missed deadline' : ' missed deadlines') : '',
+      unknown ? unknown + (unknown === 1 ? ' unverified request' : ' unverified requests') : '',
       m.pending ? m.pending + ' pending' : '',
       m.excluded ? m.excluded + ' excluded' : '',
     ].filter(Boolean)
@@ -111,15 +112,9 @@ export function recommendation(
           ? 'Incomplete evidence'
           : m.open
             ? 'Month in progress'
-            : 'Check the evidence'
+            : 'Provisional results'
         : 'No covered requests',
-      detail:
-        (m.provisional ? 'Provisional results' : 'No measured results') +
-        ' for ' +
-        period(m.month) +
-        '. ' +
-        (details.length ? details.join(' · ') + '. ' : '') +
-        (snapshot.gaps[0] ?? ''),
+      detail: [details.join(' · '), snapshot.gaps[0]].filter(Boolean).join('. '),
       month: m.month,
     }
   }
@@ -148,7 +143,9 @@ export function recommendation(
   if (reopened.length) {
     const retained = replay(snapshot, held)
     const lost = monthly.reduce((n, m) => n + m.excluded, 0)
-    const observed = retained.monthly.filter((m) => !selected || m.month === selected)
+    const observed = retained.monthly.filter((m) =>
+      selected ? m.month === selected : volume(m) > 0,
+    )
     const weak = observed.find((m) => m.passed !== true)
     const m = weak ?? observed[0]
     if (m && lost) {

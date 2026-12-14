@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react'
 import { createContext, type ReactNode, useContext } from 'react'
 import type { Entry } from '@/shared/portfolio'
 import type { Client } from '@/ui/client'
@@ -33,8 +34,14 @@ export function Heading({
   const { back } = useDesk()
   return (
     <div className="page-head">
-      <button type="button" className="bare back" aria-label="Back" onClick={onBack ?? back}>
-        Back
+      <button
+        type="button"
+        className="bare back"
+        aria-label="Back"
+        title="Back"
+        onClick={onBack ?? back}
+      >
+        <ArrowLeft size={21} strokeWidth={2} aria-hidden="true" />
       </button>
       <div className="page-title">
         <h1>{title}</h1>

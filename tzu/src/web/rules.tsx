@@ -97,7 +97,7 @@ export function Rules({
       {context?.mapping?.question && <p>{context.mapping.question}</p>}
       {mapped && mapped.length > 0 && (
         <details className="adjust">
-          <summary>AI service matches</summary>
+          <summary>Suggested service matches</summary>
           {mapped.map((m) => (
             <p key={m.service}>
               <strong>{serviceName(m.service, snapshot)}</strong> {m.reason}

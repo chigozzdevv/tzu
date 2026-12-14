@@ -31,12 +31,13 @@ export function Comparison({ runs: all, month, inspect, hideCosts, snapshot }: T
   const hasBaseline = runs[0]?.terms.label === 'Current'
   const mixed = runs.some((r) => r.terms.metric !== runs[0]?.terms.metric)
   const same = runs.every((r) => r.terms.target === runs[0]?.terms.target)
+  const provisional = runs.every((r) => selectedMonth(r, month).provisional)
   const costs = runs.some((r) => r.terms.staffing) && !hideCosts
   return (
     <table className="comparison" aria-label="Contract comparison">
       <thead>
         <tr>
-          <th>Terms</th>
+          <th>{mixed || !runs[0] ? 'Terms' : metricName(runs[0].terms)}</th>
           {runs.map(({ terms }) => (
             <th key={terms.label}>{terms.label}</th>
           ))}
@@ -66,7 +67,6 @@ export function Comparison({ runs: all, month, inspect, hideCosts, snapshot }: T
                     ))}
                   </details>
                 )}
-                {!mixed && runs[0] && <small>{metricName(runs[0].terms)} deadline</small>}
               </th>
               {runs.map(({ terms: t }, i) => {
                 const minutes = t.limits.find((x) => x.service === service)?.minutes
@@ -108,16 +108,19 @@ export function Comparison({ runs: all, month, inspect, hideCosts, snapshot }: T
           </tr>
         )}
         <tr>
-          <th>On time{same && <small>{goal(runs[0]?.terms.target ?? 0)} target</small>}</th>
+          <th>
+            On time
+            {same && <small>{goal(runs[0]?.terms.target ?? 0)} target</small>}
+            {provisional && <small>Provisional</small>}
+          </th>
           {runs.map((r, i) => {
             const m = selectedMonth(r, month)
+            const measured = m.met + m.missed > 0
             const body = (
               <>
                 <strong>{percent(m.rate)}</strong>
-                <small>
-                  {count(m)}
-                  {m.provisional ? ' · Provisional' : ''}
-                </small>
+                {measured && <small>{count(m)}</small>}
+                {!provisional && m.provisional && <small>Provisional</small>}
               </>
             )
             return (
@@ -126,7 +129,11 @@ export function Comparison({ runs: all, month, inspect, hideCosts, snapshot }: T
                   <button
                     className="bare score"
                     type="button"
-                    aria-label={r.terms.label + ' · ' + count(m) + ' on time'}
+                    aria-label={
+                      r.terms.label +
+                      ' · ' +
+                      (measured ? count(m) + ' on time' : 'No measured requests')
+                    }
                     onClick={() => inspect(i)}
                   >
                     {body}
@@ -192,9 +199,6 @@ export function Impact({
   const proposal = runs.length - 2
   return (
     <>
-      {manual && (
-        <small className="scenario-note">Manual scenario · Deadlines entered by the reviewer</small>
-      )}
       <div className="tc-row">
         <h2>{lead.title}</h2>
         {first.monthly.length > 1 && (
@@ -207,9 +211,10 @@ export function Impact({
           </select>
         )}
       </div>
-      <p className="takeaway">{lead.detail}</p>
+      {lead.detail && <p className="takeaway">{lead.detail}</p>}
       {insight}
       <Comparison snapshot={snapshot} runs={runs} month={month} inspect={inspect} />
+      {manual && <small className="scenario-note">Deadlines entered manually</small>}
       <div className="actions impact-actions">
         <Budget
           runs={runs}

@@ -14,9 +14,10 @@
 }
 .desk .paper > h2 {
   font-size: 21px;
+  margin-bottom: 6px;
 }
-.desk .paper > small {
-  margin-top: 6px;
+.desk .paper .review-note {
+  margin-block: 16px;
 }
 .desk .paper h3 {
   font-size: 14px;

@@ -10,6 +10,16 @@ export const period = (month: string) =>
     month: 'long',
     year: 'numeric',
   })
+export const periodRange = (from: string, through: string) => {
+  if (from === through) return period(from)
+  const short = (month: string) =>
+    new Date(month + '-01T12:00Z').toLocaleString('en', {
+      timeZone: 'UTC',
+      month: 'short',
+      year: 'numeric',
+    })
+  return short(from) + ' – ' + short(through)
+}
 export const timestamp = (ms: number, zone: string) =>
   new Date(ms).toLocaleString('en-GB', {
     timeZone: zone,

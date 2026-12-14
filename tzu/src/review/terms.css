@@ -162,9 +162,7 @@
   }
 }
 .desk .scenario-note {
-  color: var(--warn);
-  margin-bottom: 9px;
-  font-size: 13px;
+  margin-top: 10px;
 }
 .desk .service-set summary,
 .desk .passages summary,
@@ -186,16 +184,6 @@
 .desk .tc-link.details-link {
   font-size: 13px;
 }
-.desk .page-head button.back {
-  width: auto;
-  margin-inline: 0 5px;
-  font-weight: 500;
-  min-width: 32px;
-}
-.desk .page-head button.back:hover {
-  background: none;
-  text-decoration: underline;
-}
 .desk .reading .obligation {
   align-items: flex-start;
 }
@@ -211,21 +199,55 @@
 .desk .passages {
   margin-block: 16px;
 }
-.desk .ai-finding {
-  border-left: 2px solid var(--accent);
+.desk .review-note {
+  border-inline-start: 2px solid var(--accent);
   padding-inline-start: 14px;
-  margin: 8px 0 22px;
+  margin-block: 0 20px;
 }
-.desk .ai-finding > span {
-  font-size: 12px;
-  color: var(--accent);
-  font-weight: 600;
+.desk .tc-row:has(> h2) + .review-note {
+  margin-top: 16px;
 }
-.tc-app.desk .ai-finding p {
-  margin: 4px 0 0;
+.desk .review-note .wait {
+  min-height: 42px;
+  justify-items: start;
 }
-.desk .ai-problem {
-  margin-bottom: 12px;
+.desk .takeaway + .review-note .wait {
+  min-height: 64px;
+}
+.desk .review-note .wait span {
+  width: 17px;
+  height: 17px;
+  border-width: 2px;
+}
+.tc-app.desk .review-note p {
+  margin: 0;
+  max-width: 82ch;
+  color: #3d3d46;
+  line-height: 1.55;
+}
+.desk .review-note .tc-link {
+  text-align: left;
+}
+.desk .review-note > .tc-link {
+  margin-block: 3px -4px;
+}
+.desk .note-error {
+  font-size: 13px;
+  color: var(--sub);
+  display: flex;
+  gap: 4px 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .desk .review-note > p {
+    animation: note-in 160ms ease-out;
+  }
+  @keyframes note-in {
+    from {
+      opacity: 0;
+    }
+  }
 }
 .desk .distribution.totals {
   display: flex;
@@ -244,18 +266,11 @@
 @container (max-width: 540px) {
   .desk .page-head .details-link {
     font-size: 12px;
-    line-height: 1.2;
-    max-width: 80px;
-    text-align: right;
-    justify-content: flex-end;
+    white-space: nowrap;
+    margin-top: -3px;
   }
   .desk .reading .obligation {
     flex-wrap: wrap;
-  }
-  .desk .page-head button.back {
-    min-height: 32px;
-    font-size: 12px;
-    margin-top: -4px;
   }
   .desk .assessment .tc-row:has([aria-label="Review month"]) {
     flex-wrap: wrap;

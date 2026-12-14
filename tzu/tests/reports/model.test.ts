@@ -15,6 +15,16 @@ const report: Report = {
   settings: { audience: 'Negotiation', detailed: true, evidence: false, charts: true },
 }
 describe('Private report model', () => {
+  it('keeps the saved summary once in the report and PDF without a separate heading', () => {
+    const insight = 'Confirm which public replies qualify.'
+    const model = buildModel(exampleState, { ...report, insight })
+    expect(model.insight).toBe(insight)
+    expect(JSON.stringify(model.sections)).not.toContain(insight)
+    expect(JSON.stringify(model)).not.toContain('AI assessment')
+    const pdf = makePdf(model)
+    const content = pdf.internal.pages.flat().join('\n')
+    expect(content.split(insight)).toHaveLength(2)
+  })
   it('carries all four scored alternatives and no request keys by default', () => {
     const model = buildModel(exampleState, report)
     const all = JSON.stringify(model)

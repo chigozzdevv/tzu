@@ -3,11 +3,13 @@ import { useRef, useState } from 'react'
 import type { Run, Snapshot } from '@/engine/types'
 import type { Model } from '@/reports/model'
 import { Comparison } from '@/review/impact'
+import { type NoteStatus, ReviewNote } from '@/review/review-note'
 import type { Report, ReportSettings } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { useDesk } from '@/ui/desk'
 
 export function ReportView({
+  status,
   snapshot,
   build,
   save,
@@ -18,6 +20,7 @@ export function ReportView({
   month,
   share,
 }: {
+  status?: NoteStatus
   build: (settings: ReportSettings, saved?: Report) => Model
   save?: (settings: ReportSettings, operation: string) => Promise<Report>
   open?: (report: Report) => Promise<Model>
@@ -91,9 +94,13 @@ export function ReportView({
         )}
       </div>
       <article className="paper">
-        <h2>{model.title}</h2>
+        {selected && <h2>{model.title}</h2>}
         <small>{model.context}</small>
         {model.warning && <p className="attention">{model.warning}</p>}
+        <ReviewNote
+          text={model.insight}
+          status={!selected && settings.audience !== 'Negotiation' ? status : undefined}
+        />
         {model.sections.map(({ heading, lines }, index) => (
           <div key={heading + String(index)}>
             <h3>{heading}</h3>
@@ -147,6 +154,7 @@ export function ReportView({
                   report.title,
                   report.context,
                   report.warning,
+                  report.insight,
                   ...report.sections.map((s) => [s.heading, ...s.lines].join('\n')),
                 ]
                   .filter(Boolean)
