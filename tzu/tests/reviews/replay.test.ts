@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { gunzipSync } from 'node:zlib'
 import { chat } from '@forge/llm'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { validateMeasure } from '@/agent/analysis'
 import { reserve } from '@/agent/budget'
 import { decode } from '@/agent/provider'
 import { handler } from '@/index'
@@ -824,6 +825,21 @@ const brief = {
   focus: 'missed',
   month: '2026-11',
 }
+it('keeps first public reply and resolution findings separate', () => {
+  expect(() => validateMeasure([draft], ['No verified reply or resolution by cutoff.'])).toThrow(
+    /unmeasured/,
+  )
+  expect(() =>
+    validateMeasure([{ ...draft, metric: 'resolution' }], ['Check first response times.']),
+  ).toThrow(/unmeasured/)
+  expect(() => validateMeasure([draft], ['Verify public reply classification.'])).not.toThrow()
+  expect(() =>
+    validateMeasure(
+      [{ ...draft, metric: 'resolution' }, current],
+      ['The clocks cover resolution and first reply.'],
+    ),
+  ).not.toThrow()
+})
 it('presents supported AI terms, maps actual services and saves a reviewed report with advice', async () => {
   vi.stubEnv('TZU_AI', 'development')
   const { review, run, input } = await fixture()
@@ -885,6 +901,11 @@ it('rejects invented citations, invented scores, unknown services and unapproved
     terms: [{ ...reading.terms[0], quote: 'Made up wording' }],
   })
   expect((await ok('interpret', { review, offset: 0 })).reading).toBeUndefined()
+  mockTool('investigate_impact', { ...brief, impact: 'There is no verified resolution.' })
+  expect((await ok('analyze', { review, run })).brief).toBeUndefined()
+  const prompt = vi.mocked(chat).mock.calls.at(-1)?.[0]
+  expect(JSON.stringify(prompt)).toContain('missesWithoutVerifiedPublicReply')
+  expect(JSON.stringify(prompt)).not.toMatch(/resolution/i)
   mockTool('investigate_impact', { ...brief, impact: '99% on time.' })
   expect((await ok('analyze', { review, run })).brief).toBeUndefined()
   mockTool('match_services', {
