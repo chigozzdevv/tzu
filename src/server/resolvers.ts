@@ -16,7 +16,7 @@ import { saveStatement, statement, statements } from '@/monitor/reports'
 import { confirmPlan, getLive, readAlerts, savePlan, updatePolicy } from '@/monitor/store'
 import { refresh } from '@/monitor/worker'
 import { decide, exportReport, report, revisions } from '@/reports/revisions'
-import { loadRun, requireRun, save } from '@/results/runs'
+import { loadRun, recover, requireRun, save } from '@/results/runs'
 import { access, grantsFor } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
 import { transfer } from '@/server/transfer'
@@ -62,20 +62,17 @@ function route<K extends Method>(
         parsed.data,
         __cursor,
         async (id) => grantsFor((await access(id, actor)).review, actor),
-        () => {
-          const execute = async () => {
-            const result = await handler(actor, parsed.data as Input<K>)
-            await recordActivity(actor, name, parsed.data, result)
-            return result
-          }
+        async () => {
           const input = parsed.data
-          if (
+          const execute = () => handler(actor, input as Input<K>)
+          const result =
             ['plan', 'invite', 'alerts', 'remove', 'recordActuals', 'changeFeed'].includes(name) &&
             'review' in input &&
             typeof input.review === 'string'
-          )
-            return serialized(input.review, execute, actor)
-          return execute()
+              ? await serialized(input.review, execute, actor)
+              : await execute()
+          await recordActivity(actor, name, input, result)
+          return result
         },
       )
     } catch (e) {
@@ -122,6 +119,7 @@ export const handler = makeResolver<Bridge>({
   open: route('open', (actor, p) => open(p.review, actor)),
   start: route('start', (actor, p) => collect(p.review, actor, p)),
   resume: route('resume', (actor, p) => collect(p.review, actor, p)),
+  recover: route('recover', recover),
   correct: route('correct', correct),
   save: route('save', save),
   result: route('result', async (actor, p) => {

@@ -130,6 +130,7 @@ export type Api = {
   open: (input: { review: string }) => ReviewData
   start: (input: { review: string; settings: Configuration }) => Progress
   resume: (input: { review: string; collection: string }) => Progress
+  recover: (input: { review: string; run: string }) => Configuration
   correct: (input: {
     review: string
     run?: string

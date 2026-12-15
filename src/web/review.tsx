@@ -5,7 +5,7 @@ import { Active, Alerts } from '@/review/monitor'
 import { Schedule } from '@/review/schedule'
 import { Service } from '@/review/service'
 import type { Obligation } from '@/shared/insights'
-import type { Effective, ReviewData } from '@/shared/review'
+import type { Configuration, Effective, ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { Changes } from '@/ui/changes'
 import { type Client, collectResult, reviewPath } from '@/ui/client'
@@ -29,6 +29,7 @@ export function Review({ client, review, run, report, mode }: Props) {
     review,
     !!data?.ai && !data.changed && !run && !mode && !data.watch,
   )
+  const [recovered, reuse] = useState<Configuration>()
   const [ready, setReady] = useState<Session>()
   const [rule, selectRule] = useState<Effective>()
   const [prior, refresh] = useState<Session>()
@@ -46,6 +47,11 @@ export function Review({ client, review, run, report, mode }: Props) {
           load(latest)
           setReady(undefined)
           refresh(undefined)
+          return
+        }
+        if (recovered) {
+          if (!latest.canEdit) throw Error('Access unavailable.')
+          load(latest)
           return
         }
         const selected = run ?? prior?.analysis.id
@@ -66,7 +72,10 @@ export function Review({ client, review, run, report, mode }: Props) {
         }
         load(latest)
       } catch (e) {
-        if (live) lock(e instanceof Error ? e.message : 'Unable to verify access.')
+        if (live) {
+          reuse(undefined)
+          lock(e instanceof Error ? e.message : 'Unable to verify access.')
+        }
       }
     }
     void check(true)
@@ -79,16 +88,37 @@ export function Review({ client, review, run, report, mode }: Props) {
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', recheck)
     }
-  }, [client, review, run, prior])
+  }, [client, review, run, prior, recovered])
 
   if (blocked)
     return (
       <div>
         <p role="alert">{blocked}</p>
-        {run && (
+        {run && !client.local && (
           <button
             type="button"
             className="tc-primary"
+            disabled={busy}
+            onClick={() =>
+              task(async () => {
+                const input = await client.call('recover', { review, run })
+                const latest = await client.call('open', { review })
+                if (!latest.canEdit || latest.changed)
+                  throw Error('Reopen the contract to review the latest terms.')
+                reuse(input)
+                load(latest)
+                lock('')
+              })
+            }
+          >
+            Refresh from Jira
+          </button>
+        )}
+        {error && <p role="alert">{error}</p>}
+        {run && (
+          <button
+            type="button"
+            className="tc-link"
             onClick={() => client.navigate(reviewPath(review))}
           >
             Reopen contract
@@ -98,6 +128,18 @@ export function Review({ client, review, run, report, mode }: Props) {
           Dashboard
         </button>
       </div>
+    )
+  if (data?.canEdit && recovered && !data.changed)
+    return (
+      <>
+        <Heading title={data.source.title} />
+        <ScopeForm
+          data={data}
+          client={client}
+          recovered={recovered}
+          cancel={() => client.navigate(reviewPath(review))}
+        />
+      </>
     )
   if (!data || (run && !ready && !data.changed)) return <Spinner label={message} />
   const { source, canEdit, changed } = data

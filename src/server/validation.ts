@@ -208,6 +208,7 @@ export const schemas = {
   open: z.strictObject(ref),
   start: z.strictObject({ ...ref, settings }),
   resume: z.strictObject({ ...ref, collection: id }),
+  recover: z.strictObject(run),
   correct: z.strictObject({
     ...ref,
     run: id.optional(),

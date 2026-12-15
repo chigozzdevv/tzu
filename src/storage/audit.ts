@@ -5,6 +5,7 @@ import type { Input, Method } from '@/shared/invoke'
 import type { AuditEvent, Review } from '@/shared/review'
 import { digest } from '@/storage/digest'
 import { claim, keyFor, list } from '@/storage/records'
+import { retain } from '@/storage/reviews'
 
 const actions: Partial<Record<Method, string>> = {
   create: 'Imported page',
@@ -34,8 +35,9 @@ export async function recordActivity(actor: string, name: Method, input: unknown
     output = object(result)
   const review = output.review ?? body.review
   if (typeof review !== 'string') return
-  const ref = await kvs.get<Review>(keyFor(review, 'info'))
-  if (!ref || ref.expires <= Date.now() || actor !== ref.owner) return
+  const current = await kvs.get<Review>(keyFor(review, 'info'))
+  if (!current || current.expires <= Date.now() || actor !== current.owner) return
+  const ref = await retain(review, actor, current)
   const immutable = [
     'report',
     'saveStatement',

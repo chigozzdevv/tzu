@@ -553,6 +553,12 @@ it('blocks cached results when the viewer loses access to comments only', async 
   const { review, run } = await fixture()
   flags.empty = true
   expect(await invoke('result', { review, run })).toMatchObject({ ok: false, code: 'forbidden' })
+  const config = await ok('recover', { review, run })
+  expect(config.scope.project).toBe('HELP')
+  expect(Object.keys(config).sort()).toEqual(['assumption', 'passage', 'scope'])
+  expect((await invoke('recover', { review, run }, 'other')).ok).toBe(false)
+  flags.closed = true
+  expect((await invoke('recover', { review, run })).ok).toBe(false)
 })
 it('validates five native tool results and rejects a forged actor or nested settings', async () => {
   const { review, run } = await fixture()

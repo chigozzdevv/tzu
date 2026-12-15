@@ -36,6 +36,7 @@ export function ScopeForm({
   cancel,
   client,
   prior,
+  recovered,
   forecast,
   rule,
 }: {
@@ -46,6 +47,7 @@ export function ScopeForm({
   client: Client
   forecast?: boolean
   prior?: Session
+  recovered?: Configuration
   rule?: Effective
 }) {
   const {
@@ -56,7 +58,7 @@ export function ScopeForm({
   const [checking, inspect] = useState(false)
   const [choosing, changePassage] = useState(false)
   const [edited, remember] = useState<Configuration>()
-  const prev = edited ?? prior?.analysis.settings
+  const prev = edited ?? prior?.analysis.settings ?? recovered
   const asOf = forecast && !edited && prev ? monthAt(Date.now(), prev.scope.zone) : undefined
   const key = 'tzu.cursor.' + review + (rule?.id ?? '')
   const [cursor, save] = useState(() => position(key))
@@ -217,7 +219,7 @@ export function ScopeForm({
     )
   return (
     <section className="tc-card setup">
-      <h2>{rule || prior ? 'Refresh results' : 'Choose Jira requests'}</h2>
+      <h2>{rule || prior || recovered ? 'Refresh results' : 'Choose Jira requests'}</h2>
 
       {(busy || cursor) && (
         <div className="tc-record">

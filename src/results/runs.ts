@@ -64,6 +64,16 @@ export async function storeRun(
   return { id, ready: false }
 }
 
+export async function recover(actor:string,{review,run}:Input<'recover'>){
+  const {review:ref}=await access(review,actor,true)
+  const marker=await kvs.get<{expires:number}>(keyFor(review,'run:'+run))
+  if(!marker||marker.expires<=Date.now())expired()
+  const data=await getBlob<Ready>(keyFor(review,'ready:'+run))
+  const {analysis}=data
+  if(data.expires<=Date.now()||analysis.review!==review||analysis.id!==run||analysis.source.digest!==ref.digest)denied()
+  const {scope,passage,assumption}=analysis.settings
+  return {scope,passage,assumption}
+}
 export async function loadRun(
   actor: string,
   { review, run }: Input<'result'>,
