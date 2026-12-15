@@ -1,17 +1,47 @@
 import { confluenceIcon, jiraIcon, jiraServiceManagementIcon } from '@atlaskit/logo/raw-icons'
-import { CircleCheck, CircleHelp, ClockAlert } from 'lucide-react'
+import { BellRing, ChartNoAxesCombined, FileText, Link2, ListChecks } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import '@/site/process.css'
 
-const connections = [
-  ['M210 135 C314 135 265 45 440 45', 'M210 135 H440', 'M210 135 C314 135 265 225 440 225'],
-  [
-    'M410 45 H645 C738 45 700 135 800 135',
-    'M410 135 H800',
-    'M410 225 H645 C738 225 700 135 800 135',
-  ],
-  ['M800 135 C925 135 880 45 1040 45', 'M800 135 H1040', 'M800 135 C925 135 880 225 1040 225'],
+const products = [
+  [confluenceIcon, 'Confluence'],
+  [jiraIcon, 'Jira'],
+  [jiraServiceManagementIcon, 'Jira Service Management'],
+] as const
+
+const results = [
+  [ListChecks, 'Key obligations'],
+  [Link2, 'Linked evidence'],
+  [ChartNoAxesCombined, 'Projected impact'],
+  [BellRing, 'Monitoring alerts'],
+] as const
+
+const paths = [
+  'M80 40 H310 C410 40 370 142 500 142',
+  'M80 120 H310 C410 120 390 154 500 154',
+  'M80 200 H310 C410 200 390 166 500 166',
+  'M80 280 H310 C410 280 370 178 500 178',
 ]
+
+function Connections() {
+  return (
+    <svg className="connections" viewBox="0 0 1000 320" preserveAspectRatio="none" aria-hidden>
+      {[false, true].map((outgoing) => (
+        <g
+          key={String(outgoing)}
+          transform={outgoing ? 'translate(1000 0) scale(-1 1)' : undefined}
+        >
+          {paths.map((d) => (
+            <g key={d}>
+              <path d={d} />
+              <path className="signal" d={d} pathLength="1" />
+            </g>
+          ))}
+        </g>
+      ))}
+    </svg>
+  )
+}
 
 export function Flow() {
   const chart = useRef<HTMLDivElement>(null)
@@ -36,49 +66,29 @@ export function Flow() {
       className="contract-flow"
       ref={chart}
       role="img"
-      aria-label="Tzu matches contract terms from Confluence with issue history from Jira and replies from Jira Service Management. It identifies on-time, missed and unverified replies."
+      aria-label="Tzu extracts obligations from a contract or Confluence page, checks them against Jira and Jira Service Management history, and monitors active terms when alerts are on."
     >
-      <svg className="connections" viewBox="0 0 1200 270" preserveAspectRatio="none" aria-hidden>
-        {connections.map((paths) => (
-          <g key={paths[0]}>
-            {paths.map((d) => (
-              <g key={d}>
-                <path d={d} />
-                <path className="signal" d={d} pathLength="1" />
-              </g>
-            ))}
-          </g>
-        ))}
-      </svg>
-      <img className="terms-sheet" src="/contract.svg" width="180" height="210" alt="" />
+      <Connections />
       <div className="flow-sources">
         <div>
-          <img width="32" height="32" src={confluenceIcon} alt="" />
-          <span>Confluence</span>
+          <FileText aria-hidden />
+          <span>Contract</span>
         </div>
-        <div>
-          <img width="32" height="32" src={jiraIcon} alt="" />
-          <span>Jira</span>
-        </div>
-        <div>
-          <img width="32" height="32" src={jiraServiceManagementIcon} alt="" />
-          <span>Jira Service Management</span>
-        </div>
+        {products.map(([icon, name]) => (
+          <div key={name}>
+            <img width="32" height="32" src={icon} alt="" />
+            <span>{name}</span>
+          </div>
+        ))}
       </div>
       <div className="flow-tzu" />
       <div className="flow-results">
-        <div>
-          <CircleCheck />
-          <span>On time</span>
-        </div>
-        <div>
-          <ClockAlert />
-          <span>Missed</span>
-        </div>
-        <div>
-          <CircleHelp />
-          <span>Unverified</span>
-        </div>
+        {results.map(([Icon, name]) => (
+          <div key={name}>
+            <Icon aria-hidden />
+            <span>{name}</span>
+          </div>
+        ))}
       </div>
     </div>
   )

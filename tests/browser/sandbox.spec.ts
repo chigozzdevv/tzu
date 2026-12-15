@@ -62,10 +62,17 @@ test('the process connects contract terms to findings without a second workspace
   const flow = section.getByRole('img', { name: /Confluence.*Jira Service Management/ })
   await expect(section.getByRole('heading')).toHaveText([
     'How it works',
-    'Understand',
-    'Connect',
-    'Evaluate',
+    'Extract',
+    'Correlate',
+    'Monitor',
   ])
+  await expect(flow.locator('.flow-sources span')).toHaveText([
+    'Contract',
+    'Confluence',
+    'Jira',
+    'Jira Service Management',
+  ])
+  await expect(flow.locator('.flow-results')).toContainText('Monitoring alerts')
   await expect(page.locator('iframe[title="Tzu workspace"]')).toHaveCount(1)
   await expect(page.getByLabel('Find ticket')).toHaveCount(0)
   await expect(page.getByText('Which deadline holds up?')).toHaveCount(0)
@@ -81,9 +88,23 @@ test('the process connects contract terms to findings without a second workspace
     )
     .toBe(true)
   await expect(flow.locator('.signal').first()).toHaveCSS('animation-name', 'none')
-  for (const width of [1440, 1024, 820, 768, 390, 320]) {
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [1512, 1440, 1280, 1024, 900, 820, 768, 720, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
     await expect(flow).toBeVisible()
+    const center = await flow.locator('.flow-tzu').evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      return rect.left + rect.width / 2
+    })
+    expect(center).toBeCloseTo(width / 2, 1)
+    const lines = await section
+      .locator('.process p')
+      .evaluateAll((items) =>
+        items.map((p) =>
+          Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)),
+        ),
+      )
+    expect(lines, `Description lines at ${width}px`).toEqual([2, 2, 2])
     expect(await section.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   }
 })

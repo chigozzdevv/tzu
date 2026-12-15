@@ -5,7 +5,7 @@
 #top > #how-it-works > .wrap {
   justify-content: center;
   text-align: center;
-  gap: clamp(48px, 7svh, 88px);
+  gap: clamp(44px, 6.5svh, 80px);
 }
 .process {
   display: grid;
@@ -17,28 +17,21 @@
   font-weight: 500;
 }
 .process p {
-  max-width: 35ch;
+  max-width: 22em;
   margin: 12px auto 0;
   color: var(--muted);
   font-size: clamp(15px, 1.2vw, 18px);
-  line-height: 1.6;
+  line-height: 1.55;
   text-wrap: balance;
-}
-.process-tools {
-  display: none;
 }
 .contract-flow {
   position: relative;
   margin-inline: auto;
   container-type: inline-size;
   width: 100%;
-  max-width: 1240px;
-  height: clamp(234px, 22vw, 308px);
-  font-size: clamp(14px, 1.18vw, 18px);
-  font-weight: 500;
-  line-height: 1.25;
+  max-width: 1080px;
+  height: clamp(248px, 23vw, 320px);
   text-align: left;
-  letter-spacing: -0.02em;
 }
 .connections {
   position: absolute;
@@ -56,19 +49,17 @@
   stroke: var(--accent);
   stroke-width: 2.5;
   stroke-linecap: round;
-  stroke-dasharray: 0.1 1.1;
-  stroke-dashoffset: 0.1;
+  stroke-dasharray: 0.14 1.2;
+  stroke-dashoffset: 0.14;
   opacity: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
   .flowing .signal {
-    animation: trace 1.2s ease-in-out both;
+    animation: trace 1.3s ease-in-out both;
   }
-  .connections > g:nth-child(2) .signal {
-    animation-delay: 0.9s;
-  }
-  .connections > g:nth-child(3) .signal {
-    animation-delay: 2s;
+  .connections > g:last-child .signal {
+    animation-delay: 1.1s;
+    animation-direction: reverse;
   }
   @keyframes trace {
     10%,
@@ -81,96 +72,95 @@
     }
   }
 }
-.terms-sheet {
-  position: absolute;
-  width: 15%;
-  top: 50%;
-  left: 17.5%;
-  transform: translate(-88.89%, -47.62%);
-}
 .flow-sources,
 .flow-results {
   position: absolute;
   top: 0;
-  left: 31%;
   height: 100%;
   display: grid;
-  grid-template-rows: repeat(3, 1fr);
+  grid-template-rows: repeat(4, 1fr);
   align-items: center;
+  font-size: clamp(13px, 1.65cqw, 17px);
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.flow-sources {
+  left: 1%;
   justify-items: start;
-  max-width: 25%;
+}
+.flow-results {
+  right: 1%;
 }
 .flow-sources > div,
 .flow-results > div {
   display: flex;
   align-items: center;
-  padding-inline: 1.3cqw;
-  gap: 0.9cqw;
+  padding-inline: 1.5cqw;
+  gap: 1cqw;
   background: var(--bg);
 }
-.flow-sources img {
-  flex: none;
-  width: clamp(24px, 2.85cqw, 36px);
+.flow-sources img,
+.flow-sources svg,
+.flow-results svg {
+  width: clamp(24px, 3.1cqw, 34px);
   height: auto;
   aspect-ratio: 1;
+}
+.flow-sources svg,
+.flow-results svg {
+  color: var(--accent);
+  stroke-width: 1.6;
+}
+.flow-results svg {
+  width: clamp(22px, 2.65cqw, 28px);
 }
 .flow-tzu {
   position: absolute;
   top: 50%;
-  left: calc(200% / 3);
+  left: 50%;
   transform: translate(-50%, -50%);
-  width: 7.6%;
+  width: clamp(72px, 9.6cqw, 104px);
   aspect-ratio: 1;
   background: url("../brand/tzu-icon.svg") center / contain no-repeat;
   box-shadow: 0 12px 26px -8px #6e245a55;
   border-radius: 24%;
 }
-.flow-results {
-  left: 82%;
-  max-width: 18%;
-}
-.flow-results svg {
-  width: clamp(20px, 2.2cqw, 28px);
-  height: auto;
-  stroke-width: 1.6;
-  color: var(--accent);
-}
-@media (max-width: 759px) {
-  #top > #how-it-works > .wrap {
-    gap: 36px;
-  }
+@media (max-width: 899px) {
   .process {
     grid-template-columns: 1fr;
     gap: 24px;
   }
   .process p {
     margin-top: 6px;
-    max-width: 42ch;
   }
-  .process-tools {
-    display: inline;
+  #top > #how-it-works > .wrap {
+    gap: 36px;
   }
-  .contract-flow {
-    height: clamp(150px, 36vw, 226px);
-  }
-  .flow-sources > div > span,
-  .flow-results > div > span {
+}
+@container (max-width: 620px) {
+  .flow-sources span,
+  .flow-results span {
     display: none;
   }
   .flow-sources {
-    left: 34%;
+    left: 3%;
   }
   .flow-results {
-    left: 86%;
+    right: 3%;
   }
-  .flow-sources > div,
-  .flow-results > div {
-    padding-inline: 1.5cqw;
+  .flow-sources img,
+  .flow-sources svg,
+  .flow-results svg {
+    width: clamp(22px, 7cqw, 32px);
   }
   .flow-tzu {
-    width: 11%;
+    width: clamp(48px, 15cqw, 70px);
   }
-  .terms-sheet {
-    width: 20%;
+}
+@media (max-width: 700px) {
+  .contract-flow {
+    height: clamp(168px, 44vw, 230px);
   }
 }
