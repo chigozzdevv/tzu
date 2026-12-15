@@ -1,5 +1,5 @@
 import { Ellipsis, X } from 'lucide-react'
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react'
 
 export function Dialog({
   title,
@@ -38,20 +38,38 @@ export function Dialog({
   )
 }
 
-export function More({ children }: { children: ReactNode }) {
+export function More({
+  children,
+  trigger,
+  label = trigger ? undefined : 'More actions',
+  disabled = false,
+}: {
+  children: ReactNode
+  trigger?: ReactNode
+  label?: string
+  disabled?: boolean
+}) {
   const [open, set] = useState(false)
   const root = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const focus = useRef<'first' | 'last' | null>(null)
   const id = useId()
+  const focusItem = useCallback(() => {
+    if (!focus.current) return
+    const items = root.current?.querySelectorAll<HTMLButtonElement>('fieldset button:enabled')
+    if (items?.length) items[focus.current === 'last' ? items.length - 1 : 0]?.focus()
+    focus.current = null
+  }, [])
   useEffect(() => {
     if (!open) return
+    focusItem()
     function outside(e: Event) {
       if (!root.current?.contains(e.target as Node)) set(false)
     }
     function key(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         set(false)
-        trigger.current?.focus()
+        button.current?.focus()
       }
     }
     document.addEventListener('pointerdown', outside)
@@ -62,20 +80,28 @@ export function More({ children }: { children: ReactNode }) {
       document.removeEventListener('focusin', outside)
       document.removeEventListener('keydown', key)
     }
-  }, [open])
+  }, [open, focusItem])
   return (
     <div className="more" ref={root}>
       <button
-        ref={trigger}
+        ref={button}
         type="button"
         className="bare tool"
-        aria-label="More actions"
-        title="More actions"
+        disabled={disabled}
+        aria-label={label}
+        title={label}
         aria-expanded={open}
-        aria-controls={id}
+        aria-controls={open ? id : undefined}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+          event.preventDefault()
+          focus.current = event.key === 'ArrowDown' ? 'first' : 'last'
+          if (open) focusItem()
+          else set(true)
+        }}
         onClick={() => set(!open)}
       >
-        <Ellipsis size={19} />
+        {trigger ?? <Ellipsis size={19} />}
       </button>
       {open && (
         <fieldset
@@ -93,7 +119,7 @@ export function More({ children }: { children: ReactNode }) {
           }}
           onClick={(e) => {
             if ((e.target as Element).closest('button')) {
-              trigger.current?.focus()
+              button.current?.focus()
               set(false)
             }
           }}

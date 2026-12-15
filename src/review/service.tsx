@@ -300,10 +300,12 @@ export function Service({
         heading: 'Evidence',
         lines: [settings.assumption, snapshot.zone, ...snapshot.gaps],
       })
-    sections.push({
-      heading: 'Monthly results',
-      lines: monthlyLines(visibleRuns(runs)),
-    })
+    const visible = visibleRuns(runs)
+    const breakdown = visible.some(({ monthly }) =>
+      monthly.some((m) => m.excluded || m.unknown || m.scope || m.pending || !volume(m)),
+    )
+    if (snapshot.from !== snapshot.through || breakdown)
+      sections.push({ heading: 'Monthly results', lines: monthlyLines(visible) })
     return {
       title: source.title,
       insight:

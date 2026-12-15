@@ -8,6 +8,7 @@ import {
   fraction,
   pct,
   period,
+  periodRange,
   requestCount,
   serviceName,
   timestamp,
@@ -16,6 +17,7 @@ import {
 } from '@/ui/format'
 
 export type Section = {
+  kind?: 'summary' | 'references'
   heading: string
   lines: string[]
   chart?: { names: string[]; rows: Tally[] }
@@ -98,6 +100,7 @@ export function buildModel(data: Ready, report: Report) {
   }
   const empty = first.monthly.filter(inactive).length
   const summary: Section = {
+    kind: 'summary',
     heading: 'Monthly performance',
     lines: results.map((r) => {
       const passed = r.monthly.filter((m) => m.passed === true).length
@@ -238,6 +241,7 @@ export function buildModel(data: Ready, report: Report) {
     })
   }
   sections.push({
+    kind: 'references',
     heading: 'References',
     lines: [
       report.id ? 'Run ' + analysis.id : 'Based on run ' + analysis.id,
@@ -285,15 +289,14 @@ export function buildModel(data: Ready, report: Report) {
   return {
     title: audience + ' brief',
     ...(report.insight && { insight: report.insight }),
-    context:
-      (sample ? 'Fictional sample · ' : 'Private · ') +
-      settings.scope.customer +
-      ' · ' +
-      snapshot.from +
-      ' to ' +
-      snapshot.through +
-      ' · ' +
+    context: [
+      sample ? 'Fictional sample' : 'Private',
+      settings.scope.customer?.trim(),
+      periodRange(snapshot.from, snapshot.through),
       requestCount(snapshot.tickets.length),
+    ]
+      .filter(Boolean)
+      .join(' · '),
     warning: warning
       ? 'Incomplete evidence or coverage. Withhold recommendations for unresolved months.'
       : '',

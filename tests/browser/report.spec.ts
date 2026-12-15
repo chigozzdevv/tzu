@@ -1,0 +1,120 @@
+import { expect, test } from '@playwright/test'
+import { example } from '@/samples/session'
+import type { Report } from '@/shared/review'
+import { reviewPath } from '@/ui/client'
+
+test('a saved report has one copy control and copies only the selected revision', async ({
+  page,
+}) => {
+  const session = example()
+  const review = 'a'.repeat(30)
+  const run = 'b'.repeat(30)
+  session.analysis.review = review
+  session.analysis.id = run
+  session.expires = Date.now() + 600000
+  const first: Report = {
+    id: 'c'.repeat(30),
+    revision: 1,
+    run,
+    created: Date.now(),
+    settings: { audience: 'Executive', charts: false, evidence: false, detailed: false },
+  }
+  const last: Report = {
+    ...first,
+    id: 'd'.repeat(30),
+    revision: 2,
+    settings: { ...first.settings, audience: 'Negotiation' },
+  }
+  session.reports = [first, last]
+  await page.exposeFunction('reportCall', (method: string, input: { report?: string }) => {
+    switch (method) {
+      case 'welcome':
+        return { jira: true, installation: 'site', recent: [] }
+      case 'open':
+        return {
+          review: { id: review },
+          source: { id: 'direct', title: 'Support', passages: [] },
+          canEdit: true,
+          runs: [run],
+          installation: 'site',
+        }
+      case 'result':
+        return session
+      case 'export':
+        return { ready: session, report: session.reports.find((r) => r.id === input.report) }
+      default:
+        throw Error(method)
+    }
+  })
+  await page.route('**/bridge.ts*', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `export async function connect() {
+        Object.defineProperty(navigator, 'clipboard', {value: {
+          async writeText(value) { document.body.dataset.copied = value }
+        }})
+        return {
+          history: {location: {pathname: '${reviewPath(review, run, last.id)}'}, listen(){return ()=>{}}},
+          client: {origin:'https://example.test', call:window.reportCall}
+        }
+      }`,
+    }),
+  )
+  await page.route('**/frame', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<iframe src="/" width="900" height="890"></iframe>',
+    }),
+  )
+  await page.goto('/frame')
+  const app = page.frameLocator('iframe')
+  const button = (name: string) => app.getByRole('button', { name, exact: true })
+  const actions = button('Copy options')
+  const link = button('Copy link')
+  const history = button('Review history')
+  const body = app.locator('body')
+  await expect(button('Copy report')).toBeVisible()
+  await expect(history).toHaveCount(0)
+  await expect(app.getByRole('heading', { name: 'Monthly performance' })).toHaveCount(0)
+  await expect(app.getByRole('heading', { name: 'November 2026' })).toBeVisible()
+  const reference = app.getByText('Run ' + run)
+  await expect(reference).toBeHidden()
+  await app.getByText('References', { exact: true }).click()
+  await expect(reference).toBeVisible()
+  await app.getByText('References', { exact: true }).click()
+  await expect(link).toHaveCount(0)
+  await expect(app.getByRole('heading', { name: 'Negotiation brief' })).toHaveCount(0)
+  await button('More actions').click()
+  await expect(history).toHaveCount(1)
+  await actions.click()
+  await expect(history).toHaveCount(0)
+  await expect(link).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(actions).toBeFocused()
+  await actions.press('ArrowDown')
+  await expect(link).toBeFocused()
+  await link.press('Enter')
+  const url = (item: Report) => 'https://example.test/apps/site' + reviewPath(review, run, item.id)
+  await expect(body).toHaveAttribute('data-copied', url(last))
+  await expect(link).toHaveCount(0)
+  await button('Copy report').click()
+  await expect(body).toHaveAttribute('data-copied', /^Negotiation brief\n/)
+  await expect(body).toHaveAttribute('data-copied', /References\nRun /)
+  await page.locator('iframe').evaluate((el) => el.setAttribute('width', '320'))
+  await button('Revision 2 · Negotiation').click()
+  await expect(app.locator('.more-list button')).toHaveCount(1)
+  await app.getByRole('button', { name: /Revision 1 · Executive/ }).click()
+  await expect(button('Revision 1 · Executive')).toBeVisible()
+  await actions.click()
+  await expect(link).toBeInViewport({ ratio: 1 })
+  await link.click()
+  await expect(body).toHaveAttribute('data-copied', url(first))
+  await button('Back to latest').click()
+  await expect(actions).toHaveCount(0)
+  await expect(button('Export PDF')).toBeVisible()
+  await button('Saved reports').click()
+  await expect(app.locator('.more-list button')).toHaveCount(2)
+  expect(await body.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(320)
+  await app.getByLabel('Audience').focus()
+  await expect(app.locator('.more-list')).toHaveCount(0)
+})

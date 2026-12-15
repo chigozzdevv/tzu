@@ -31,6 +31,13 @@ describe('Private report model', () => {
       JSON.stringify(buildModel(partial, { ...report, run: partial.analysis.id })),
     ).not.toContain('USD 120')
   })
+  it('shows a single review month once and omits blank customer names', () => {
+    const session = structuredClone(exampleState)
+    session.analysis.settings.scope.customer = ''
+    expect(buildModel(session, report).context).toBe(
+      'Fictional sample · November 2026 · 100 requests',
+    )
+  })
   it('keeps the saved summary once in the report and PDF without a separate heading', () => {
     const insight = 'Confirm which public replies qualify.'
     const model = buildModel(exampleState, { ...report, insight })

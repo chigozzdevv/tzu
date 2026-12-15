@@ -87,7 +87,6 @@
     0 8px 28px #25172518,
     0 1px 3px #2517250a;
 }
-.desk .revision,
 .desk .link-options button,
 .desk .more .more-list button {
   border: 0;
@@ -101,7 +100,6 @@
   font-size: 14px;
 }
 .desk .page-head .bare.tool:hover,
-.desk .revision:hover,
 .desk .sheet-modal .modal-title .bare:hover {
   background: var(--shade);
   color: var(--ink);
@@ -177,16 +175,6 @@
   align-items: stretch;
   flex-direction: column;
   display: flex;
-  gap: 12px;
-}
-.desk .sheet-modal .revision {
-  justify-content: space-between;
-}
-.desk .report-bar {
-  flex-wrap: wrap;
-  gap: 12px;
-}
-.desk .report-bar .tc-actions {
   gap: 12px;
 }
 .desk .clause {
@@ -325,13 +313,6 @@
   .desk .account-line {
     margin-left: 0;
     gap: 12px;
-  }
-  .desk .report-bar > .tc-actions {
-    width: 100%;
-    justify-content: space-between;
-  }
-  .desk .report-bar > .tc-actions:last-child button {
-    flex: 1;
   }
   .desk .page-head {
     gap: 6px;
