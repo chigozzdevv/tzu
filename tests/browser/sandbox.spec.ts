@@ -112,6 +112,61 @@ test('the process connects contract terms to findings without a second workspace
   }
 })
 
+test('Rovo shows one answer at a time and opens the corresponding sandbox view', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const section = page.getByRole('region', { name: 'Ask Tzu in Rovo' })
+  const reply = section.getByRole('tabpanel')
+  for (const [action, detail, view] of [
+    ['Read the contract', '95% of requests', 'Contract'],
+    ['Check the evidence', '100 requests', 'Evidence'],
+    ['Test a deadline', '87 of 100 replies', 'Impact'],
+    ['Find a counteroffer', '4 hours for Integrations', 'Counteroffer'],
+    ['Draft a private report', 'once you confirm', 'Report'],
+  ] as const) {
+    await page.goto('/#rovo')
+    await section.getByRole('tab', { name: action }).click()
+    await expect(reply).toHaveAccessibleName(action)
+    await expect(reply).toContainText(detail)
+    if (view === 'Impact' || view === 'Counteroffer') {
+      await expect(reply.locator('dd')).toHaveText(['76%', view === 'Impact' ? '87%' : '95%'])
+    }
+    await reply.getByRole('link').click()
+    await expect(page.getByRole('heading', { name: 'Support renewal' })).toBeVisible()
+    if (view === 'Contract') {
+      await expect(page.getByRole('button', { name: 'Contract', pressed: true })).toBeVisible()
+    } else {
+      await expect(page.getByRole('tabpanel', { name: view })).toBeVisible()
+    }
+  }
+})
+
+test('Rovo tools keep the conversation in place at phone and desktop widths', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/#rovo')
+  const section = page.getByRole('region', { name: 'Ask Tzu in Rovo' })
+  const active = section.getByRole('tab', { selected: true })
+  await expect(active).toHaveText('Test a deadline')
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [1440, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    const chat = section.locator('.rovo-chat')
+    const height = await chat.evaluate((element) => element.clientHeight)
+    await active.press('Home')
+    for (const tab of await section.getByRole('tab').all()) {
+      await expect(tab).toBeFocused()
+      await expect(tab).toHaveAttribute('aria-selected', 'true')
+      expect(await chat.evaluate((element) => element.clientHeight)).toBe(height)
+      expect(await section.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+        true,
+      )
+      await tab.press('ArrowDown')
+    }
+    await expect(active).toHaveText('Read the contract')
+  }
+})
+
 test('the footer opens the editable counteroffer and ticket search stays in the tour', async ({
   page,
 }) => {

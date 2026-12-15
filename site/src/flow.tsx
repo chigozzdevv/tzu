@@ -76,7 +76,7 @@ export function Flow() {
         </div>
         {products.map(([icon, name]) => (
           <div key={name}>
-            <img width="32" height="32" src={icon} alt="" />
+            <img width="32" height="32" src={icon} alt="" loading="lazy" />
             <span>{name}</span>
           </div>
         ))}

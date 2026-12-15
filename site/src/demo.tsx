@@ -10,6 +10,7 @@ import '@/workspace/styles'
 import '@/site/preview.css'
 
 const guided = window.parent !== window && location.search === '?tour'
+const view = new URLSearchParams(location.search).get('view')
 const send = (message: string) => window.parent.postMessage(message, location.origin)
 
 function sandbox() {
@@ -42,7 +43,7 @@ function sandbox() {
       }
     },
     selected(current, tab) {
-      if (!applying && current === renewalPath && isView(tab)) send(tab)
+      if (guided && !applying && current === renewalPath && isView(tab)) send(tab)
     },
   }
 
@@ -58,7 +59,11 @@ function sandbox() {
     if (!review?.latest || !agreement?.watch) throw Error('Renewal unavailable.')
     renewalPath = entryPath(review)
     path = renewalPath
-    if (!guided) return { client, initial: path }
+    if (!guided) {
+      if (view === 'Contract') path = reviewPath(review.id) + '/source'
+      if (view === 'Evidence' || view === 'Counteroffer' || view === 'Report') requested = view
+      return { client, initial: path }
+    }
 
     const activePath = entryPath(agreement)
     const runPrefix = reviewPath(review.id) + '/runs/'
@@ -108,7 +113,7 @@ function sandbox() {
   }
 
   return (
-    <TabNavigation.Provider value={guided ? navigation : null}>
+    <TabNavigation.Provider value={guided || view ? navigation : null}>
       <Workspace connect={connect} />
     </TabNavigation.Provider>
   )

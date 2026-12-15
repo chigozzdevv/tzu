@@ -6,6 +6,7 @@ import { buildModel } from '@/reports/model'
 import { makePdf } from '@/reports/pdf'
 import { localClient } from '@/samples/local'
 import { counter, draft, sample, terms } from '@/samples/renewal'
+import { stats } from '@/site/renewal-stats'
 import { baseline, proposal, renewal, support } from '@/site/support'
 import { actionsFor, collectResult, saveRun } from '@/ui/client'
 
@@ -27,18 +28,29 @@ async function openSandbox() {
 describe('landing page support renewal', () => {
   it('keeps the published deadlines consistent with the Jira replay', () => {
     const page = readFileSync('site/index.html', 'utf-8')
-    for (const [minutes, met, claim] of [
-      [120, 76, 'Only 76 of your last 100 replies'],
-      [180, 87, 'Only 87 of 100 replies were that fast'],
-      [240, 95, '4 hours gets you to 95'],
+    for (const [minutes, met] of [
+      [120, 76],
+      [180, 87],
+      [240, 95],
     ] as const) {
       const run = replay(support, terms('First reply', minutes, minutes))
       expect(run.monthly[0]).toMatchObject({ met, covered: 100, missed: 100 - met })
-      expect(page.replaceAll('&nbsp;', ' ')).toContain(claim)
     }
+    expect(page).toContain('Only 76 of your last 100 replies')
     expect(page).toContain('Ask for 4 hours instead.</strong> That gets you to 95.')
     expect(proposal.monthly[0]?.met).toBe(76)
     expect(replay(sample, draft).monthly[0]).toMatchObject({ met: 88, covered: 90 })
+  })
+
+  it('tests a longer Core deadline separately from the full counteroffer', () => {
+    const core = replay(support, changeLimit(proposal.terms, 'Core', 180))
+    expect(core.terms.limits).toEqual([
+      { service: 'Core', minutes: 180 },
+      { service: 'Integrations', minutes: 120 },
+    ])
+    expect(stats.proposed).toMatchObject({ met: 76, covered: 100, rate: '76%' })
+    expect(stats.trial).toMatchObject({ met: 87, covered: 100, rate: '87%' })
+    expect(stats.offer).toMatchObject({ met: 95, covered: 100, rate: '95%' })
   })
 
   it('opens the same proposal and active terms from the workspace', async () => {

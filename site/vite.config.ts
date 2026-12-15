@@ -1,6 +1,12 @@
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, runnerImport } from 'vite'
+
+const alias = {
+  '@/site': fileURLToPath(new URL('./src', import.meta.url)),
+  '@': fileURLToPath(new URL('../src', import.meta.url)),
+}
+const statsPath = fileURLToPath(new URL('./src/renewal-stats.ts', import.meta.url))
 
 export default defineConfig({
   server: {
@@ -12,6 +18,19 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    {
+      name: 'precompute-renewal',
+      apply: 'build',
+      async load(id) {
+        if (id !== statsPath) return
+        const { module, dependencies } = await runnerImport<typeof import('@/site/renewal-stats')>(
+          id,
+          { resolve: { alias } },
+        )
+        for (const file of dependencies) this.addWatchFile(file)
+        return `export const stats = ${JSON.stringify(module.stats)}`
+      },
+    },
     {
       name: 'isolate-public-demo',
       generateBundle() {
@@ -36,10 +55,5 @@ export default defineConfig({
       },
     },
   },
-  resolve: {
-    alias: {
-      '@/site': fileURLToPath(new URL('./src', import.meta.url)),
-      '@': fileURLToPath(new URL('../src', import.meta.url)),
-    },
-  },
+  resolve: { alias },
 })
