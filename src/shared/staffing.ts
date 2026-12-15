@@ -35,6 +35,14 @@ const aliases = new Map<string, Field>([
   ['monthly staffing cost', 'base'],
   ['extra hourly cost', 'hourly'],
   ['hourly overtime cost', 'hourly'],
+  ['overtime hourly cost', 'hourly'],
+  ['overtime cost per hour', 'hourly'],
+  ['extra staffing cost per hour', 'hourly'],
+  ['additional staffing cost per hour', 'hourly'],
+  ['base staffing cost per month', 'base'],
+  ['monthly staffing base', 'base'],
+  ['monthly overtime capacity', 'capacity'],
+  ['monthly overtime hours available', 'capacity'],
   ['monthly extra hours available', 'capacity'],
   ['proposed extra hours per month', 'proposal'],
   ['counteroffer monthly extra hours', 'counteroffer'],
@@ -60,7 +68,7 @@ function fieldValue(raw: unknown) {
 function parse(field: Field, raw: unknown): Figures | undefined {
   const item = fieldValue(raw)
   if (typeof item !== 'number' && typeof item !== 'string') return
-  const value = String(item).trim()
+  let value = String(item).trim()
   if (!value || value.length > 100) return
   if (field === 'pool') {
     if (
@@ -75,6 +83,9 @@ function parse(field: Field, raw: unknown): Figures | undefined {
     return validCurrency(currency) ? { currency } : undefined
   }
   const money = field === 'base' || field === 'hourly'
+  if (field === 'hourly') value = value.replace(/\s*(?:\/|per\s+)\s*(?:hr|h|hour)$/i, '')
+  if (field !== 'hourly') value = value.replace(/\s*(?:\/|per\s+)\s*(?:mo|month)$/i, '')
+  if (money) value = value.replace(/^₦/, 'NGN ').replace(/^€/, 'EUR ').replace(/^US\$/i, 'USD ')
   const match =
     /^(?:([a-z]{3})\s*)?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?(?:\s*([a-z]{3}|hours?|hrs?|h))?$/i.exec(
       value,
@@ -129,13 +140,26 @@ export function collectFigures() {
 
 export function documentFigures(passages: Passage[]) {
   const collected = collectFigures()
+  function read(label: string, entry: string) {
+    const hint = /\s+\(([A-Za-z]{3})\)$/.exec(label.trim())
+    const field = staffingField(hint ? label.trim().slice(0, hint.index) : label)
+    if (!field) return
+    if (hint?.[1] && (field === 'base' || field === 'hourly')) collected.add('currency', hint[1])
+    collected.add(field, entry.trim().replace(/\.$/, ''))
+  }
   for (const passage of passages) {
-    for (const line of passage.text.split(/[\n;]/)) {
-      const pair = /^([^:=]{1,64})[:=]\s*(.+)$/.exec(line.trim())
-      if (!pair?.[1] || !pair[2]) continue
-      const field = staffingField(pair[1])
-      if (!field) continue
-      collected.add(field, pair[2].trim().replace(/\.$/, ''))
+    if (passage.blocked) continue
+    const row = /(?:^| \/ )Row \d+$/.test(passage.location)
+    const parts = row ? passage.text.split(' | ') : passage.text.split(/[\n;]/)
+    if (row && parts.length === 2 && parts[0] && parts[1] && staffingField(parts[0])) {
+      read(parts[0], parts[1])
+      continue
+    }
+    for (const line of parts) {
+      const pair = (row ? /^(.{1,70}?)\s+·\s+(.+)$/ : /^([^:=]{1,70})[:=]\s*(.+)$/).exec(
+        line.trim(),
+      )
+      if (pair?.[1] && pair[2]) read(pair[1], pair[2])
     }
   }
   return collected.result()

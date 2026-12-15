@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { textPassages } from '@/clauses/parse'
+import { passages, textPassages } from '@/clauses/parse'
 import { changeLimit } from '@/engine/optimize'
 import type { Run, Staffing, Terms } from '@/engine/types'
 import { costPlan, estimates } from '@/review/estimates'
@@ -148,4 +148,20 @@ it('uses explicit rates and term hours without requiring payroll or guessing mis
   expect(plan.complete).toBe(true)
   expect(plan.projected[0]?.terms.staffing).toEqual({ currency: 'USD', hourly: 25, hours: 4 })
   expect(costPlan(options, inputs, [], false, false).complete).toBe(false)
+})
+
+it('reads explicit Confluence staffing rows, currency headers and monthly units', () => {
+  const rows = passages(
+    '<table><tr><th>Staffing team</th><th>Overtime cost per hour (NGN)</th><th>Proposal extra hours per month</th></tr><tr><td>Care</td><td>₦2,500/hr</td><td>12h/month</td></tr></table><table><tr><th>Base monthly staffing cost</th><td>NGN 400,000 per month</td></tr></table>',
+  )
+  expect(documentFigures(rows)).toEqual({
+    values: { pool: 'Care', currency: 'NGN', hourly: 2500, proposal: 12, base: 400000 },
+    conflicts: [],
+  })
+  const blocked = passages('<p>Monthly staffing cost: USD 9000<ac:structured-macro /></p>')
+  expect(documentFigures(blocked).values).toEqual({})
+  expect(documentFigures(textPassages('Cost per extra hour: $35', 'Cost')).values).toEqual({})
+  const mixed = documentFigures(textPassages('Cost per extra hour (GBP): USD 10', 'Cost'))
+  expect(mixed.values).toEqual({})
+  expect(mixed.conflicts).toContain('currency')
 })
