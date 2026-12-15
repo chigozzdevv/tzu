@@ -109,6 +109,11 @@ export type Api = {
   preview: (input: { page: string }) => Source
   intake: (input: Intake) => { review: string; installation: string }
   create: (input: { page: string; version: number }) => { review: string; installation: string }
+  audit: (input: { review: string }) => import('@/shared/review').AuditEvent[]
+  updatedPage: (input: { review: string; version: number; digest: string }) => {
+    review: string
+    installation: string
+  }
   open: (input: { review: string }) => ReviewData
   start: (input: { review: string; settings: Configuration }) => Progress
   resume: (input: { review: string; collection: string }) => Progress

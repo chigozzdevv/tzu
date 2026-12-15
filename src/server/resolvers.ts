@@ -20,9 +20,19 @@ import { denied, ReviewError } from '@/server/errors'
 import { transfer } from '@/server/transfer'
 import { schemas } from '@/server/validation'
 import type { Bridge, Envelope, Input, Method, Output } from '@/shared/invoke'
+import { audit, recordActivity } from '@/storage/audit'
 import { capacity } from '@/storage/capacity'
 import { serialized } from '@/storage/lock'
-import { create, intake, invite, linkReview, open, remove, welcome } from '@/storage/reviews'
+import {
+  create,
+  intake,
+  invite,
+  linkReview,
+  open,
+  remove,
+  updatedPage,
+  welcome,
+} from '@/storage/reviews'
 
 function route<K extends Method>(
   name: K,
@@ -51,7 +61,11 @@ function route<K extends Method>(
         __cursor,
         async (id) => grantsFor((await access(id, actor)).review, actor),
         () => {
-          const execute = () => handler(actor, parsed.data as Input<K>)
+          const execute = async () => {
+            const result = await handler(actor, parsed.data as Input<K>)
+            await recordActivity(actor, name, parsed.data, result)
+            return result
+          }
           const input = parsed.data
           if (
             ['plan', 'invite', 'alerts', 'remove', 'recordActuals', 'changeFeed'].includes(name) &&
@@ -98,6 +112,8 @@ export const handler = makeResolver<Bridge>({
   linkReview: route('linkReview', linkReview),
   intake: route('intake', intake),
   create: route('create', (actor, p) => create(actor, p.page, p.version)),
+  audit: route('audit', audit),
+  updatedPage: route('updatedPage', updatedPage),
   open: route('open', (actor, p) => open(p.review, actor)),
   start: route('start', (actor, p) => collect(p.review, actor, p)),
   resume: route('resume', (actor, p) => collect(p.review, actor, p)),

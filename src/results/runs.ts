@@ -11,7 +11,7 @@ import type { Evidence, Input, Ready } from '@/shared/invoke'
 import type { Analysis } from '@/shared/review'
 import { digest } from '@/storage/digest'
 import { verifyRule } from '@/storage/effective'
-import { getBlob, keyFor, putBlob } from '@/storage/records'
+import { day, getBlob, keyFor, putBlob } from '@/storage/records'
 
 export async function save(actor: string, { review, snapshot, scenarios }: Input<'save'>) {
   const { review: ref } = await access(review, actor, true)
@@ -50,7 +50,7 @@ export async function storeRun(
     scenarios,
     engine: engineVersion,
   }
-  const id = digest(base)
+  const id = digest({ ...base, source: { ...source, expires: ref.created + 30 * day } })
   if (await kvs.get(keyFor(review, `run:${id}`))) return { id, ready: true }
   const analysis: Analysis = { id, created: Date.now(), ...base }
   await putBlob(keyFor(review, `task:${id}`), { analysis, expires }, expires)

@@ -102,7 +102,16 @@ export type Report = {
   created: number
   revision: number
 }
+export type AuditEvent = {
+  id: string
+  action: string
+  at: number
+  actor: string
+  record?: string
+  revision?: number
+}
 export type ReviewData = {
+  previous?: Source
   link?: Link
   replacedBy?: string
   activeSource?: boolean

@@ -102,7 +102,7 @@ vi.mock('@forge/api', () => {
   const response = (obj: unknown) => ({ ok: true, status: 200, json: async () => obj })
   const denied = { ok: false, status: 403 }
   const client = {
-    requestConfluence: async () =>
+    requestConfluence: async (url: string) =>
       flags.closed
         ? denied
         : response({
@@ -110,8 +110,15 @@ vi.mock('@forge/api', () => {
             spaceId: '10',
             title: 'Private title',
             status: 'current',
-            version: { number: flags.version },
-            body: { storage: { value: '<p>First reply within 2 hours</p>' } },
+            version: { number: url.includes('&version=1') ? 1 : flags.version },
+            body: {
+              storage: {
+                value:
+                  url.includes('&version=1') || flags.version === 1
+                    ? '<p>First reply within 2 hours</p>'
+                    : '<p>First reply within 4 hours</p>',
+              },
+            },
           }),
     requestJira: async (url: string, options?: { body: string }) => {
       if (flags.denied) return denied
@@ -290,6 +297,16 @@ it('checks Confluence permissions on every read when extra text is attached', as
   })
   expect((await ok('open', { review })).source.passages).toHaveLength(2)
   flags.version++
+  const changed = await ok('open', { review })
+  expect(changed.changed).toBe(true)
+  expect(changed.previous?.passages[0]?.minutes).toBe(120)
+  expect(changed.source.passages[0]?.minutes).toBe(240)
+  const update = { review, digest: changed.source.digest, version: changed.source.version }
+  expect((await invoke('updatedPage', { ...update, version: 1 })).ok).toBe(false)
+  const next = await ok('updatedPage', update)
+  expect((await ok('open', { review: next.review })).source.passages).toEqual(
+    changed.source.passages,
+  )
   expect((await ok('open', { review })).changed).toBe(true)
   flags.closed = true
   expect((await invoke('open', { review })).ok).toBe(false)
@@ -743,7 +760,7 @@ it('checks new requests only after activation, deduplicates alerts and stops on 
     expect((await invoke('correct', { ...confirmation, snapshot: '0'.repeat(64) })).ok).toBe(false)
     await ok('correct', confirmation)
     expect(jobs.pop()).toEqual({ id: review, origin: 'manual' })
-    await checkContract(review,undefined,'manual')
+    await checkContract(review, undefined, 'manual')
     expect((await ok('live', { review }))?.result.monthly[0]).toMatchObject({
       unknown: 2,
       missed: 1,
@@ -1936,4 +1953,31 @@ it('records verified missing replies in a separate immutable replay with source 
   expect(next?.results[0]?.rows[0]?.status).toBe('missed')
   expect(next?.analysis.snapshot.tickets[0]?.confirmation?.reference).toBe('HELP-1')
   expect((await ok('result', { review, run }))?.results[0]?.rows[0]?.status).toBe('unknown')
+})
+
+it('extends private drafts only on owner activity and keeps the audit trail separate from content', async () => {
+  vi.useFakeTimers()
+  try {
+    const day = 86400000
+    const start = Date.now()
+    const documents = [{ kind: 'text' as const, title: 'Customer A', text: 'Private wording' }]
+    const { review } = await ok('intake', { documents })
+    await ok('invite', { review, account: 'other', remove: false })
+    vi.setSystemTime(start + 15 * day)
+    await ok('welcome', {})
+    expect((await ok('open', { review }, 'other')).review.expires).toBe(start + 30 * day)
+    expect((await invoke('audit', { review }, 'other')).ok).toBe(false)
+    const events = await ok('audit', { review })
+    expect(events.map((e) => e.action)).toEqual(
+      expect.arrayContaining(['Created review', 'Granted reader access']),
+    )
+    expect(JSON.stringify(events)).not.toMatch(/Private wording|Customer A|other|owner/)
+    expect((await ok('open', { review })).review.expires).toBe(start + 45 * day)
+    vi.setSystemTime(start + 31 * day)
+    expect((await ok('open', { review }, 'other')).source.passages[0]?.text).toBe('Private wording')
+    vi.setSystemTime(start + 45 * day)
+    expect((await invoke('open', { review })).ok).toBe(false)
+  } finally {
+    vi.useRealTimers()
+  }
 })

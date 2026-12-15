@@ -10,6 +10,7 @@ import { denied, ReviewError } from '@/server/errors'
 import { transfer } from '@/server/transfer'
 import { id } from '@/server/validation'
 import type { Suggestion } from '@/shared/review'
+import { recordActivity } from '@/storage/audit'
 
 const payload = z
   .object({
@@ -77,12 +78,19 @@ export function rovo(tool: Suggestion['tool']) {
                 status: 'needs_input',
                 next_step: 'Confirm the request and supply an operation ID.',
               }
-            const saved = await report(actor, {
+            const input = {
               review,
               run,
               operation: args.operation_id,
-              settings: { audience: 'Negotiation', charts: true, detailed: false, evidence: false },
-            })
+              settings: {
+                audience: 'Negotiation' as const,
+                charts: true,
+                detailed: false,
+                evidence: false,
+              },
+            }
+            const saved = await report(actor, input)
+            await recordActivity(actor, 'report', input, saved)
             return { id: saved.id, revision: saved.revision, url: `${link}/reports/${saved.id}` }
           }
           const ready = await requireRun(actor, { review, run })

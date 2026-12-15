@@ -47,6 +47,18 @@ async function batches(count: number, operation: (index: number) => Promise<unkn
   for (let i = 0; i < count; i += 5)
     await Promise.all(Array.from({ length: Math.min(5, count - i) }, (_, j) => operation(i + j)))
 }
+export async function retainBlob(key: string, expires: number) {
+  const manifest = await kvs.get<Manifest>(key)
+  if (!manifest || manifest.expires <= Date.now()) expired()
+  if (manifest.expires >= expires) return
+  await batches(manifest.parts, async (i) => {
+    const name = key + ':' + manifest.version + ':' + i
+    const part = await kvs.get<string>(name)
+    if (!part) expired()
+    await kvs.set(name, part, { ttl: ttl(expires) })
+  })
+  await kvs.set(key, { ...manifest, expires }, { ttl: ttl(expires) })
+}
 export async function getBlob<T>(key: string): Promise<T> {
   const manifest = await kvs.get<Manifest>(key)
   if (!manifest || manifest.expires <= Date.now()) expired()

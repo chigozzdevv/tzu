@@ -10,8 +10,8 @@ import type { IndexItem, Input, Output } from '@/shared/invoke'
 import type { Intake, Link, ReaderAccess, Review, ReviewData, Source } from '@/shared/review'
 import { digest } from '@/storage/digest'
 import { activeRules } from '@/storage/effective'
-import { claim, day, getBlob, keyFor, list, putBlob, ttl } from '@/storage/records'
-
+import { serialized } from '@/storage/lock'
+import { claim, day, getBlob, keyFor, list, putBlob, retainBlob, ttl } from '@/storage/records'
 import { composeSource, reviewSource } from '@/storage/source'
 
 export const actorKey = (actor: string) => `actor:${digest(actor)}:`
@@ -159,8 +159,66 @@ async function visibleRuns(id: string) {
   const records = await list<{ id: string; created: number; expires: number }>(keyFor(id, 'run:'))
   return records.filter((r) => r.expires > Date.now()).sort((a, b) => b.created - a.created)
 }
+export async function updatedPage(actor: string, input: Input<'updatedPage'>) {
+  const { review, source, changed } = await access(input.review, actor, true, true)
+  if (
+    !changed ||
+    source.version !== input.version ||
+    source.digest !== input.digest ||
+    (await tracking(input.review))
+  )
+    throw new ReviewError('Reopen the current terms before starting a review.', 'changed')
+  const documents = review.direct
+    ? await getBlob<Intake['documents']>(keyFor(review.id, 'source'))
+    : undefined
+  return storeReview(actor, source, review.page, documents)
+}
+async function previousVersion(review: Review) {
+  try {
+    const previous = await reviewSource(review, review.version)
+    return previous.version === review.version && previous.digest === review.digest
+      ? previous
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+const renewalWindow = 30 * day
+export async function retain(id: string, actor: string, current: Review) {
+  const expires = Date.now() + renewalWindow
+  if (current.owner !== actor || current.expires + 60000 > expires) return current
+  return serialized(
+    id,
+    async () => {
+      const key = keyFor(id, 'info')
+      const latest = checkMember(await kvs.get<Review>(key), actor, true)
+      if (
+        latest.expires + 60000 > expires ||
+        (await kvs.get(keyFor(id, 'successor'))) ||
+        (await tracking(id))
+      )
+        return latest
+      const next = { ...latest, expires }
+      const options = { ttl: ttl(expires) }
+      if (latest.direct) await retainBlob(keyFor(id, 'source'), expires)
+      await registerPeople(id, [actor, ...latest.viewers], expires)
+      const plan = await planFor(id)
+      if (plan) {
+        await kvs.set(keyFor(id, 'plan:' + plan.revision), plan, options)
+        const state = await kvs.get<{ plan?: boolean; expires: number }>(keyFor(id, 'activity'))
+        if (state?.plan && state.expires > Date.now())
+          await kvs.set(keyFor(id, 'activity'), { ...state, expires }, options)
+      }
+      await kvs.set(actorKey(actor) + id, index(next), options)
+      await kvs.set(key, next, options)
+      return next
+    },
+    actor,
+  )
+}
 export async function open(id: string, actor: string): Promise<ReviewData> {
-  const { review, source, changed } = await access(id, actor, false, true)
+  const { review: current, source, changed } = await access(id, actor, false, true)
+  const review = changed ? current : await retain(id, actor, current)
   const { owner, viewers: _, created: __, permissions: ___, link, ...ref } = review
   const successor =
     owner === actor ? await kvs.get<{ id: string }>(keyFor(id, 'successor')) : undefined
@@ -169,6 +227,9 @@ export async function open(id: string, actor: string): Promise<ReviewData> {
   return {
     source,
     ...installation(),
+    ...(changed && owner === actor && review.page !== 'direct'
+      ? { previous: await previousVersion(review) }
+      : {}),
     review: ref,
     grants,
     ai: enabled() && owner === actor && !successor,

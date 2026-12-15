@@ -16,14 +16,22 @@ const page = z.object({
   title: z.string(),
   body: z.object({ storage: z.object({ value: z.string() }) }),
 })
-export async function getPage(id: string): Promise<Source> {
+export async function getPage(id: string, version?: number): Promise<Source> {
   const result = page.parse(
     await read(() =>
-      caller().requestConfluence(route`/wiki/api/v2/pages/${id}?body-format=storage`),
+      caller().requestConfluence(
+        version === undefined
+          ? route`/wiki/api/v2/pages/${id}?body-format=storage`
+          : route`/wiki/api/v2/pages/${id}?body-format=storage&version=${version}`,
+      ),
     ),
   )
   if (result.id !== id) denied()
-  if (result.status !== 'current' || result.subtype === 'live')
+  if (version !== undefined && result.version.number !== version) denied()
+  if (
+    (result.status !== 'current' && !(version !== undefined && result.status === 'historical')) ||
+    result.subtype === 'live'
+  )
     throw new ReviewError(
       'Select a published Confluence page. Live docs and drafts cannot be pinned.',
     )

@@ -194,6 +194,8 @@ export const schemas = {
   probe: z.strictObject({ ...ref, key: ticketKey }),
   preview: z.strictObject({ page }),
   create: z.strictObject({ page, version: z.int().positive() }),
+  audit: z.strictObject(ref),
+  updatedPage: z.strictObject({ ...ref, version: z.int().positive(), digest: id }),
   open: z.strictObject(ref),
   start: z.strictObject({ ...ref, settings }),
   resume: z.strictObject({ ...ref, collection: id }),
