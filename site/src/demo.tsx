@@ -17,6 +17,7 @@ import '@/review/offer.css'
 import '@/review/decision.css'
 import '@/review/records.css'
 import '@/review/evidence.css'
+import '@/ui/controls.css'
 
 type Review = { data: ReviewData; session: Session; entry: Entry }
 
