@@ -770,6 +770,30 @@ it('checks new requests only after activation, deduplicates alerts and stops on 
     await checkContract(review)
     await checkContract(review)
     const live = await ok('live', { review })
+    if (!live) throw Error()
+    const period = { review, month: live.result.monthly[0]?.month ?? '' }
+    const request = {
+      ...period,
+      snapshot: live.snapshot.id,
+      operation: 'a'.repeat(32),
+      settings: { audience: 'Operations' as const, charts: true, detailed: true, evidence: false },
+    }
+    const revision = await ok('saveStatement', request)
+    expect((await ok('saveStatement', request)).id).toBe(revision.id)
+    expect(await ok('statements', period)).toHaveLength(1)
+    expect((await invoke('statement', { ...period, report: revision.id }, 'other')).ok).toBe(false)
+    const aggregate = await ok('statement', { ...period, report: revision.id })
+    expect(aggregate.sections[0]?.chart?.rows[0]?.missed).toBe(3)
+    expect(JSON.stringify(aggregate)).not.toContain('HELP-1')
+    expect(
+      (
+        await invoke('saveStatement', {
+          ...request,
+          operation: 'b'.repeat(32),
+          snapshot: 'c'.repeat(32),
+        })
+      ).ok,
+    ).toBe(false)
     expect(live?.result.monthly[0]).toMatchObject({ missed: 3, open: true, passed: null })
     const alerts = (await ok('welcome', {})).recent[0]?.notices
     expect(alerts?.map((a) => a.event).sort()).toEqual(['health', 'miss', 'risk'])

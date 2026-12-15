@@ -122,20 +122,22 @@ export function ReportView({
         <details className="adjust">
           <summary>Report options</summary>
           <div className="tc-actions">
-            {(['charts', 'detailed', 'evidence'] as const).map((key) => (
-              <label className="tc-check" key={key}>
-                <input
-                  type="checkbox"
-                  checked={settings[key]}
-                  onChange={(e) => change({ ...settings, [key]: e.target.checked })}
-                />
-                {
-                  { charts: 'PDF charts', detailed: 'Rate ranges', evidence: 'Request appendix' }[
-                    key
-                  ]
-                }
-              </label>
-            ))}
+            {(['charts', 'detailed', 'evidence'] as const)
+              .filter((k) => !monthly || k !== 'evidence')
+              .map((key) => (
+                <label className="tc-check" key={key}>
+                  <input
+                    type="checkbox"
+                    checked={settings[key]}
+                    onChange={(e) => change({ ...settings, [key]: e.target.checked })}
+                  />
+                  {
+                    { charts: 'PDF charts', detailed: 'Rate ranges', evidence: 'Request appendix' }[
+                      key
+                    ]
+                  }
+                </label>
+              ))}
           </div>
         </details>
       )}

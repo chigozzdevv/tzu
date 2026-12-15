@@ -17,6 +17,7 @@ const actions: Partial<Record<Method, string>> = {
   confirmPlan: 'Activated schedule',
   decide: 'Recorded decision',
   report: 'Saved report',
+  saveStatement: 'Saved performance report',
   invite: 'Updated review access',
   alerts: 'Changed alerts',
   changeFeed: 'Updated payroll connection',
@@ -37,6 +38,7 @@ export async function recordActivity(actor: string, name: Method, input: unknown
   if (!ref || ref.expires <= Date.now() || actor !== ref.owner) return
   const immutable = [
     'report',
+    'saveStatement',
     'plan',
     'correct',
     'decide',

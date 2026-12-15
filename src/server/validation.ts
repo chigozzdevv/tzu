@@ -162,6 +162,15 @@ export const schemas = {
       .max(36),
   }),
   readAlerts: z.strictObject({ ...ref, ids: z.array(id).min(1).max(100) }),
+  saveStatement: z.strictObject({
+    ...ref,
+    month,
+    snapshot: id,
+    settings: reportSettings,
+    operation: id,
+  }),
+  statements: z.strictObject({ ...ref, month }),
+  statement: z.strictObject({ ...ref, month, report: id }),
   live: z.strictObject(ref),
   refresh: z.strictObject(ref),
   plan: z.strictObject({

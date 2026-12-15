@@ -205,3 +205,20 @@ test('mobile inbox, home and all five review tabs fit a narrow viewport', async 
   await button(page, 'Back').click()
   await expect(page.getByRole('tab', { name: 'Report' })).toHaveAttribute('aria-selected', 'true')
 })
+
+test('monitoring follows late requests and saves the selected performance month separately', async ({
+  page,
+}) => {
+  await page.goto('/sample')
+  await button(page, 'Northwind support addendum').click()
+  await button(page, 'View 5 late Integrations requests').click()
+  await expect(page.getByLabel('Find ticket')).toHaveValue('Integrations')
+  await button(page, 'Back to monitoring').click()
+  await button(page, 'View report').click()
+  await expect(page.getByText('93 of 100 on time · 93%')).toBeVisible()
+  await page.getByLabel('Audience').selectOption('Operations')
+  await button(page, 'Save report').click()
+  await expect(page.getByText('Revision 1 · Operations')).toBeVisible()
+  await expect(page.getByText('Integrations · 5 on time · 5 late')).toBeVisible()
+  await expect(button(page, 'Export PDF')).toBeVisible()
+})

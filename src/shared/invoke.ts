@@ -79,6 +79,19 @@ export type Api = {
     records: Actual[]
   }) => Journal
   readAlerts: (input: { review: string; ids: string[] }) => Notice[]
+  saveStatement: (input: {
+    review: string
+    month: string
+    snapshot: string
+    settings: ReportSettings
+    operation: string
+  }) => Report
+  statements: (input: { review: string; month: string }) => Report[]
+  statement: (input: {
+    review: string
+    month: string
+    report: string
+  }) => import('@/reports/model').Model
   live: (input: { review: string }) => LiveResult | null
   refresh: (input: { review: string }) => { queued: boolean }
   plan: (input: {

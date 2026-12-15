@@ -17,6 +17,7 @@ import type { Group } from '@/review/evidence'
 import { Evidence } from '@/review/evidence'
 import { LinkedTerms } from '@/review/links'
 import { ReviewNote } from '@/review/review-note'
+import { Statement } from '@/review/statement'
 import { percent, time } from '@/review/summary'
 import { dateLabel, type EventKind, type LiveResult, money, type Watch } from '@/shared/portfolio'
 import type { ReviewData } from '@/shared/review'
@@ -144,7 +145,7 @@ export function Alerts({
   )
 }
 export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
-  const { client, items, tabs, reload } = useDesk()
+  const { access, client, items, tabs, reload } = useDesk()
   const { id } = data.review
   const { task, busy, error, note, setNote } = useActivity()
   const [live, setLive] = useState<LiveResult | null>(null)
@@ -171,6 +172,7 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
       window.clearTimeout(stop)
     }
   }, [checked, queued, reload, setNote])
+  const [report, read] = useState(false)
   const [detail, expand] = useState<{ service?: string; group: Group }>()
   const [popup, setPopup] = useState<'alerts' | 'share' | 'links'>()
   const [selected, pick] = useState('')
@@ -252,6 +254,17 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           ? 'reply'
           : 'replies')
     : 'View requests'
+  if (report && live && latest)
+    return (
+      <Statement
+        key={live.snapshot.id + latest.month}
+        review={id}
+        title={data.source.title}
+        live={live}
+        month={latest.month}
+        close={() => read(false)}
+      />
+    )
   if (detail && live && latest)
     return (
       <>
@@ -328,7 +341,7 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
               <History />
               Review history
             </button>
-            {data.canEdit && (
+            {access && data.canEdit && (
               <button type="button" onClick={() => setPopup('share')}>
                 <Users />
                 {client.local ? 'Manage review' : 'Share review'}
@@ -565,9 +578,13 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
                 timestamp(checked, watch.zone)
               : 'First check pending'}
         </small>
-        {(run || plan) && (
-          <button type="button" className="tc-link" onClick={() => decision('Report')}>
-            View report
+        {((live && latest) || run || plan) && (
+          <button
+            type="button"
+            className="tc-link"
+            onClick={() => (live && latest ? read(true) : decision('Report'))}
+          >
+            {(live && latest) || plan ? 'View report' : 'Original review report'}
             <ArrowRight size={15} />
           </button>
         )}
@@ -619,7 +636,11 @@ function Performance({
                 {!!item.unverified && <small>{item.unverified} unresolved</small>}
               </th>
               <td>{l.minutes ? time(l.minutes) : 'Excluded'}</td>
-              <td>{l.minutes ? item.met + ' of ' + (item.met + item.late) : '—'}</td>
+              <td>
+                {l.minutes && item.met + item.late
+                  ? item.met + ' of ' + (item.met + item.late)
+                  : '—'}
+              </td>
               <td>
                 {!l.minutes ? (
                   '—'

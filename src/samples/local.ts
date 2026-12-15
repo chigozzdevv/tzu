@@ -2,6 +2,7 @@ import { textPassages } from '@/clauses/parse'
 import { replay } from '@/engine/replay'
 import type { Snapshot, Terms } from '@/engine/types'
 import { evaluate } from '@/monitor/rules'
+import { performanceReport } from '@/reports/monthly'
 import { counter, current, draft, retained, sample } from '@/samples/renewal'
 import { example } from '@/samples/session'
 import type { Input, Method, Output } from '@/shared/invoke'
@@ -59,6 +60,7 @@ function dateAfter(days: number) {
 
 export function localClient(move: (path: string) => void, seed: boolean): Client {
   const reviews = new Map<string, Local>()
+  const statements = new Map<string, Report[]>()
   function get(id: string) {
     const found = reviews.get(id)
     if (!found) throw Error('Open the dashboard to start a new local review.')
@@ -372,6 +374,28 @@ export function localClient(move: (path: string) => void, seed: boolean): Client
           row.entry.notices?.filter((n) => (p as Param<'readAlerts'>).ids.includes(n.id)) ?? []
         for (const item of touched) item.read = true
         return touched
+      }
+      case 'statements':
+        return statements.get(review + (p as Param<'statements'>).month) ?? []
+      case 'saveStatement': {
+        const input = p as Param<'saveStatement'>
+        const key = review + input.month
+        const old = statements.get(key) ?? []
+        const saved = {
+          id: input.operation,
+          settings: input.settings,
+          run: review,
+          revision: old.length + 1,
+          created: Date.now(),
+        }
+        statements.set(key, [...old, saved])
+        return saved
+      }
+      case 'statement': {
+        const input = p as Param<'statement'>
+        const saved = statements.get(review + input.month)?.find((r) => r.id === input.report)
+        if (!row.live || !saved) throw Error('Reopen monitoring.')
+        return performanceReport(row.entry.title, row.live, input.month, saved.settings)
       }
       case 'live':
         return row.live ?? null

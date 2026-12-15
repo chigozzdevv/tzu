@@ -12,6 +12,7 @@ import { discover } from '@/integrations/confluence/search'
 import { changeFeed, readFeed } from '@/integrations/operations/feed'
 import { forecast, projection, savedRoster } from '@/jobs/forecast'
 import { actuals, recordActuals } from '@/monitor/actuals'
+import { saveStatement, statement, statements } from '@/monitor/reports'
 import { confirmPlan, getLive, readAlerts, savePlan, updatePolicy } from '@/monitor/store'
 import { refresh } from '@/monitor/worker'
 import { decide, exportReport, report, revisions } from '@/reports/revisions'
@@ -102,6 +103,9 @@ export const handler = makeResolver<Bridge>({
   recordActuals: route('recordActuals', recordActuals),
   readAlerts: route('readAlerts', readAlerts),
   refresh: route('refresh', refresh),
+  saveStatement: route('saveStatement', saveStatement),
+  statements: route('statements', statements),
+  statement: route('statement', statement),
   live: route('live', getLive),
   plan: route('plan', savePlan),
   confirmPlan: route('confirmPlan', confirmPlan),
