@@ -64,8 +64,11 @@ test('the process connects contract terms to findings without a second workspace
     'How it works',
     'Extract',
     'Correlate',
-    'Monitor',
+    'Simulate & monitor',
   ])
+  await expect(section.locator('.process p').last()).toHaveText(
+    'Tzu tests proposed terms against past performance and tracks commitments once active.',
+  )
   await expect(flow.locator('.flow-sources span')).toHaveText([
     'Contract',
     'Confluence',
@@ -104,7 +107,7 @@ test('the process connects contract terms to findings without a second workspace
           Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)),
         ),
       )
-    expect(lines, `Description lines at ${width}px`).toEqual([2, 2, 2])
+    expect(lines, `Description lines at ${width}px`).toEqual([2, 2, 3])
     expect(await section.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   }
 })

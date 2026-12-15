@@ -66,7 +66,7 @@ export function Flow() {
       className="contract-flow"
       ref={chart}
       role="img"
-      aria-label="Tzu extracts obligations from a contract or Confluence page, checks them against Jira and Jira Service Management history, and monitors active terms when alerts are on."
+      aria-label="Tzu extracts obligations from a contract or Confluence page, simulates proposed terms using Jira and Jira Service Management history, and monitors active terms when alerts are on."
     >
       <Connections />
       <div className="flow-sources">
