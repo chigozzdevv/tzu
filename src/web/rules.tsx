@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { missingServices, servicesIn } from '@/engine/coverage'
+import { dailyMinutes, validCalendar } from '@/engine/schedule'
 import type { Snapshot, Terms } from '@/engine/types'
 import { ClockFields } from '@/review/clock-fields'
 import type { Obligation } from '@/shared/insights'
@@ -34,7 +35,9 @@ export function Rules({
 }: Props) {
   const clause = source.passages.find((p) => p.id === settings.passage)
   const mapped =
-    !term?.question && !context?.mapping?.question ? context?.mapping?.matches : undefined
+    !clause?.businessDays && !term?.question && !context?.mapping?.question
+      ? context?.mapping?.matches
+      : undefined
   const services = servicesIn(snapshot)
   const added = previous ? missingServices(services, previous) : []
   const [using, enable] = useState(!!previous)
@@ -54,7 +57,7 @@ export function Rules({
     limits: services.map((service) => ({
       service,
       minutes:
-        term?.question || context?.mapping?.question
+        clause?.businessDays || term?.question || context?.mapping?.question
           ? 0
           : mapped
             ? (mapped.find((m) => m.service === service)?.minutes ?? 0)
@@ -63,6 +66,10 @@ export function Rules({
               : (clause?.minutes ?? 0),
     })),
   }))
+  const dayMinutes =
+    clause?.businessDays && proposal.calendar && validCalendar(proposal.calendar)
+      ? clause.businessDays * dailyMinutes(proposal.calendar)
+      : 0
   const [baseline, setBaseline] = useState<Terms>(() =>
     settings.effective && previous
       ? previous
@@ -135,7 +142,39 @@ export function Rules({
               />
               {previous ? 'Compare with saved terms' : 'Compare with current terms'}
             </label>
-            <ClockFields terms={proposal} edit={setProposal} />
+            <ClockFields
+              terms={proposal}
+              edit={(next) => {
+                if (clause?.businessDays)
+                  setProposal({
+                    ...next,
+                    limits: next.limits.map((l) => (l.minutes === null ? l : { ...l, minutes: 0 })),
+                  })
+                else setProposal(next)
+              }}
+            />
+            {clause?.businessDays && dayMinutes > 0 && (
+              <div className="tc-row">
+                <span>
+                  {clause.businessDays} working {clause.businessDays === 1 ? 'day' : 'days'} ·{' '}
+                  {dayMinutes} minutes on this schedule
+                </span>
+                <button
+                  type="button"
+                  className="tc-link"
+                  onClick={() =>
+                    setProposal({
+                      ...proposal,
+                      limits: proposal.limits.map((l) =>
+                        l.minutes === null ? l : { ...l, minutes: dayMinutes },
+                      ),
+                    })
+                  }
+                >
+                  Apply to covered services
+                </button>
+              </div>
+            )}
             {using && !previous && (
               <p>
                 The manual baseline starts as a copy of the proposal. Enter your existing terms

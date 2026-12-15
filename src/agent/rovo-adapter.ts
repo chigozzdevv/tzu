@@ -62,6 +62,7 @@ export function rovo(tool: Suggestion['tool']) {
                   text: p.text,
                   status: p.state,
                   minutes: p.minutes,
+                  businessDays: p.businessDays,
                   metric: p.state === 'candidate' ? (p.metric ?? 'first-reply') : undefined,
                   requiresWorkSchedule: !!p.workHours,
                   target: p.target,

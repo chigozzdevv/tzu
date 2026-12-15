@@ -10,6 +10,7 @@ export type Passage = {
   target?: number
   metric?: 'resolution'
   workHours?: boolean
+  businessDays?: number
   blocked?: boolean
 }
 export type Intake = {

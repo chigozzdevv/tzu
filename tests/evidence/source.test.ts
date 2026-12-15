@@ -34,10 +34,12 @@ it('identifies resolution separately and asks for clarification on mixed or ambi
     target: 9900,
     workHours: true,
   })
+  expect(results[3]).toMatchObject({ metric: 'resolution', workHours: true, businessDays: 3 })
+  expect(results[3]?.minutes).toBeUndefined()
   expect(results.slice(1).map((x) => x.state)).toEqual([
     'clarify',
     'clarify',
-    'unsupported',
+    'candidate',
     'clarify',
   ])
 })
@@ -107,4 +109,13 @@ it('reconstructs a changed Jira priority from the original field event', () => {
       { id: '7', created: '2026', items: [{ field: 'Priority', from: '1', to: '2' }] },
     ]),
   ).toBe('1')
+})
+
+it('keeps a business day distinct from a fixed 24-hour duration', () => {
+  const terms = passages(
+    '<p>Respond within one business day.</p><p>Respond in 1 day.</p><p>First reply in 1.5 business days.</p><p>First reply in 1 business day or 3 hours.</p>',
+  )
+  expect(terms[0]).toMatchObject({ state: 'candidate', businessDays: 1, workHours: true })
+  expect(terms[0]).not.toHaveProperty('minutes')
+  expect(terms.slice(1).map((t) => t.state)).toEqual(['clarify', 'clarify', 'clarify'])
 })

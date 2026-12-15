@@ -4,18 +4,17 @@ import type { Passage } from '@/shared/review'
 
 function interpret(
   text: string,
-): Pick<Passage, 'state' | 'minutes' | 'target' | 'workHours' | 'metric'> {
-  if (/(?:business|working) days?|penalt|credit|updates? every|termination/i.test(text))
-    return { state: 'unsupported' }
+): Pick<Passage, 'state' | 'minutes' | 'target' | 'workHours' | 'metric' | 'businessDays'> {
+  if (/penalt|credit|updates? every|termination/i.test(text)) return { state: 'unsupported' }
   const reply =
     /first (?:human |public |support )*(?:reply|response)|initial (?:response|reply)|respond (?:within|in)|response time|acknowledge (?:in|within)/i.test(
       text,
     )
   const resolution = /\b(?:resolution|resolve[ds]?)\b/i.test(text)
-  const workHours = /\b(?:business|working) hours?\b/i.test(text)
+  const workHours = /\b(?:business|working)\s+(?:hours?|minutes?|days?)\b/i.test(text)
   const durations = [
     ...text.matchAll(
-      /\b(\d+|one|two|three|four|five|six|eight|twelve|twenty-four)\s*(?:(?:business|working)\s+)?(minutes?|min|hours?|hrs?|h)\b/gi,
+      /\b(\d+|one|two|three|four|five|six|eight|twelve|twenty-four)\s*(?:(business|working)\s+)?(minutes?|min|hours?|hrs?|h|days?)\b/gi,
     ),
   ]
   const goals = [...text.matchAll(/\b(\d{1,3}(?:\.\d{1,2})?)\s*%/g)]
@@ -24,20 +23,22 @@ function interpret(
     reply === resolution ||
     durations.length !== 1 ||
     !duration ||
-    /\d[.,]\d+\s*(?:(?:business|working)\s+)?(?:h|min)|\b(?:except|exclud|unless|no response|not required|not (?:be )?resolved)|\d+\s*(?:[-–]|or|to)\s*\d+/i.test(
+    /\d[.,]\d+\s*(?:(?:business|working)\s+)?(?:h|min|day)|\b(?:except|exclud|unless|no response|not required|not (?:be )?resolved)|\d+\s*(?:[-–]|or|to)\s*\d+/i.test(
       text,
     )
   )
     return { state: 'clarify' }
   const minutes =
     (words[duration[1]?.toLowerCase() ?? ''] ?? Number(duration[1])) *
-    (duration[2]?.toLowerCase().startsWith('h') ? 60 : 1)
+    (duration[3]?.toLowerCase().startsWith('h') ? 60 : 1)
+  const days = duration[3]?.toLowerCase().startsWith('day')
+  if (days && (!duration[2] || minutes > 60)) return { state: 'clarify' }
   if (!minutes || minutes > 525600 || goals.length > 1) return { state: 'clarify' }
   const target = goals.length ? Math.round(Number(goals[0]?.[1]) * 100) : undefined
   if (target !== undefined && target > 10000) return { state: 'clarify' }
   return {
     state: 'candidate',
-    minutes,
+    ...(days ? { businessDays: minutes } : { minutes }),
     ...(target === undefined ? {} : { target }),
     ...(resolution ? { metric: 'resolution' as const } : {}),
     ...(workHours ? { workHours: true } : {}),
