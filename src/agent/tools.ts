@@ -21,10 +21,8 @@ export const action = z.strictObject({
 })
 
 export function interpret(prompt: string): Suggestion {
-  if (/penalt|financial|resolution|business hours|staffing|forecast/i.test(prompt))
-    throw new Error(
-      'Only historical first public support replies on a 24/7 clock can be tested here.',
-    )
+  if (/penalt|financial|staffing|forecast/i.test(prompt))
+    throw new Error('Use Impact to check operating costs or the staffing forecast.')
   if (/report|brief|pdf/i.test(prompt)) return { tool: 'generate_report', view: 'summary' }
   if (/fastest|optimi[sz]|shortest|counteroffer/i.test(prompt))
     return { tool: 'optimize', view: 'summary' }
@@ -32,8 +30,15 @@ export function interpret(prompt: string): Suggestion {
     return { tool: 'read_contract', view: 'summary' }
   if (/scope|context|gaps|history/i.test(prompt)) return { tool: 'gather_context', view: 'summary' }
   const ticket = prompt.match(/\b[A-Z][A-Z0-9_]*-\d+\b/i)?.[0].toUpperCase()
+  const commandText = prompt
+    .replace(/\b(?:business|working)\s+(hours?|minutes?)\b/gi, '$1')
+    .replace(
+      /\b(?:first (?:public )?(?:support )?(?:response|reply)|resolution)(?: time)?(?: within| in| of| at| to)?\s+(?=\d)/i,
+      '',
+    )
+    .replace(/\s+(?:for )?(?:resolution|first (?:response|reply))(?=\s+for |[?.!]?\s*$)/i, '')
   const durations = [
-    ...prompt.matchAll(/([+-]?\d+(?:[.,]\d+)?)\s*(min(?:ute)?s?|hours?|hrs?|h)\b/gi),
+    ...commandText.matchAll(/([+-]?\d+(?:[.,]\d+)?)\s*(min(?:ute)?s?|hours?|hrs?|h)\b/gi),
   ]
   const duration = durations[0]
   if (durations.length > 1 || (duration && !/^[1-9]\d*$/.test(duration[1] ?? '')))
@@ -45,12 +50,12 @@ export function interpret(prompt: string): Suggestion {
     throw Error('Choose a deadline of at most 525600 minutes.')
   let service: string | undefined
   if (duration && !ticket) {
-    const target = prompt
+    const target = commandText
       .replace(duration[0], '@')
       .trim()
       .replace(/[?.!]$/, '')
       .trim()
-    const command = target.replace(/^(?:try|set|test|change)\s+/i, '')
+    const command = target.replace(/^(?:(?:what if|try|set|test|change|within|in)\s+)+/i, '')
     if (command !== '@') {
       service = (
         command.match(/^@\s+for\s+(.+)$/i)?.[1] ?? command.match(/^(.+?)\s+(?:to|at)\s+@$/i)?.[1]

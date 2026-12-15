@@ -7,6 +7,11 @@ it('converts reviewed prompts to bounded actions', () => {
   expect(interpret('Explain help-12')).toMatchObject({ ticket: 'HELP-12', view: 'timeline' })
   expect(interpret('Find the fastest offer').tool).toBe('optimize')
   expect(interpret('Try 3 hours').minutes).toBe(180)
+  expect(interpret('Try resolution within 3 business hours for Core')).toMatchObject({
+    service: 'Core',
+    minutes: 180,
+  })
+  expect(interpret('Try first reply in 20 working minutes')).toMatchObject({ minutes: 20 })
   expect(interpret('Try 3h for Integrations')).toMatchObject({
     minutes: 180,
     service: 'Integrations',

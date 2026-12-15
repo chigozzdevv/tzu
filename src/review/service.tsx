@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, MessageSquareText } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { evaluateMonths } from '@/engine/evaluation'
 import { changeLimit } from '@/engine/optimize'
@@ -14,6 +14,7 @@ import { Evidence, type Group } from '@/review/evidence'
 import { ForecastPanel } from '@/review/forecast'
 import { Impact, type Inspect } from '@/review/impact'
 import { Offer } from '@/review/offer'
+import { ReviewQuery } from '@/review/query'
 import { ReportView } from '@/review/report'
 import { ReviewNote } from '@/review/review-note'
 import {
@@ -180,7 +181,13 @@ export function Service({
         }
       : performance
 
-  const [focus, pick] = useState<{ index: number; group?: Group; service?: string }>({ index })
+  const [asking, ask] = useState(false)
+  const [focus, pick] = useState<{
+    index: number
+    group?: Group
+    service?: string
+    ticket?: string
+  }>({ index })
   const inspect: Inspect = (index, group, service) => {
     pick({ index, group, service })
     go('Evidence')
@@ -360,6 +367,14 @@ export function Service({
   return (
     <Tabs
       {...tabs}
+      tools={
+        !client.local && (
+          <button type="button" onClick={() => ask(true)}>
+            <MessageSquareText />
+            Ask about this review
+          </button>
+        )
+      }
       refresh={collect && !dirty && !active && canEdit ? () => collect(session) : undefined}
       go={(target) => {
         if (target === 'Evidence') pick({ index })
@@ -369,6 +384,23 @@ export function Service({
       active={!!watch}
       subtitle={requestCount(snapshot.tickets.length) + ' · ' + periodLabel}
     >
+      {asking && (
+        <ReviewQuery
+          session={session}
+          original={original}
+          proposal={proposal}
+          offer={offer.terms}
+          locked={locked}
+          go={go}
+          test={(next) => update([...terms.slice(0, -1), next])}
+          close={() => ask(false)}
+          inspect={(row, group, ticket) => {
+            select(row.month)
+            pick({ index, group, ticket })
+            go('Evidence')
+          }}
+        />
+      )}
       {error && <p role="alert">{error}</p>}
       {tab === 'Impact' && (
         <Impact
@@ -411,6 +443,8 @@ export function Service({
             <ReviewNote text={brief?.evidence} status={status} />
           )}
           <Evidence
+            key={JSON.stringify([month, focus])}
+            ticketKey={focus.ticket}
             run={evidence}
             verify={
               !locked && !dirty && !client.local ? { review, run: session.analysis.id } : undefined

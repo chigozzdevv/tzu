@@ -57,6 +57,8 @@ test('trace a quoted commitment through nine service types into missed deadlines
     switch (method) {
       case 'welcome':
         return { jira: true, installation: 'local', recent: [] }
+      case 'chat':
+        return { tool: 'simulate', view: 'timeline', ticket: 'HELP-99' }
       case 'open':
         return {
           ai: true,
@@ -205,6 +207,12 @@ test('trace a quoted commitment through nine service types into missed deadlines
   await expect(app.getByText(brief.impact)).toBeVisible()
   await expect(loading).toHaveCount(0)
   expect(calls).toBe(2)
+  await app.getByRole('button', { name: 'More actions' }).click()
+  await app.getByRole('button', { name: 'Ask about this review' }).click()
+  await app.getByRole('dialog').getByRole('textbox').fill('Explain HELP-99')
+  await app.getByRole('button', { name: 'Ask', exact: true }).click()
+  await expect(app.getByRole('heading', { name: /HELP-99.*late/ })).toBeVisible()
+  await app.getByRole('tab', { name: 'Impact' }).click()
   await app.getByLabel('Review month').selectOption('2026-09')
   await expect(app.getByRole('heading', { name: 'No covered requests' })).toBeVisible()
   await expect(app.getByText(/0 of 0/)).toHaveCount(0)

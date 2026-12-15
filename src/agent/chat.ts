@@ -13,7 +13,8 @@ export async function plan(prompt: string): Promise<Suggestion> {
       error instanceof Error ? error.message : 'Check the first reply deadline.',
     )
   }
-  if (!process.env.TZU_CHAT_MODEL || !enabled()) return fallback
+  if (fallback.minutes || fallback.ticket || !process.env.TZU_CHAT_MODEL || !enabled())
+    return fallback
   try {
     const response = await requestModel(
       {

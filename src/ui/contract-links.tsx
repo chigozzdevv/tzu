@@ -46,8 +46,8 @@ export function ContractLinks({
       >
         <ArrowUpRight size={19} />
       </button>
-      {children}
       <More>
+        {children}
         {refresh && (
           <button type="button" onClick={refresh}>
             <RefreshCw />
