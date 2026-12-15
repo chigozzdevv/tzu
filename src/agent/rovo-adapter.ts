@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { changeLimit, optimize } from '@/engine/optimize'
 import { monthlyCost, restoreCoverage, scenariosFor, suggest } from '@/engine/options'
 import { compare, replay } from '@/engine/replay'
+import { maximumDeadline } from '@/engine/schedule'
 import { report } from '@/reports/revisions'
 import { requireRun } from '@/results/runs'
 import { access, installation } from '@/server/access'
@@ -108,7 +109,7 @@ export function rovo(tool: Suggestion['tool']) {
               calendar: terms.calendar ?? '24/7',
               targetPercent: terms.target / 100,
             }
-          const cap = terms.calendar ? (terms.calendar.end - terms.calendar.start) * 60 : 525600
+          const cap = maximumDeadline(terms.calendar)
           if (tool === 'simulate') {
             const results = [...ready.results]
             if (args.minutes !== undefined || args.service) {

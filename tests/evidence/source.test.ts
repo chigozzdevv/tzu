@@ -100,3 +100,11 @@ it('distinguishes row headers and merged columns from ordinary column headings',
   expect(rows[2]?.text).not.toContain('Core')
   expect(rows[3]?.blocked).toBe(true)
 })
+
+it('reconstructs a changed Jira priority from the original field event', () => {
+  expect(
+    atCreation('priority', { id: '2' }, [
+      { id: '7', created: '2026', items: [{ field: 'Priority', from: '1', to: '2' }] },
+    ]),
+  ).toBe('1')
+})

@@ -373,14 +373,27 @@ export function ScopeForm({
           <summary>Evidence settings</summary>
           <div className="tc-fields">
             <label>
-              Service field
-              <input
-                value={service}
-                onChange={(e) => setService(e.target.value)}
-                required
-                pattern="requestType|customfield_[0-9]+"
-              />
+              Group requests by
+              <select
+                value={service === 'priority' || service === 'requestType' ? service : 'custom'}
+                onChange={(e) => setService(e.target.value === 'custom' ? '' : e.target.value)}
+              >
+                <option value="requestType">Request type</option>
+                <option value="priority">Priority at creation</option>
+                <option value="custom">Custom field</option>
+              </select>
             </label>
+            {service !== 'priority' && service !== 'requestType' && (
+              <label>
+                Service field
+                <input
+                  value={service}
+                  onChange={(e) => setService(e.target.value)}
+                  required
+                  pattern="customfield_[0-9]+"
+                />
+              </label>
+            )}
             <label>
               Single request preview
               <input name="single" placeholder="Optional · HELP-12" defaultValue={edited?.single} />

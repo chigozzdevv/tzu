@@ -3,6 +3,7 @@ import { monthAt, monthStart } from '@/engine/clock'
 import { firstReply } from '@/engine/first-reply'
 import { optimize } from '@/engine/optimize'
 import { compare, replay, score } from '@/engine/replay'
+import { dueAt as clockDeadline } from '@/engine/schedule'
 import type { Ticket, Verdict } from '@/engine/types'
 import { recommendation } from '@/review/summary'
 import { counter, current, draft, retained, sample, terms } from '@/samples/renewal'
@@ -125,4 +126,20 @@ describe('Renewal', () => {
       monthStart('2026-03', 'America/New_York', 1) - monthStart('2026-03', 'America/New_York'),
     ).toBe(743 * 3600000)
   })
+})
+
+it('observes alternate workweeks, split shifts and holidays', () => {
+  const clock = {
+    days: [6, 7],
+    start: 540,
+    end: 1020,
+    pause: { start: 720, end: 780 },
+    holidays: ['2026-12-20'],
+  }
+  expect(
+    new Date(clockDeadline(Date.parse('2026-12-19T11:30Z'), 90, 'UTC', clock)).toISOString(),
+  ).toBe('2026-12-19T14:00:00.000Z')
+  expect(
+    new Date(clockDeadline(Date.parse('2026-12-19T16:30Z'), 90, 'UTC', clock)).toISOString(),
+  ).toBe('2026-12-26T10:00:00.000Z')
 })

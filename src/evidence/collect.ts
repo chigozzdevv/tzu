@@ -69,6 +69,9 @@ export async function collectOne(
     ...(scope.serviceField === 'requestType' && service && item.requestType?.name
       ? { serviceName: item.requestType.name }
       : {}),
+    ...(scope.serviceField === 'priority' && service
+      ? { serviceName: priorityLabel(service, fields.priority, history) }
+      : {}),
     events,
     complete: complete && raw.length > 0,
     uncertainCustomer: customer === null,
@@ -200,4 +203,26 @@ export async function collect(
   }
   await putBlob(keyFor(review, `evidence:${collection}`), evidence, evidence.expires)
   return { ...progress, snapshot, settings: state.settings }
+}
+
+function priorityLabel(
+  service: string,
+  current: unknown,
+  history: import('@/evidence/history').Change[],
+) {
+  const label = history
+    .flatMap((h) => h.items)
+    .find(
+      (i) =>
+        (i.fieldId === 'priority' || i.field?.toLowerCase() === 'priority') && i.from === service,
+    )?.fromString
+  if (label) return label
+  if (
+    current &&
+    typeof current === 'object' &&
+    'name' in current &&
+    typeof current.name === 'string'
+  )
+    return current.name
+  return 'Priority ' + service
 }

@@ -62,6 +62,10 @@ export function sameTerms(a: Terms, b: Terms) {
     a.metric === b.metric &&
     a.calendar?.start === b.calendar?.start &&
     a.calendar?.end === b.calendar?.end &&
+    JSON.stringify(a.calendar?.days ?? [1, 2, 3, 4, 5]) ===
+      JSON.stringify(b.calendar?.days ?? [1, 2, 3, 4, 5]) &&
+    a.calendar?.pause?.start === b.calendar?.pause?.start &&
+    a.calendar?.pause?.end === b.calendar?.pause?.end &&
     (a.calendar?.holidays ?? []).slice().sort().join(',') ===
       (b.calendar?.holidays ?? []).slice().sort().join(',') &&
     a.limits.length === b.limits.length &&

@@ -23,7 +23,13 @@ export type Snapshot = {
   gaps: string[]
 }
 export type Limit = { service: string; minutes: number | null }
-export type Calendar = { start: number; end: number; holidays: string[] }
+export type Calendar = {
+  days?: number[]
+  pause?: { start: number; end: number }
+  start: number
+  end: number
+  holidays: string[]
+}
 export type Staffing = {
   currency: string
   base: number

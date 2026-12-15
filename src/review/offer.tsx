@@ -1,6 +1,7 @@
 import { ArrowRight, Copy, Minus, Plus } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { changeLimit } from '@/engine/optimize'
+import { maximumDeadline } from '@/engine/schedule'
 import type { Run, Snapshot, Terms } from '@/engine/types'
 import type { Inspect } from '@/review/impact'
 import { margin, percent, sameTerms, selectedMonth, time } from '@/review/summary'
@@ -151,7 +152,7 @@ export function Offer({
   const active = new Set(rows.map((row) => tickets.get(row.id)?.service))
   const relevant = t.limits.filter((l) => active.has(l.service))
   const grouped = t.limits.length > 4 && relevant.length > 0 && relevant.length < t.limits.length
-  const cap = t.calendar ? 60 * (t.calendar.end - t.calendar.start) : 525600
+  const cap = maximumDeadline(t.calendar)
   const canExclude = t.limits.filter((l) => l.minutes).length > 1
   const evidence = (group: 'met' | 'missed') => inspect(runs.length - 1, group)
   return (

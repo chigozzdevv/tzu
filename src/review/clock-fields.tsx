@@ -50,7 +50,7 @@ export function ClockFields({
             }
           >
             <option value="all">24/7</option>
-            <option value="work">Monday to Friday</option>
+            <option value="work">Working hours</option>
           </select>
         </label>
       </div>
@@ -91,6 +91,83 @@ export function ClockFields({
               }
             />
           </label>
+          <details className="work-week">
+            <summary>Working days and breaks</summary>
+            <div className="tc-actions">
+              {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, i) => {
+                const days = calendar.days ?? [1, 2, 3, 4, 5]
+                return (
+                  <label key={day}>
+                    <input
+                      type="checkbox"
+                      checked={days.includes(i + 1)}
+                      disabled={days.length === 1 && days.includes(i + 1)}
+                      onChange={(e) =>
+                        edit({
+                          ...terms,
+                          calendar: {
+                            ...calendar,
+                            days: e.target.checked
+                              ? [...days, i + 1].sort()
+                              : days.filter((d) => d !== i + 1),
+                          },
+                        })
+                      }
+                    />
+                    {day}
+                  </label>
+                )
+              })}
+            </div>
+            <label>
+              <input
+                type="checkbox"
+                checked={!!calendar.pause}
+                onChange={(e) => {
+                  const { pause: _, ...other } = calendar
+                  edit({
+                    ...terms,
+                    calendar: e.target.checked
+                      ? {
+                          ...other,
+                          pause: {
+                            start: Math.floor((other.start + other.end) / 2),
+                            end: Math.floor((other.start + other.end) / 2) + 1,
+                          },
+                        }
+                      : other,
+                  })
+                }}
+              />
+              Exclude a daily break
+            </label>
+            {calendar.pause &&
+              (['start', 'end'] as const).map((k) => (
+                <label key={k}>
+                  Break {k}
+                  <input
+                    type="time"
+                    required
+                    value={hour(calendar.pause?.[k] ?? 0)}
+                    min={hour(
+                      (k === 'end' ? (calendar.pause?.start ?? calendar.start) : calendar.start) +
+                        1,
+                    )}
+                    max={hour(calendar.end - 1)}
+                    onChange={(e) => {
+                      if (calendar.pause && e.target.value)
+                        edit({
+                          ...terms,
+                          calendar: {
+                            ...calendar,
+                            pause: { ...calendar.pause, [k]: minutes(e.target.value) },
+                          },
+                        })
+                    }}
+                  />
+                </label>
+              ))}
+          </details>
         </div>
       )}
     </div>

@@ -60,7 +60,9 @@ export async function searchPage(
     'updated',
     'resolutiondate',
     'project',
-    ...[customerField, serviceField].filter((f) => f.startsWith('customfield_')),
+    ...[customerField, serviceField].filter(
+      (f) => f === 'priority' || f.startsWith('customfield_'),
+    ),
   ]
   const page = batch.parse(
     await jiraSearch(JSON.stringify({ jql, fields, maxResults: 100, nextPageToken })),

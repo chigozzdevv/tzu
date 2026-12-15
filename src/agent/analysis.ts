@@ -4,6 +4,7 @@ import { model } from '@/agent/budget'
 import { enabled, problem, reason, sentence, Unavailable } from '@/agent/model'
 import { changeLimit } from '@/engine/optimize'
 import { fits, monthlyCost, restoreCoverage, scenariosFor, suggest } from '@/engine/options'
+import { maximumDeadline } from '@/engine/schedule'
 import type { Run, Snapshot, Terms } from '@/engine/types'
 import { requireRun } from '@/results/runs'
 import { access } from '@/server/access'
@@ -119,7 +120,7 @@ export function checkBrief(value: Brief, ready: Ready) {
   if (candidate) {
     const base = restoreCoverage(proposal, baseline)
     const rule = base.limits.find((l) => l.service === candidate.service)
-    const cap = base.calendar ? (base.calendar.end - base.calendar.start) * 60 : 525600
+    const cap = maximumDeadline(base.calendar)
     if (
       !rule?.minutes ||
       candidate.minutes <= rule.minutes ||

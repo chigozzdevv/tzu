@@ -39,10 +39,17 @@ export const hour = (n: number) =>
   String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0')
 export const clockName = (t: Terms) =>
   t.calendar
-    ? 'Mon–Fri ' +
+    ? (t.calendar.days
+        ? t.calendar.days
+            .map((day) => ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day])
+            .join(', ') + ' '
+        : 'Mon–Fri ') +
       hour(t.calendar.start) +
       '–' +
       hour(t.calendar.end) +
+      (t.calendar.pause
+        ? ' with a break ' + hour(t.calendar.pause.start) + '–' + hour(t.calendar.pause.end)
+        : '') +
       (t.calendar.holidays.length ? ' excluding ' + t.calendar.holidays.join(', ') : '')
     : '24/7'
 const indices = new WeakMap<Snapshot, Map<string, string>>()

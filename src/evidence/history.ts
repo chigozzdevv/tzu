@@ -29,7 +29,11 @@ export function atCreation(field: string, current: unknown, changes: Change[]): 
   let value = fieldValue(current)
   for (const change of [...changes].reverse()) {
     for (const item of [...change.items].reverse()) {
-      if (item.fieldId !== field) continue
+      if (
+        item.fieldId !== field &&
+        !(field === 'priority' && item.field?.toLowerCase() === 'priority')
+      )
+        continue
       const next = item.to ?? item.toText
       if ((next ?? null) !== value) return null
       value = fieldValue(item.from ?? item.fromString)

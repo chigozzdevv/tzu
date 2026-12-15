@@ -1,5 +1,6 @@
 import { RotateCcw } from 'lucide-react'
 import { changeLimit } from '@/engine/optimize'
+import { maximumDeadline } from '@/engine/schedule'
 import type { Snapshot, Terms } from '@/engine/types'
 import { clockName, duration, goal, serviceName } from '@/ui/format'
 
@@ -53,7 +54,7 @@ export function TermCard({ value, onEdit, reset, snapshot }: Props) {
                     }
                     type="number"
                     min="1"
-                    max={value.calendar ? 60 * (value.calendar.end - value.calendar.start) : 525600}
+                    max={maximumDeadline(value.calendar)}
                     required
                     value={l.minutes || ''}
                     onChange={(e) => onEdit(changeLimit(value, l.service, Number(e.target.value)))}

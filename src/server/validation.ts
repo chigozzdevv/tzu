@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { monthStart, months } from '@/engine/clock'
+import { maximumDeadline, validCalendar } from '@/engine/schedule'
 import { enrollment, plan, policy, shift } from '@/server/portfolio'
 import type { Input, Method } from '@/shared/invoke'
 import { publicKey } from '@/shared/operations'
@@ -18,7 +19,7 @@ const scope = z
     project,
     customerField: z.union([z.literal('project'), field]),
     customer: label,
-    serviceField: z.union([z.literal('requestType'), field]),
+    serviceField: z.union([z.literal('requestType'), z.literal('priority'), field]),
     support: z.array(account).min(1).max(50),
     bots: z.array(account).max(50),
     from: month,
@@ -65,6 +66,8 @@ export const scenario = z
         start: z.int().min(0).max(1439),
         end: z.int().min(1).max(1440),
         holidays: z.array(date).max(100),
+        days: z.array(z.int().min(1).max(7)).min(1).max(7).optional(),
+        pause: z.strictObject({ start: z.int(), end: z.int() }).optional(),
       })
       .optional(),
     staffing: staffing.optional(),
@@ -77,10 +80,8 @@ export const scenario = z
     (t) =>
       (!t.calendar ||
         (t.calendar.start < t.calendar.end &&
-          t.limits.every(
-            (l) =>
-              !l.minutes || l.minutes <= 60 * ((t.calendar?.end ?? 0) - (t.calendar?.start ?? 0)),
-          ))) &&
+          validCalendar(t.calendar) &&
+          t.limits.every((l) => !l.minutes || l.minutes <= maximumDeadline(t.calendar)))) &&
       t.limits.some((l) => l.minutes !== null) &&
       new Set(t.limits.map((l) => l.service)).size === t.limits.length,
   )

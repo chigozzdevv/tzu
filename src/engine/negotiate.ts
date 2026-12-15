@@ -1,6 +1,7 @@
 import { evaluateMonths } from '@/engine/evaluation'
 import { firstReply } from '@/engine/first-reply'
 import { replay } from '@/engine/replay'
+import { maximumDeadline } from '@/engine/schedule'
 import type { Run, Snapshot, Terms, Ticket } from '@/engine/types'
 
 type Change = { service: string; minutes: number }
@@ -40,7 +41,7 @@ function alternatives(
   tickets: Ticket[],
   months: Map<string, number>,
 ) {
-  const cap = terms.calendar ? 60 * (terms.calendar.end - terms.calendar.start) : 525600
+  const cap = maximumDeadline(terms.calendar)
   const choices = [
     15,
     30,
