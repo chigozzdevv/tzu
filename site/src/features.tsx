@@ -61,7 +61,7 @@ export function Features() {
   return (
     <div ref={layout} className="tour-layout">
       <div className="tour-guide">
-        <h2 id="features-h">Inside a support renewal</h2>
+        <h2 id="features-h">Inside a support contract renewal</h2>
         <div className="tour-steps">
           {steps.map(([title, detail], i) => (
             <div key={title} className="tour-step">

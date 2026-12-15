@@ -53,15 +53,25 @@ test('the guide and workspace share edits without changing active service levels
   expect(await app.locator('html').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
 })
 
-test('the landing timeline can inspect every request in the proposal', async ({ page }) => {
+test('the review steps lead into the proposed deadline and its Jira evidence', async ({ page }) => {
   await page.goto('/#how-it-works')
+  const steps = page.getByRole('list', { name: 'Contract review steps' })
+  await expect(steps.getByRole('heading')).toHaveText([
+    'Add your contract',
+    'Check Jira history',
+    'Test better terms',
+    'Monitor delivery',
+  ])
   const evidence = page.getByRole('region', { name: 'Jira requests and reply timeline' })
-  await expect(evidence).toContainText('76 of 100 on time')
+  await expect(evidence).toContainText('First reply within 2 hours · 76 of 100 on time')
   await expect(evidence.getByRole('heading', { name: /HELP-77/ })).toBeVisible()
   await evidence.getByLabel('Request outcome').selectOption('all')
   await evidence.getByLabel('Find ticket').fill('HELP-100')
   await expect(evidence.getByRole('heading', { name: /HELP-100/ })).toBeVisible()
   await expect(evidence.getByRole('button', { name: 'Open in Jira' })).toHaveCount(0)
+  await page.setViewportSize({ width: 320, height: 800 })
+  await expect(evidence.getByRole('heading', { name: /HELP-100/ })).toBeVisible()
+  expect(await steps.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
 })
 
 test('scroll advances the desktop tour and leaves manual tab selection usable', async ({
@@ -69,6 +79,9 @@ test('scroll advances the desktop tour and leaves manual tab selection usable', 
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/#features')
+  await expect(
+    page.getByRole('heading', { name: 'Inside a support contract renewal' }),
+  ).toBeVisible()
   const guide = page.getByRole('button', { name: 'Test a counteroffer' })
   const app = page.frameLocator('iframe[title="Tzu workspace"]')
   await expect(app.getByRole('tabpanel', { name: 'Impact' })).toBeVisible()

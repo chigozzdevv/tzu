@@ -359,25 +359,6 @@
 #top > #install > .wrap {
   justify-content: center;
 }
-#requests {
-  min-height: 0;
-  width: 100%;
-  margin-top: var(--s-7);
-  padding: clamp(18px, 3vw, 42px);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-}
-#requests .proof {
-  max-width: 912px;
-  margin-inline: auto;
-}
-@media (max-width: 639px) {
-  #requests {
-    padding: 0;
-    margin-top: 28px;
-    border: 0;
-  }
-}
 .rovo-chat {
   display: flex;
   flex-direction: column;

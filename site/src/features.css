@@ -1,10 +1,35 @@
+#top {
+  --tour-pixel: clamp(12px, 2.6vw, 40px);
+}
 #top > #features {
+  --tour-ground: #1b141a;
   display: block;
   padding: 0;
   min-height: 0;
   scroll-margin-top: var(--nav);
-  background: #1b141a;
+  background: var(--tour-ground);
   color: #fff;
+}
+#features::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  right: 0;
+  width: 1em;
+  height: 1em;
+  font-size: round(nearest, var(--tour-pixel), 1px);
+  color: var(--tour-ground);
+  background: currentColor;
+  box-shadow:
+    -7em -1em var(--bg),
+    -5em 0,
+    -4em 0,
+    -3em 0,
+    -1em 0,
+    -2em 1em,
+    0 1em;
+  pointer-events: none;
 }
 #top > #features[data-pinned] {
   height: 200svh;
@@ -18,7 +43,7 @@
   position: sticky;
   top: var(--nav);
   min-height: calc(100svh - var(--nav));
-  padding-block: 32px;
+  padding-block: 16px 48px;
 }
 .tour-layout {
   display: grid;
@@ -30,7 +55,7 @@
   max-width: none;
   text-wrap: balance;
   margin: 0 0 clamp(24px, 3vw, 40px);
-  font: 450 clamp(30px, 2.58vw, 38px) / 1.13 var(--font-display);
+  font: 450 clamp(28px, 2.45vw, 37px) / 1.13 var(--font-display);
   letter-spacing: -0.045em;
   color: inherit;
 }
