@@ -4,7 +4,6 @@ import type { ReviewData, Source } from '@/shared/review'
 import { reviewPath } from '@/ui/client'
 import { useDesk } from '@/ui/desk'
 import { Dialog, More } from '@/ui/overlay'
-import { Access } from '@/web/access'
 
 export function OriginalPage({ source, compact = false }: { source: Source; compact?: boolean }) {
   const { client } = useDesk()
@@ -32,7 +31,7 @@ export function ContractLinks({
   refresh?: () => void
   children?: ReactNode
 }) {
-  const { client } = useDesk()
+  const { access, client } = useDesk()
   const [sharing, share] = useState(false)
   const path = reviewPath(data.review.id)
   return (
@@ -58,7 +57,7 @@ export function ContractLinks({
           <History />
           Review history
         </button>
-        {data.canEdit && (
+        {access && data.canEdit && (
           <button type="button" onClick={() => share(true)}>
             <Users />
             {client.local ? 'Manage review' : 'Share review'}
@@ -70,7 +69,8 @@ export function ContractLinks({
   )
 }
 export function Share({ data, close }: { data: ReviewData; close: () => void }) {
-  const { client } = useDesk()
+  const { access: Access, client } = useDesk()
+  if (!Access) return null
   return (
     <Dialog title={client.local ? 'Manage review' : 'Share review'} close={close}>
       <Access

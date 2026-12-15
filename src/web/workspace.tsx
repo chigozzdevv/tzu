@@ -5,6 +5,7 @@ import { Brand } from '@/ui/brand'
 import type { Client } from '@/ui/client'
 import { DeskContext } from '@/ui/desk'
 import { Spinner } from '@/ui/spinner'
+import { Access } from '@/web/access'
 import { Home } from '@/web/home'
 import { Inbox } from '@/web/inbox'
 import { Intake } from '@/web/intake'
@@ -128,6 +129,7 @@ export function Workspace({ preview = false }: { preview?: boolean }) {
   const desk = useMemo(
     () =>
       client && {
+        access: Access,
         client,
         items: site?.recent ?? [],
         tabs: tabs.current,

@@ -1,9 +1,15 @@
 import { ArrowLeft } from 'lucide-react'
-import { createContext, type ReactNode, useContext } from 'react'
+import { type ComponentType, createContext, type ReactNode, useContext } from 'react'
 import type { Entry } from '@/shared/portfolio'
 import type { Client } from '@/ui/client'
 
 type Desk = {
+  access?: ComponentType<{
+    archived?: boolean
+    client: Client
+    review: string
+    installation: string
+  }>
   client: Client
   items: Entry[]
   reload: () => void
