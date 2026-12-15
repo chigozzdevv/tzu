@@ -167,6 +167,39 @@ test('Rovo tools keep the conversation in place at phone and desktop widths', as
   }
 })
 
+test('FAQ navigation keeps setup and sandbox links distinct on desktop and mobile', async ({
+  page,
+}) => {
+  const faq = page.getByRole('region', { name: 'Frequently asked questions' })
+  const header = page.getByRole('banner')
+  const install = header.getByRole('link', { name: 'Install Tzu' })
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/')
+    if (width < 1024) await header.getByRole('button', { name: 'Menu' }).click()
+    await header.getByRole('link', { name: 'FAQ' }).click()
+    await expect(page).toHaveURL(/\/#faq$/)
+    await expect(faq.getByRole('heading', { level: 2 })).toBeInViewport()
+    await expect(faq.getByRole('heading', { level: 3 })).toHaveCount(6)
+    expect(await faq.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    if ((await install.getAttribute('href')) === '#install') {
+      await install.click()
+      await expect(page).toHaveURL(/\/#install$/)
+      await expect(faq.locator('#distribution')).toBeInViewport()
+    } else {
+      await expect(install).toHaveAttribute(
+        'href',
+        /^https:\/\/developer\.atlassian\.com\/console\/install\//,
+      )
+      await expect(faq.locator('#distribution')).toBeHidden()
+    }
+    await page.getByRole('contentinfo').getByRole('link', { name: 'FAQ' }).click()
+    await expect(faq.getByRole('heading', { level: 2 })).toBeInViewport()
+    await faq.getByRole('link', { name: /Open the sandbox/ }).click()
+    await expect(page.getByRole('heading', { name: 'Support renewal' })).toBeVisible()
+  }
+})
+
 test('the footer opens the editable counteroffer and ticket search stays in the tour', async ({
   page,
 }) => {

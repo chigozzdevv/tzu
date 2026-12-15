@@ -48,7 +48,7 @@
  <div class="nav__item"><a class="nav__link" href="#how-it-works">How it works</a></div>
  <div class="nav__item"><a class="nav__link" href="#rovo"><span>Rovo<sup class="tm" aria-hidden="true">TM</sup> tools</span></a></div>
  <div class="nav__item"><a class="nav__link" href="/demo.html">Sandbox</a></div>
- <div class="nav__item"><a class="nav__link" href="#install">FAQ</a></div>
+ <div class="nav__item"><a class="nav__link" href="#faq">FAQ</a></div>
 </nav>
 <div class="nav__actions"><a class="btn btn--primary" href="#install" data-install aria-label="Install Tzu">Install<span class="action-name"> Tzu</span></a></div>
 <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
@@ -103,16 +103,39 @@
 <section class="section ground-surface" id="rovo" aria-labelledby="rovo-h">
  <div class="wrap" id="rovo-tools"></div>
 </section>
-<section class="section" id="install" data-section="faq" aria-labelledby="install-h">
+<section class="section" id="faq" data-section="faq" aria-labelledby="faq-h">
  <div class="wrap"><div class="grid">
- <div class="span-5 stack-5"><h2 id="install-h">Common questions</h2>
- <p class="t-lead" id="distribution">Installation is pending. You can explore a full renewal in your browser without connecting Jira.</p><a class="link" href="/demo.html">Open the sandbox</a></div>
- <div class="span-6 start-7 faq">
- <div class="faq__item"><h3>Who can install Tzu?</h3><p>Ask a site administrator to review the permissions in the Forge install link. Install on Confluence and connect Jira on the same site.</p></div>
- <div class="faq__item"><h3>What permissions do I need?</h3><p>Use your Atlassian account to open a published Confluence page and a service request you can read. Start with one request to check access.</p></div>
- <div class="faq__item"><h3>Which Jira replies count?</h3><p>The first public response from a verified support agent stops the clock. Internal notes, customer comments and automated replies do not count.</p></div>
- <div class="faq__item"><h3>What changes in Jira?</h3><p>Jira timers and workflows stay as they are. Tzu saves the comparison and any private brief separately from the agreement.</p></div>
- </div>
+  <div class="span-5 faq-intro">
+   <h2 id="faq-h">Frequently asked questions</h2>
+   <p>Explore a contract renewal without signing in to Atlassian.</p>
+   <a class="link" href="/demo.html">Open the sandbox</a>
+  </div>
+  <div class="span-6 start-7 faq">
+   <div class="faq__item" id="install">
+    <h3>What does setup require?</h3>
+    <p>A site admin installs Tzu in Confluence and connects Jira for service reviews.<span id="distribution"> Public installation isn’t open yet.</span></p>
+   </div>
+   <div class="faq__item">
+    <h3>How do I add a contract?</h3>
+    <p>Paste the terms, import a published Confluence page or upload a searchable PDF, DOCX or TXT file.</p>
+   </div>
+   <div class="faq__item">
+    <h3>Which Jira replies count?</h3>
+    <p>The first public reply from a verified support agent. Tzu skips internal notes, bots and customer comments.</p>
+   </div>
+   <div class="faq__item">
+    <h3>Who can see my review?</h3>
+    <p>Only you and the people you invite. Existing Jira and Confluence permissions still apply.</p>
+   </div>
+   <div class="faq__item">
+    <h3>Will a test change my contract?</h3>
+    <p>No. Tzu leaves the original wording, Jira requests, workflows and service timers unchanged.</p>
+   </div>
+   <div class="faq__item">
+    <h3>How do I get alerts?</h3>
+    <p>Turn on alerts for active terms. Tzu checks hourly and flags missed deadlines and upcoming renewals in your Tzu inbox.</p>
+   </div>
+  </div>
  </div></div>
 </section>
 </main>
@@ -123,7 +146,7 @@
  <div class="span-6 stack-4"><a class="nav__logo" href="#top"><img loading="lazy" src="/brand/tzu.svg" width="44" height="22" alt="Tzu"></a><p class="footer__lede">Compare first reply terms against your service history.</p></div>
  <div class="span-2 footer__col"><h3>Product</h3><ul><li><a href="#features">Features</a></li><li><a href="#how-it-works">How it works</a></li><li><a href="#rovo">Rovo tools</a></li></ul></div>
  <div class="span-2 footer__col"><h3>Review</h3><ul><li><a href="#features" data-counteroffer>Counteroffer</a></li><li><a href="/demo.html">Sandbox</a></li></ul></div>
- <div class="span-2 footer__col"><h3>Setup</h3><ul><li><a href="#install">Common questions</a></li><li><a href="#install" data-install>Install Tzu</a></li></ul></div>
+ <div class="span-2 footer__col"><h3>Setup</h3><ul><li><a href="#faq">FAQ</a></li><li><a href="#install" data-install>Install Tzu</a></li></ul></div>
  </div><div class="footer__legal"><span>© 2026 Tzu</span><span>Atlassian, Confluence, Jira and Rovo are trademarks of Atlassian. Tzu is an independent app.</span></div></div>
 </div></footer>
 <script type="module" src="/assets/system.js"></script>

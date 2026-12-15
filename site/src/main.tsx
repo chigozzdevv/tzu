@@ -3,6 +3,7 @@ import { Features } from '@/site/features'
 import { Flow } from '@/site/flow'
 import { Rovo } from '@/site/rovo'
 import '@/site/site.css'
+import '@/site/faq.css'
 
 const tour = document.getElementById('tour')
 if (tour) createRoot(tour).render(<Features />)
@@ -21,7 +22,5 @@ const url = (import.meta as ImportMeta & { env: Record<string, string> }).env.VI
 if (url && /^https:\/\/developer\.atlassian\.com\/console\/install\//.test(url)) {
   for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-install]')) link.href = url
   const status = document.getElementById('distribution')
-  if (status)
-    status.textContent =
-      'An Atlassian site administrator can open the installation link above and review the requested permissions.'
+  if (status) status.hidden = true
 }
