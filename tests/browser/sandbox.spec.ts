@@ -1,0 +1,84 @@
+import { expect, test } from '@playwright/test'
+
+test('opens the renewal in the Tzu workspace and keeps navigation local', async ({ page }) => {
+  await page.goto('/demo.html')
+  await expect(page.getByRole('heading', { name: 'Support renewal' })).toBeVisible()
+  await expect(page.getByRole('tab')).toHaveText([
+    'Impact',
+    'Evidence',
+    'Counteroffer',
+    'Decision',
+    'Report',
+  ])
+  await expect(page.getByText('76 of 100', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'View evidence' }).click()
+  await expect(page.getByRole('tabpanel', { name: 'Evidence' })).toContainText('14 were for Core')
+  await page.getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('button', { name: 'Review history' }).click()
+  await expect(page.getByRole('button', { name: 'History', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Tzu home' }).click()
+  await expect(page.getByRole('button', { name: 'Support agreement', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Support renewal', exact: true }).click()
+  await page.getByRole('button', { name: /^Inbox/ }).click()
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Support renewal' })).toBeVisible()
+  await page.getByRole('button', { name: 'New review' }).click()
+  await expect(page.getByLabel('Contract or clause')).toBeVisible()
+  await expect(page).toHaveURL(/\/demo\.html$/)
+})
+
+test('the guide and workspace share edits without changing active service levels', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/#features')
+  await page.evaluate(async () => document.fonts.ready)
+  const app = page.frameLocator('iframe[title="Tzu workspace"]')
+  const step = (name: string) => page.getByRole('button', { name, exact: true })
+  await expect(app.getByRole('tabpanel', { name: 'Impact' })).toBeVisible()
+  await app.getByRole('button', { name: 'Edit counteroffer' }).click()
+  await expect(step('Test a counteroffer')).toHaveAttribute('aria-expanded', 'true')
+  await app.getByRole('button', { name: 'Decrease Integrations deadline' }).click()
+  await expect(app.getByText(/87% on time/)).toBeVisible()
+  await step('Monitor commitments').click()
+  await expect(app.getByRole('heading', { name: 'Support agreement' })).toBeVisible()
+  await expect(app.getByRole('button', { name: 'View 5 late replies' })).toBeVisible()
+  await step('Prepare a report').click()
+  const report = app.getByRole('tabpanel', { name: 'Report' })
+  await expect(report).toContainText('87%')
+  await expect(report.getByRole('button', { name: 'Export PDF' })).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await step('Review the proposal').click()
+  await expect(app.getByRole('tabpanel', { name: 'Impact' })).toContainText('76 of 100')
+  expect(await app.locator('html').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+})
+
+test('the landing timeline can inspect every request in the proposal', async ({ page }) => {
+  await page.goto('/#how-it-works')
+  const evidence = page.getByRole('region', { name: 'Jira requests and reply timeline' })
+  await expect(evidence).toContainText('76 of 100 on time')
+  await expect(evidence.getByRole('heading', { name: /HELP-77/ })).toBeVisible()
+  await evidence.getByLabel('Request outcome').selectOption('all')
+  await evidence.getByLabel('Find ticket').fill('HELP-100')
+  await expect(evidence.getByRole('heading', { name: /HELP-100/ })).toBeVisible()
+  await expect(evidence.getByRole('button', { name: 'Open in Jira' })).toHaveCount(0)
+})
+
+test('scroll advances the desktop tour and leaves manual tab selection usable', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/#features')
+  const guide = page.getByRole('button', { name: 'Test a counteroffer' })
+  const app = page.frameLocator('iframe[title="Tzu workspace"]')
+  await expect(app.getByRole('tabpanel', { name: 'Impact' })).toBeVisible()
+  await guide.hover()
+  await page.mouse.wheel(0, 360)
+  await expect(guide).toHaveAttribute('aria-expanded', 'true')
+  await expect(app.getByRole('tabpanel', { name: 'Counteroffer' })).toBeVisible()
+  await app.getByRole('tab', { name: 'Report' }).click()
+  await expect(page.getByRole('button', { name: 'Prepare a report' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  )
+})

@@ -1,10 +1,13 @@
 import { engineVersion, replay } from '@/engine/replay'
-import type { Terms } from '@/engine/types'
+import type { Snapshot, Terms } from '@/engine/types'
 import { current, draft, sample } from '@/samples/renewal'
 import type { Session } from '@/ui/types'
 
-export function example(scenarios: Terms[] = [current, draft]): Session {
-  const results = scenarios.map((t) => replay(sample, t))
+export function example(
+  scenarios: Terms[] = [current, draft],
+  snapshot: Snapshot = sample,
+): Session {
+  const results = scenarios.map((t) => replay(snapshot, t))
   return {
     results,
     decisions: [],
@@ -25,9 +28,9 @@ export function example(scenarios: Terms[] = [current, draft]): Session {
       settings: {
         scope: {
           project: 'HELP',
-          zone: sample.zone,
-          from: sample.from,
-          through: sample.through,
+          zone: snapshot.zone,
+          from: snapshot.from,
+          through: snapshot.through,
           customerField: 'project',
           customer: 'Northwind',
           support: [],
@@ -39,7 +42,7 @@ export function example(scenarios: Terms[] = [current, draft]): Session {
           'The same 90 Core and 10 Integrations requests are used for every scenario. All events are fictional.',
       },
       scenarios,
-      snapshot: sample,
+      snapshot,
     },
   }
 }

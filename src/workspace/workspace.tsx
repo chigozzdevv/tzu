@@ -11,7 +11,7 @@ import { Inbox } from '@/workspace/inbox'
 import { Intake } from '@/workspace/intake'
 import { Review, type ScopeProps } from '@/workspace/review'
 
-type Move = (path: string) => void
+type Move = (path: string, mode?: 'overlay') => void
 export type Connect = (
   move: Move,
   lock: (message: string) => void,
@@ -67,10 +67,11 @@ export function Workspace({ connect, scope }: Options & { connect: Connect }) {
   const pathRef = useRef('/')
   const replacing = useRef('')
   const frame = useRef('/')
+  const behind = useRef<string>()
   useEffect(() => {
     let live = true
     let stop: (() => void) | undefined
-    function move(next: string) {
+    function move(next: string, mode?: 'overlay') {
       if (!live) return
       if (next === replacing.current) {
         replacing.current = ''
@@ -79,11 +80,11 @@ export function Workspace({ connect, scope }: Options & { connect: Connect }) {
         return
       }
       replacing.current = ''
-      if (
-        next !== '/inbox' &&
-        !(pathRef.current === '/inbox' && historyStack.current.at(-1) === next)
-      )
-        frame.current = next
+      if (pathRef.current !== next) {
+        const overlay = next === '/inbox' || mode === 'overlay'
+        if (!overlay && behind.current !== next) frame.current = next
+        behind.current = overlay ? pathRef.current : undefined
+      }
       if (dashboard(next)) historyStack.current = []
       else if (historyStack.current.at(-1) === next) historyStack.current.pop()
       else if (
@@ -176,7 +177,7 @@ export function Workspace({ connect, scope }: Options & { connect: Connect }) {
   const unread =
     site?.recent.reduce((n, r) => n + (r.notices ?? []).filter((s) => !s.read).length, 0) ?? 0
   const isHome = dashboard(path)
-  const underlying = path === '/inbox' ? historyStack.current.at(-1) : undefined
+  const underlying = behind.current
   const screen = underlying ?? path
   return (
     <div className="tc-app desk">
@@ -232,14 +233,10 @@ export function Workspace({ connect, scope }: Options & { connect: Connect }) {
           </div>
         ) : client && site && desk ? (
           <DeskContext.Provider value={desk}>
-            <div
-              className="appear"
-              key={underlying || path !== '/inbox' ? frame.current : screen}
-              hidden={!!underlying}
-            >
+            <div className="appear" key={frame.current} hidden={!!underlying}>
               <Screen scope={scope} client={client} path={screen} />
             </div>
-            {underlying && <Inbox />}
+            {underlying && <Screen scope={scope} client={client} path={path} />}
           </DeskContext.Provider>
         ) : (
           <Spinner label="Loading contracts" />

@@ -1,5 +1,5 @@
 import { ExternalLink, Search } from 'lucide-react'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import {
   type Outcome,
   type Run,
@@ -10,7 +10,7 @@ import {
   type Verdict,
 } from '@/engine/types'
 import { type Verification, Verify } from '@/review/verify'
-import { useDesk } from '@/ui/desk'
+import { DeskContext } from '@/ui/desk'
 import { elapsed, serviceName, timestamp } from '@/ui/format'
 
 const labels = {
@@ -198,7 +198,7 @@ export function Evidence({
 }
 
 function Timeline({ ticket, verdict, zone }: { ticket: Ticket; verdict: Verdict; zone: string }) {
-  const { client } = useDesk()
+  const client = useContext(DeskContext)?.client
   const { deadline, reply, resolved, status } = verdict
   const completion = resolved ?? reply?.at
   const late = status === 'missed' && deadline && completion && completion > deadline
@@ -224,7 +224,7 @@ function Timeline({ ticket, verdict, zone }: { ticket: Ticket; verdict: Verdict;
         <h3>
           {ticket.key} · {late ? compact(completion - deadline) + ' late' : statuses[status]}
         </h3>
-        {!client.local && (
+        {client && !client.local && (
           <button
             type="button"
             className="bare"

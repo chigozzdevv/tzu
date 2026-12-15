@@ -1,99 +1,92 @@
-import { useEffect, useMemo, useState } from 'react'
+import type { ContextType } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Active, Alerts } from '@/review/monitor'
-import { Service } from '@/review/service'
+import { type Tab, TabNavigation } from '@/review/tabs'
 import { localClient } from '@/samples/local'
-import type { Entry } from '@/shared/portfolio'
-import type { ReviewData } from '@/shared/review'
-import { Brand } from '@/ui/brand'
-import { collectResult, reviewPath } from '@/ui/client'
-import { DeskContext, Heading } from '@/ui/desk'
-import type { Session } from '@/ui/types'
-import '@/ui/base.css'
-import '@/ui/workspace.css'
-import '@/review/tabs.css'
-import '@/review/terms.css'
-import '@/review/offer.css'
-import '@/review/decision.css'
-import '@/review/records.css'
-import '@/review/evidence.css'
-import '@/ui/controls.css'
+import { renewal } from '@/site/support'
+import { isView } from '@/site/tour'
+import { entryPath, reviewPath } from '@/ui/client'
+import { type Connect, Workspace } from '@/workspace/workspace'
+import '@/workspace/styles'
 
-type Review = { data: ReviewData; session: Session; entry: Entry }
+const guided = window.parent !== window && location.search === '?tour'
+const send = (message: string) => window.parent.postMessage(message, location.origin)
 
-function Demo() {
-  const [path, move] = useState('/')
-  const [review, set] = useState<Review>()
-  const [tabs] = useState(() => new Map<string, string>())
-  const client = useMemo(() => localClient(move, true), [])
-  const [revision, update] = useState(0)
-  useEffect(() => {
-    let live = true
-    async function read() {
-      const site = await client.call('welcome', {})
-      const entry = site.recent.find((item) => item.page === '1041')
-      if (!entry?.latest) return
-      const data = await client.call('open', { review: entry.id })
-      const session = await collectResult(client, entry.id, entry.latest)
-      if (live) set({ entry, data, session })
-    }
-    void read()
-    return () => {
-      live = false
-    }
-  }, [client, revision])
-  if (!review) return null
-  const { data, session, entry } = review
-  const { watch, id, title } = entry
-  const run = reviewPath(id, session.analysis.id)
-  const back = () => {
-    if (path.endsWith('/alerts')) move(reviewPath(id) + '/active')
-    else if (path.endsWith('/source') || path.endsWith('/active')) move(run)
-    else window.location.assign('/')
+function sandbox() {
+  let path = ''
+  let renewalPath = ''
+  let select: ((tab: Tab) => void) | undefined
+  let requested: Tab | undefined
+
+  const navigation: ContextType<typeof TabNavigation> = {
+    subscribe(current, choose) {
+      if (current !== renewalPath) return () => {}
+      select = choose
+      if (requested) {
+        const target = requested
+        requested = undefined
+        choose(target)
+      }
+      return () => {
+        select = undefined
+      }
+    },
+    selected(current, tab) {
+      if (current === renewalPath && isView(tab)) send(tab)
+    },
   }
+
+  const connect: Connect = async (move) => {
+    function visit(next: string, mode?: 'overlay') {
+      path = next
+      move(next, mode)
+    }
+    const client = localClient(visit, renewal)
+    const { recent } = await client.call('welcome', {})
+    const review = recent.find((item) => item.page === '1041')
+    const agreement = recent.find((item) => item.page === '1042')
+    if (!review?.latest || !agreement?.watch) throw Error('Renewal unavailable.')
+    renewalPath = entryPath(review)
+    path = renewalPath
+    if (!guided) return { client, initial: path }
+
+    const activePath = entryPath(agreement)
+    const runPrefix = reviewPath(review.id) + '/runs/'
+    function show(event: MessageEvent) {
+      if (event.source !== window.parent || event.origin !== location.origin) return
+      const target = event.data
+      if (!isView(target)) return
+      window.scrollTo(0, 0)
+      if (target === 'Active') {
+        requested = undefined
+        if (path !== activePath) visit(activePath, path === renewalPath ? 'overlay' : undefined)
+      } else if (path === renewalPath && select) {
+        select(target)
+      } else {
+        requested = target
+        if (path !== renewalPath) visit(renewalPath)
+      }
+    }
+    client.navigate = (next) => {
+      if (next.startsWith(runPrefix) && !next.includes('/reports/')) renewalPath = next
+      visit(next)
+    }
+    return {
+      client,
+      initial: path,
+      listen() {
+        window.addEventListener('message', show)
+        send('ready')
+        return () => window.removeEventListener('message', show)
+      },
+    }
+  }
+
   return (
-    <div className="tc-app desk">
-      <header className="main-bar">
-        <a className="brand" href="/">
-          <Brand />
-        </a>
-        <a href="/" className="tc-link">
-          Exit
-        </a>
-      </header>
-      <main className="body">
-        <DeskContext.Provider
-          value={{
-            client,
-            items: [entry],
-            path,
-            tabs,
-            back,
-            saved: move,
-            reload: () => update((n) => n + 1),
-          }}
-        >
-          {path.endsWith('/source') ? (
-            <>
-              <Heading title={title} />
-              {data.source.passages.map((p) => (
-                <blockquote key={p.id}>{p.text}</blockquote>
-              ))}
-              <button type="button" className="tc-primary" onClick={back}>
-                Return to review
-              </button>
-            </>
-          ) : watch && path.endsWith('/alerts') ? (
-            <Alerts title={title} review={id} watch={watch} />
-          ) : watch && path.endsWith('/active') ? (
-            <Active data={data} watch={watch} />
-          ) : (
-            <Service data={data} initial={session} />
-          )}
-        </DeskContext.Provider>
-      </main>
-    </div>
+    <TabNavigation.Provider value={guided ? navigation : null}>
+      <Workspace connect={connect} />
+    </TabNavigation.Provider>
   )
 }
+
 const root = document.getElementById('root')
-if (root) createRoot(root).render(<Demo />)
+if (root) createRoot(root).render(sandbox())

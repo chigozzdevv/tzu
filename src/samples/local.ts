@@ -5,6 +5,7 @@ import { evaluate } from '@/monitor/rules'
 import { performanceReport } from '@/reports/monthly'
 import { counter, current, draft, retained, sample } from '@/samples/renewal'
 import { example } from '@/samples/session'
+import type { Brief } from '@/shared/insights'
 import type { Input, Method, Output } from '@/shared/invoke'
 import {
   defaultPolicy,
@@ -15,10 +16,13 @@ import {
 } from '@/shared/portfolio'
 import type { Decision, Report, ReviewData, Source } from '@/shared/review'
 import type { Client } from '@/ui/client'
+import { wording } from '@/ui/format'
 import type { Session } from '@/ui/types'
 
 const uuid = () => crypto.randomUUID()
-const pages = [
+type Renewal = { snapshot: Snapshot; proposal: Terms; active: Terms; brief: Brief }
+
+const defaults = [
   [
     '1041',
     'Northwind renewal',
@@ -46,11 +50,6 @@ const pages = [
 )
 type Local = { entry: Entry; detail: ReviewData; runs: Map<string, Session>; live?: LiveResult }
 type Param<K extends Method> = Input<K>
-function sourceFor(id: string) {
-  const source = pages.find((p) => p.id === id)
-  if (!source) throw Error('No matching page.')
-  return source
-}
 function staffing(terms: Terms, hours: number): Terms {
   return { ...terms, staffing: { base: 12000, hourly: 30, hours, currency: 'USD' } }
 }
@@ -58,7 +57,22 @@ function dateAfter(days: number) {
   return new Date(Date.now() + days * 86400000).toISOString().slice(0, 10)
 }
 
-export function localClient(move: (path: string) => void, seed: boolean): Client {
+export function localClient(move: (path: string) => void, seed: boolean | Renewal): Client {
+  const renewal = typeof seed === 'object' ? seed : undefined
+  const snapshot = renewal?.snapshot ?? sample
+  const activeTerms = renewal?.active ?? retained
+  const pages = defaults.map((page) => {
+    if (!renewal || page.id === '1043') return page
+    const proposed = page.id === '1041'
+    const title = proposed ? 'Support renewal' : 'Support agreement'
+    const text = wording(proposed ? renewal.proposal : activeTerms, snapshot)
+    return { ...page, title, digest: 'sandbox', passages: textPassages(text, title) }
+  })
+  function sourceFor(id: string) {
+    const source = pages.find((p) => p.id === id)
+    if (!source) throw Error('No matching page.')
+    return source
+  }
   const reviews = new Map<string, Local>()
   const statements = new Map<string, Report[]>()
   function get(id: string) {
@@ -71,18 +85,24 @@ export function localClient(move: (path: string) => void, seed: boolean): Client
     if (!result) throw Error('Reopen the review.')
     return result
   }
-  function save(row: Local, scenarios: Terms[], snapshot: Snapshot = sample) {
-    const result = example(scenarios)
+  function save(row: Local, scenarios: Terms[], evidence: Snapshot = snapshot) {
+    const result = example(scenarios, evidence)
+    if (renewal) {
+      if (row.entry.page === '1041' && !row.runs.size) result.brief = renewal.brief
+      const { settings } = result.analysis
+      settings.scope.customer = row.entry.title
+      settings.passage = row.detail.source.passages[0]?.id ?? 'Contract'
+      settings.assumption =
+        'Each scenario uses the same Jira requests and first public support replies.'
+    }
     const id = uuid()
     result.analysis = {
       ...result.analysis,
       created: Date.now(),
       id,
-      snapshot,
       source: row.detail.review,
       review: row.entry.id,
     }
-    result.results = scenarios.map((t) => replay(snapshot, t))
     result.expires = row.detail.review.expires
     row.runs.set(id, result)
     row.entry.latest = id
@@ -124,12 +144,14 @@ export function localClient(move: (path: string) => void, seed: boolean): Client
     }
     reviews.set(id, row)
     if (preset && source.id !== '1043') {
-      const proposal = source.id === '1041' ? draft : retained
-      save(row, [
-        staffing(current, 0),
-        staffing({ ...proposal, label: 'Proposal' }, 40),
-        staffing(counter, 0),
-      ])
+      const terms = source.id === '1041' ? (renewal?.proposal ?? draft) : activeTerms
+      const proposal = { ...terms, label: 'Proposal' }
+      save(
+        row,
+        renewal
+          ? [renewal.active, proposal, counter]
+          : [staffing(current, 0), staffing(proposal, 40), staffing(counter, 0)],
+      )
     }
     return row
   }
@@ -150,25 +172,27 @@ export function localClient(move: (path: string) => void, seed: boolean): Client
     const now = Date.now()
     const watch = {
       started: now - 86400000 * 45,
-      zone: sample.zone,
+      zone: snapshot.zone,
       id: uuid(),
       run: active.entry.latest,
-      terms: {
-        ...retained,
-        staffing: {
-          base: 12000,
-          hourly: 30,
-          hours: 40,
-          currency: 'USD',
-          pool: 'Support',
-          capacity: 60,
-        },
-      },
+      terms: renewal
+        ? activeTerms
+        : {
+            ...activeTerms,
+            staffing: {
+              base: 12000,
+              hourly: 30,
+              hours: 40,
+              currency: 'USD',
+              pool: 'Support',
+              capacity: 60,
+            },
+          },
       policy: { ...defaultPolicy(true), renewal: dateAfter(160) },
       until: dateAfter(365),
       checked: now,
     }
-    active.live = { snapshot: sample, result: replay(sample, retained) }
+    active.live = { snapshot, result: replay(snapshot, activeTerms) }
     enroll(active, watch)
     active.entry.notices = evaluate(watch, now, active.live).map((note) => ({
       ...note,
@@ -347,6 +371,12 @@ export function localClient(move: (path: string) => void, seed: boolean): Client
           run: id,
           settings: input.settings,
           decision: input.settings.audience === 'Negotiation' ? undefined : data.decisions.at(-1),
+          insight:
+            input.settings.audience === 'Negotiation'
+              ? undefined
+              : input.settings.audience === 'Operations'
+                ? data.brief?.operations
+                : data.brief?.executive,
           revision: data.reports.length + 1,
         }
         data.reports.push(record)

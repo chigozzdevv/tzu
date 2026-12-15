@@ -108,7 +108,10 @@ export function Service({
     client,
     review,
     session.analysis.id,
-    !!data.ai && !!snapshot.tickets.length && !dirty && !report,
+    (!!data.ai || !!(client.local && session.brief)) &&
+      !!snapshot.tickets.length &&
+      !dirty &&
+      !report,
     session.brief,
   )
   const [month, select] = useState(() => recommendation(snapshot, proposal, baseline).month)

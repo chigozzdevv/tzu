@@ -71,6 +71,7 @@ export function buildModel(data: Ready, report: Report) {
     throw Error('Use a saved report for this run.')
   const time = (ts: number) => timestamp(ts, snapshot.zone)
   const sample = source.digest === 'example'
+  const sandbox = source.digest === 'sandbox'
   const warning = results.some((r) => evaluateMonths(r.monthly).unresolved)
   const terms: Section = {
     heading: 'Tested wording for review',
@@ -79,13 +80,15 @@ export function buildModel(data: Ready, report: Report) {
   const provenance: Section = {
     heading: 'Source and assumptions',
     lines: [
-      (source.page === 'direct'
-        ? 'Provided document'
-        : (sample ? 'Fictional page' : 'Confluence page') +
-          ' ' +
-          source.page +
-          ' · version ' +
-          source.version) +
+      (sandbox
+        ? 'Contract wording'
+        : source.page === 'direct'
+          ? 'Provided document'
+          : (sample ? 'Fictional page' : 'Confluence page') +
+            ' ' +
+            source.page +
+            ' · version ' +
+            source.version) +
         ' · ' +
         settings.passage,
       settings.assumption,
@@ -290,7 +293,7 @@ export function buildModel(data: Ready, report: Report) {
     title: audience + ' brief',
     ...(report.insight && { insight: report.insight }),
     context: [
-      sample ? 'Fictional sample' : 'Private',
+      sandbox ? 'Tzu sandbox' : sample ? 'Fictional sample' : 'Private',
       settings.scope.customer?.trim(),
       periodRange(snapshot.from, snapshot.through),
       requestCount(snapshot.tickets.length),

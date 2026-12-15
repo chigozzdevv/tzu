@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 export function useTour(count: number) {
   const [index, setIndex] = useState(0)
@@ -13,16 +13,29 @@ export function useTour(count: number) {
     const wide = matchMedia('(min-width: 1024px) and (prefers-reduced-motion: no-preference)')
     let offset = 0
     let travel = 0
-    let pending = 0
+    let scrolling = false
+    const preview = frame.querySelector('iframe')
+    function drive(event: Event) {
+      if (
+        event instanceof KeyboardEvent &&
+        !['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', ' '].includes(event.key)
+      )
+        return
+      scrolling = true
+    }
+    function stop() {
+      scrolling = false
+    }
+    function watchPreview() {
+      preview?.contentWindow?.addEventListener('wheel', drive, { passive: true })
+    }
     const progress = () => offset - section.getBoundingClientRect().top
     function follow() {
-      pending = 0
       if (!travel) return
-      const step = Math.floor((progress() / travel) * count)
+      const position = progress()
+      if (!scrolling && position > 0) return
+      const step = Math.floor((position / travel) * count)
       setIndex(Math.max(0, Math.min(step, count - 1)))
-    }
-    function scroll() {
-      if (travel && !pending) pending = requestAnimationFrame(follow)
     }
     function resize() {
       if (!pin || !section || !frame) return
@@ -33,6 +46,7 @@ export function useTour(count: number) {
       follow()
     }
     jump.current = (next) => {
+      stop()
       setIndex(next)
       if (travel) {
         const target = ((next + 0.5) / count) * travel
@@ -52,18 +66,30 @@ export function useTour(count: number) {
     resize()
     offerLink?.addEventListener('click', openOffer)
     wide.addEventListener('change', resize)
+    preview?.addEventListener('load', watchPreview)
+    watchPreview()
+    window.addEventListener('wheel', drive, { passive: true })
+    window.addEventListener('touchmove', drive, { passive: true })
+    window.addEventListener('keydown', drive)
+    window.addEventListener('scrollend', stop)
     window.addEventListener('resize', resize)
-    window.addEventListener('scroll', scroll, { passive: true })
+    window.addEventListener('scroll', follow, { passive: true })
     return () => {
-      cancelAnimationFrame(pending)
       observer.disconnect()
       offerLink?.removeEventListener('click', openOffer)
       wide.removeEventListener('change', resize)
+      preview?.removeEventListener('load', watchPreview)
+      preview?.contentWindow?.removeEventListener('wheel', drive)
+      window.removeEventListener('wheel', drive)
+      window.removeEventListener('touchmove', drive)
+      window.removeEventListener('keydown', drive)
+      window.removeEventListener('scrollend', stop)
       window.removeEventListener('resize', resize)
-      window.removeEventListener('scroll', scroll)
+      window.removeEventListener('scroll', follow)
       section.removeAttribute('data-pinned')
     }
   }, [count])
 
-  return { layout, index, select: (next: number) => jump.current(next) }
+  const select = useCallback((next: number) => jump.current(next), [])
+  return { layout, index, select }
 }

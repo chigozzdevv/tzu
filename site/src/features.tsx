@@ -1,18 +1,7 @@
 import { ChevronDown } from 'lucide-react'
-import { type KeyboardEvent, useMemo, useState } from 'react'
-import { replay } from '@/engine/replay'
-import { counter } from '@/samples/renewal'
-import { Brief } from '@/site/brief'
-import { Compare, Monitor, Negotiate } from '@/site/screens'
-import { support } from '@/site/support'
+import { type KeyboardEvent, useCallback, useEffect, useRef } from 'react'
+import { isView, views } from '@/site/tour'
 import { useTour } from '@/site/use-tour'
-import { Brand } from '@/ui/brand'
-import { period, requestCount } from '@/ui/format'
-import '@/ui/base.css'
-import '@/ui/workspace.css'
-import '@/review/terms.css'
-import '@/review/offer.css'
-import '@/ui/controls.css'
 import '@/site/features.css'
 
 const steps = [
@@ -30,12 +19,31 @@ const steps = [
 
 export function Features() {
   const { layout, index, select } = useTour(steps.length)
-  const [terms, change] = useState(counter)
-  const offer = useMemo(() => replay(support, terms), [terms])
-  const active = index === 3
+  const frame = useRef<HTMLIFrameElement>(null)
+  const show = useCallback((next: number) => {
+    frame.current?.contentWindow?.postMessage(views[next], location.origin)
+  }, [])
+  const activate = (next: number) => {
+    if (index === next) show(next)
+    else select(next)
+  }
+
+  useEffect(() => {
+    function receive(event: MessageEvent) {
+      if (event.source !== frame.current?.contentWindow || event.origin !== location.origin) return
+      if (event.data === 'ready') show(index)
+      if (isView(event.data)) {
+        const next = views.indexOf(event.data)
+        if (next !== index) select(next)
+      }
+    }
+    window.addEventListener('message', receive)
+    show(index)
+    return () => window.removeEventListener('message', receive)
+  }, [index, select, show])
 
   function focusStep(next: number) {
-    select(next)
+    activate(next)
     document.getElementById('feature-' + next)?.focus({ preventScroll: true })
   }
 
@@ -62,7 +70,7 @@ export function Features() {
                 id={'feature-' + i}
                 aria-expanded={index === i}
                 aria-controls={'detail-' + i + ' review-screen'}
-                onClick={() => select(i)}
+                onClick={() => activate(i)}
                 onKeyDown={(e) => navigate(e, i)}
               >
                 {title}
@@ -75,34 +83,15 @@ export function Features() {
           ))}
         </div>
       </div>
-      <section
-        className="tc-app desk tour-screen"
-        id="review-screen"
-        aria-labelledby={'feature-' + index}
-      >
-        <div className="tour-head">
-          <Brand />
-          <strong>{active ? 'Support agreement' : 'Support renewal'}</strong>
-          <span className="tour-status" data-active={active}>
-            {active ? 'Active' : 'In review'}
-          </span>
-          <span className="tour-date">
-            {period(support.from)} · {requestCount(support.tickets.length)}
-          </span>
-        </div>
-        <div className="tour-view" hidden={index !== 0}>
-          <Compare offer={offer} edit={() => focusStep(1)} />
-        </div>
-        <div className="tour-view" hidden={index !== 1}>
-          <Negotiate offer={offer} change={change} />
-        </div>
-        <div className="tour-view" hidden={index !== 2}>
-          <Brief offer={offer} />
-        </div>
-        <div className="tour-view" hidden={!active}>
-          <Monitor />
-        </div>
-      </section>
+      <div className="tour-screen" id="review-screen">
+        <iframe
+          ref={frame}
+          title="Tzu workspace"
+          src="/demo.html?tour"
+          loading="lazy"
+          onLoad={() => show(index)}
+        />
+      </div>
     </div>
   )
 }

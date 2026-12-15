@@ -1,12 +1,18 @@
 import { CalendarDays } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
+import { createContext, type ReactNode, useContext, useEffect, useState } from 'react'
 import type { ReviewData } from '@/shared/review'
 import { ContractLinks } from '@/ui/contract-links'
 import { Heading, useDesk } from '@/ui/desk'
 
 const names = ['Impact', 'Evidence', 'Counteroffer', 'Decision', 'Report'] as const
 export type Tab = (typeof names)[number]
+export const TabNavigation = createContext<{
+  subscribe: (path: string, select: (tab: Tab) => void) => () => void
+  selected: (path: string, tab: Tab) => void
+} | null>(null)
+
 export function useTabs(initial?: Tab) {
+  const navigation = useContext(TabNavigation)
   const { tabs, path } = useDesk()
   const [tab, set] = useState<Tab>(initial ?? (tabs.get(path) as Tab) ?? 'Impact')
   useEffect(() => {
@@ -15,6 +21,7 @@ export function useTabs(initial?: Tab) {
   function go(target: Tab) {
     set(target)
     tabs.set(path, target)
+    navigation?.selected(path, target)
   }
   return { tab, go }
 }
@@ -35,6 +42,9 @@ export function Tabs({
   active: boolean
   children: ReactNode
 } & ReturnType<typeof useTabs>) {
+  const navigation = useContext(TabNavigation)
+  const { path } = useDesk()
+  useEffect(() => navigation?.subscribe(path, go), [navigation, path, go])
   return (
     <section className="assessment">
       <Heading title={data.source.title} status={active ? 'Original review' : 'In review'}>

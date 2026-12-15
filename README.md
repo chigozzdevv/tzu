@@ -39,7 +39,7 @@ npm ci
 npm run dev
 ```
 
-Open the [empty dashboard](http://localhost:3001/) or the [populated workspace](http://localhost:3001/sample). Both keep local work in browser memory until reload. Real Jira and Confluence calls require the embedded Forge app. Run `npm run dev:site` from the same root for the [public preview](http://localhost:5173/) and [isolated renewal walkthrough](http://localhost:5173/demo.html).
+Open the [empty dashboard](http://localhost:3001/) or the [populated workspace](http://localhost:3001/sample). Both keep local work in browser memory until reload. Real Jira and Confluence calls require the embedded Forge app. Run `npm run dev:site` from the same root for the [public preview](http://localhost:5173/) and [sandbox](http://localhost:5173/demo.html). The feature tour and sandbox run the same workspace as the Forge app, with in-memory data and no Atlassian bridge. Their support renewal uses a separate set of 100 requests, with 76, 87 and 95 replies on time at two, three and four hours respectively.
 
 ## Check the fictional sample
 
@@ -68,7 +68,8 @@ Browser tests use locally installed Chrome. With Playwright Chromium installed, 
 
 | Path from the repository root | Responsibility |
 | --- | --- |
-| `src/app`, `src/web` | Native shell, Confluence action, authenticated React screens and navigation |
+| `src/app`, `src/web` | Native shell, Confluence action, Forge bridge and Jira setup |
+| `src/workspace` | Shared React workspace, intake, dashboard, inbox and review navigation |
 | `src/review`, `src/ui` | Shared review tabs, schedule editing, comparisons and reports |
 | `src/forecast` | Demand backtests, working shifts, request queues and monthly forecast comparisons |
 | `src/monitor` | Activation, payment and delivery confirmations, operating costs, hourly monitoring and private alerts |

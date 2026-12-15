@@ -1,13 +1,16 @@
 import { createRoot } from 'react-dom/client'
+import { Evidence } from '@/review/evidence'
 import { Features } from '@/site/features'
-import { Requests } from '@/site/preview'
+import { proposal, support } from '@/site/support'
+import '@/workspace/styles'
 import '@/site/site.css'
 
 const tour = document.getElementById('tour')
 if (tour) createRoot(tour).render(<Features />)
 
 const requests = document.getElementById('requests')
-if (requests) createRoot(requests).render(<Requests />)
+if (requests)
+  createRoot(requests).render(<Evidence run={proposal} snapshot={support} initial="missed" />)
 const bar = document.querySelector('.nav')
 const settle = () => bar?.classList.toggle('is-top', window.scrollY < 8)
 settle()
