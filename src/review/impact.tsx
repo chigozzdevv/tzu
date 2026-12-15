@@ -26,17 +26,6 @@ export function Comparison({
 }: TableProps) {
   const runs = visibleRuns(all)
   const services = Array.from(new Set(runs.flatMap((r) => r.terms.limits.map((l) => l.service))))
-  const groups = new Map<string, string[]>()
-  for (const service of services) {
-    const key = JSON.stringify(
-      runs.map(
-        (r) =>
-          r.terms.limits.find((l) => l.service === service)?.minutes ??
-          (r.terms.limits.some((l) => l.service === service) ? null : -1),
-      ),
-    )
-    groups.set(key, [...(groups.get(key) ?? []), service])
-  }
   const hasBaseline = runs[0]?.terms.label === 'Current'
   const mixed = runs.some((r) => r.terms.metric !== runs[0]?.terms.metric)
   const same = runs.every((r) => r.terms.target === runs[0]?.terms.target)
@@ -62,45 +51,29 @@ export function Comparison({
             ))}
           </tr>
         )}
-        {[...groups.values()].map((members) => {
-          const service = members[0] as string
-          return (
-            <tr key={service}>
-              <th>
-                {members.length === 1 ? (
-                  serviceName(service, snapshot)
-                ) : (
-                  <details className="service-set">
-                    <summary>{members.length} request types</summary>
-                    {members.map((id) => (
-                      <small key={id}>{serviceName(id, snapshot)}</small>
-                    ))}
-                  </details>
-                )}
-              </th>
-              {runs.map(({ terms: t }, i) => {
-                const minutes = t.limits.find((x) => x.service === service)?.minutes
-                return (
-                  <td key={t.label} className={minutes === null ? 'attention' : ''}>
-                    {inspect && minutes === null ? (
-                      <button
-                        className="bare"
-                        type="button"
-                        onClick={() =>
-                          inspect(i, 'excluded', members.length === 1 ? service : undefined)
-                        }
-                      >
-                        Excluded
-                      </button>
-                    ) : (
-                      time(minutes)
-                    )}
-                  </td>
-                )
-              })}
-            </tr>
-          )
-        })}
+        {services.map((service) => (
+          <tr key={service}>
+            <th scope="row">{serviceName(service, snapshot)}</th>
+            {runs.map(({ terms }, i) => {
+              const minutes = terms.limits.find((limit) => limit.service === service)?.minutes
+              return (
+                <td key={terms.label} className={minutes === null ? 'attention' : ''}>
+                  {inspect && minutes === null ? (
+                    <button
+                      className="bare"
+                      type="button"
+                      onClick={() => inspect(i, 'excluded', service)}
+                    >
+                      Excluded
+                    </button>
+                  ) : (
+                    time(minutes)
+                  )}
+                </td>
+              )
+            })}
+          </tr>
+        ))}
         {runs.some((r) => r.terms.calendar) && (
           <tr>
             <th>Clock</th>

@@ -173,10 +173,16 @@ test('trace a quoted commitment through nine service types into missed deadlines
   expect(saved?.scenarios[0]?.limits).toHaveLength(9)
   const table = app.getByRole('table', { name: 'Contract comparison' })
   await expect(table.getByRole('columnheader', { name: 'Counteroffer' })).toHaveCount(0)
-  const requests = table.getByText('9 request types')
-  expect(await requests.evaluate((node) => getComputedStyle(node, '::after').content)).toBe('""')
-  await requests.click()
-  await expect(table.getByText('Desk 9')).toBeVisible()
+  async function checkServices() {
+    await expect(table.locator('details')).toHaveCount(0)
+    await expect(table.getByText(/request types/)).toHaveCount(0)
+    for (const service of services) {
+      const row = table.getByRole('row').filter({ hasText: service })
+      await expect(row.getByRole('rowheader')).toHaveText(service)
+      await expect(row.getByRole('cell').first()).toHaveText('2 hours')
+    }
+  }
+  await checkServices()
   await app.getByText('View November 2026 evidence').click()
   await expect(app.getByText(/Check which public replies qualify/)).toBeVisible()
   await expect(app.getByLabel('Request outcome')).toHaveValue('missed')
@@ -195,6 +201,7 @@ test('trace a quoted commitment through nine service types into missed deadlines
   await expect(app.getByText('0 / 0')).toHaveCount(0)
   await app.getByRole('tab', { name: 'Report' }).click()
   await expect(app.getByText(brief.executive)).toBeVisible()
+  await checkServices()
   await expect(app.getByRole('heading', { name: source.title })).toHaveCount(1)
   await app.getByLabel('Audience').selectOption('Negotiation')
   await expect(app.getByText(brief.executive)).toHaveCount(0)

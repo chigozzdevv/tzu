@@ -34,6 +34,7 @@
   min-width: 0;
 }
 .desk .comparison tbody th {
+  overflow-wrap: anywhere;
   font-weight: 600;
   letter-spacing: -0.018em;
 }
@@ -296,11 +297,6 @@
   .desk details > summary::after {
     transition: transform 150ms ease;
   }
-}
-.desk .service-set small {
-  line-height: 1.4;
-  margin: 9px 0;
-  font-size: 12px;
 }
 .desk .contract-links {
   display: inline-flex;
