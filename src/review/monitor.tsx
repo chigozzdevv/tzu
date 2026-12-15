@@ -145,7 +145,7 @@ export function Alerts({
   )
 }
 export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
-  const { access, client, items, tabs, reload } = useDesk()
+  const { client, items, tabs, reload } = useDesk()
   const { id } = data.review
   const { task, busy, error, note, setNote } = useActivity()
   const [live, setLive] = useState<LiveResult | null>(null)
@@ -341,7 +341,7 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
               <History />
               Review history
             </button>
-            {access && data.canEdit && (
+            {data.canEdit && (
               <button type="button" onClick={() => setPopup('share')}>
                 <Users />
                 {client.local ? 'Manage review' : 'Share review'}
