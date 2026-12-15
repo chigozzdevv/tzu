@@ -2,7 +2,7 @@
   --tour-pixel: clamp(12px, 2.6vw, 40px);
 }
 #top > #features {
-  --tour-ground: #1b141a;
+  --tour-ground: #2b232a;
   display: block;
   padding: 0;
   min-height: 0;
