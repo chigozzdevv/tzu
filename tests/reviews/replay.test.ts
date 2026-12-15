@@ -477,7 +477,9 @@ it('travels from page to verified results to one private report on retry', async
     ok: false,
     code: 'forbidden',
   })
-  expect(await simulate({ review_id: review, run_id: run }, { accountId: 'owner' })).toMatchObject({
+  expect(
+    await simulate({ review_id: review, run_id: run }, { principal: { accountId: 'owner' } }),
+  ).toMatchObject({
     status: 'forbidden',
   })
 })
@@ -537,9 +539,21 @@ it('blocks cached results when the viewer loses access to comments only', async 
 })
 it('validates five native tool results and rejects a forged actor or nested settings', async () => {
   const { review, run } = await fixture()
-  const who = { accountId: 'owner' }
+  const who = { principal: { accountId: 'owner' } }
   const args = { review_id: review, run_id: run }
   expect(await readContract(args, who)).toMatchObject({ version: 1, passages: [{ minutes: 120 }] })
+  expect(await readContract({ ...args, contextToken: 'token', orgId: 'org' }, who)).toMatchObject({
+    total: 1,
+    next_offset: null,
+    passages: [{ text: 'First reply within 2 hours' }],
+  })
+  expect(await simulate({ ...args, service: 'Core', minutes: 151 }, who)).toMatchObject({
+    tested: { minutes: 151 },
+    monthly: [{}, {}, { name: 'What if', months: [{ met: 1 }] }],
+  })
+  expect(await optimize({ ...args, service: 'Core', times: '149, 151' }, who)).toMatchObject({
+    best: { minutes: 151 },
+  })
   expect(await gatherContext(args, who)).toMatchObject({ observed: 1, zone: 'UTC' })
   expect(await simulate(args, who)).toMatchObject({ observed: 1, changes: [{ left: 0 }] })
   expect(await optimize({ ...args, service: 'Core' }, who)).toMatchObject({
@@ -858,6 +872,17 @@ it('collects all pages, verifies access across resumptions and exports a 241-req
   ).toBe(false)
   const { id: run } = await continued('save', args)
   await calculate({ review, id: run })
+  const who = { principal: { accountId: 'owner' } }
+  const argsRovo = { review_id: review, run_id: run }
+  let part = await simulate(argsRovo, who)
+  expect(part).toMatchObject({ status: 'continue' })
+  if (!part || !('cursor' in part)) throw Error('Missing Rovo cursor')
+  expect(await simulate({ ...argsRovo, cursor: part.cursor, service: 'Core' }, who)).toMatchObject({
+    status: 'forbidden',
+  })
+  for (let i = 0; part && 'cursor' in part && i < 16; i++)
+    part = await simulate({ ...argsRovo, cursor: part.cursor }, who)
+  expect(part).toMatchObject({ observed: 241 })
   const ready = await continued('result', { review, run })
   expect(ready?.results[1]?.monthly[0]).toMatchObject({ covered: 241, missed: 241 })
   const saved = await continued('report', {
@@ -1336,7 +1361,9 @@ it('enforces granular grants on both saved scenarios and replay results', () =>
     expect(state?.results[0]?.terms.staffing).toBeUndefined()
     expect(state?.decisions).toEqual([])
     expect(
-      JSON.stringify(await simulate({ review_id: review, run_id: run }, { accountId: 'reader' })),
+      JSON.stringify(
+        await simulate({ review_id: review, run_id: run }, { principal: { accountId: 'reader' } }),
+      ),
     ).not.toContain('estimatedMonthlyCost')
     await ok('invite', { ...invite, grants: ['contract', 'evidence', 'finance'] })
     expect((await read())?.results[0]?.terms.staffing).toEqual(staffPlan)

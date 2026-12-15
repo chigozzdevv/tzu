@@ -1,11 +1,12 @@
 import { z } from 'zod'
-import { optimize } from '@/engine/optimize'
+import { changeLimit, optimize } from '@/engine/optimize'
 import { monthlyCost, restoreCoverage, scenariosFor, suggest } from '@/engine/options'
-import { compare } from '@/engine/replay'
+import { compare, replay } from '@/engine/replay'
 import { report } from '@/reports/revisions'
 import { requireRun } from '@/results/runs'
 import { access, installation } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
+import { transfer } from '@/server/transfer'
 import { id } from '@/server/validation'
 import type { Suggestion } from '@/shared/review'
 
@@ -15,114 +16,185 @@ const payload = z
     run_id: id.optional(),
     service: z.string().min(1).max(100).optional(),
     operation_id: id.optional(),
+    minutes: z.int().min(1).max(525600).optional(),
+    times: z
+      .string()
+      .trim()
+      .regex(/^\d{1,6}(?:,\s*\d{1,6}){0,19}$/)
+      .max(180)
+      .optional(),
+    offset: z.int().min(0).max(499).optional(),
+    cursor: z.string().uuid().optional(),
     context: z.unknown().optional(),
+    contextToken: z.unknown().optional(),
+    orgId: z.unknown().optional(),
   })
   .strict()
 export function rovo(tool: Suggestion['tool']) {
-  return async (raw: unknown, context: { accountId?: string }) => {
+  return async (raw: unknown, context: { principal?: { accountId?: string } }) => {
     try {
-      const actor = context?.accountId
+      const actor = context?.principal?.accountId
       if (!actor) denied()
-      const args = payload.parse(raw)
-      const review = args.review_id
-      const { source } = await access(review, actor)
-      const url = `/apps/${installation().installation}/reviews/${review}`
-      if (tool === 'read_contract')
-        return {
-          version: source.version,
-          passages: source.passages.slice(0, 5).map((p) => ({
-            id: p.id,
-            location: p.location,
-            status: p.state,
-            minutes: p.minutes,
-            metric: p.state === 'candidate' ? (p.metric ?? 'first-reply') : undefined,
-            requiresWorkSchedule: !!p.workHours,
-            target: p.target,
-          })),
-          url,
-        }
-      const run = args.run_id
-      if (!run) return { status: 'needs_input', next_step: 'Choose a saved run in Tzu.', url }
-      const ready = await requireRun(actor, { review, run })
-      const { snapshot, scenarios } = ready.analysis
-      const baseline = ready.results[0]
-      const { proposal, baseline: current } = scenariosFor(scenarios)
-      const terms = restoreCoverage(proposal, current)
-      if (!baseline || !terms) denied()
-      const link = `${url}/runs/${run}`
-      const base = {
-        url: link,
-        cutoff: snapshot.cutoff,
-        gaps: snapshot.gaps,
-        observed: snapshot.tickets.length,
-        limitation: 'Observed requests only. Historical replay, no future guarantee.',
-      }
-      if (tool === 'gather_context')
-        return {
-          ...base,
-          from: snapshot.from,
-          through: snapshot.through,
-          zone: snapshot.zone,
-          services: terms.limits.map((x) => x.service),
-          metric: terms.metric ?? 'first-reply',
-          calendar: terms.calendar ?? '24/7',
-          targetPercent: terms.target / 100,
-        }
-      if (tool === 'simulate')
-        return {
-          ...base,
-          monthly: ready.results.map(({ terms: t, monthly }) => ({
-            name: t.label,
-            months: monthly,
-            metric: t.metric ?? 'first-reply',
-            targetPercent: t.target / 100,
-            ...(t.staffing
-              ? { estimatedMonthlyCost: monthlyCost(t.staffing), currency: t.staffing.currency }
-              : {}),
-          })),
-          changes: ready.results.slice(1).map((r) => {
-            const c = compare(baseline, r)
-            return { entered: c.entered.length, left: c.left.length, common: c.common }
-          }),
-        }
-      if (tool === 'optimize') {
-        if (
-          !args.service ||
-          !terms.limits.some((l) => l.service === args.service && l.minutes !== null)
-        )
-          return {
-            ...base,
-            status: 'needs_input',
-            next_step: 'Select a covered service from the review.',
+      const { context: _, contextToken: _token, orgId: _org, cursor, ...args } = payload.parse(raw)
+      const envelope = await transfer(
+        actor,
+        'rovo:' + tool,
+        { ...args, review: args.review_id },
+        cursor,
+        async (review) => (await access(review, actor)).review.owner,
+        async () => {
+          const review = args.review_id
+          const { source } = await access(review, actor)
+          const url = `/apps/${installation().installation}/reviews/${review}`
+          if (tool === 'read_contract')
+            return {
+              version: source.version,
+              total: source.passages.length,
+              next_offset:
+                (args.offset ?? 0) + 5 < source.passages.length ? (args.offset ?? 0) + 5 : null,
+              passages: source.passages
+                .slice(args.offset ?? 0, (args.offset ?? 0) + 5)
+                .map((p) => ({
+                  id: p.id,
+                  location: p.location,
+                  text: p.text,
+                  status: p.state,
+                  minutes: p.minutes,
+                  metric: p.state === 'candidate' ? (p.metric ?? 'first-reply') : undefined,
+                  requiresWorkSchedule: !!p.workHours,
+                  target: p.target,
+                })),
+              url,
+            }
+          const run = args.run_id
+          if (!run) return { status: 'needs_input', next_step: 'Choose a saved run in Tzu.', url }
+          const link = `${url}/runs/${run}`
+          if (tool === 'generate_report') {
+            if (!args.operation_id)
+              return {
+                url: link,
+                status: 'needs_input',
+                next_step: 'Confirm the request and supply an operation ID.',
+              }
+            const saved = await report(actor, {
+              review,
+              run,
+              operation: args.operation_id,
+              settings: { audience: 'Negotiation', charts: true, detailed: false, evidence: false },
+            })
+            return { id: saved.id, revision: saved.revision, url: `${link}/reports/${saved.id}` }
           }
-        const cap = terms.calendar ? (terms.calendar.end - terms.calendar.start) * 60 : 525600
-        const options = [
-          15, 30, 45, 60, 90, 120, 150, 180, 210, 240, 300, 360, 480, 720, 1440, 2880, 4320, 10080,
-          20160, 43200,
-        ].filter((n) => n <= cap)
-        const result = optimize(snapshot, terms, args.service, options)
+          const ready = await requireRun(actor, { review, run })
+          const { snapshot, scenarios } = ready.analysis
+          const baseline = ready.results[0]
+          const { proposal, baseline: current } = scenariosFor(scenarios)
+          const terms = restoreCoverage(proposal, current)
+          if (!baseline || !terms) denied()
+          const base = {
+            url: link,
+            cutoff: snapshot.cutoff,
+            gaps: snapshot.gaps,
+            observed: snapshot.tickets.length,
+            limitation: 'Observed requests only. Historical replay, no future guarantee.',
+          }
+          if (tool === 'gather_context')
+            return {
+              ...base,
+              from: snapshot.from,
+              through: snapshot.through,
+              zone: snapshot.zone,
+              services: terms.limits.map((x) => x.service),
+              metric: terms.metric ?? 'first-reply',
+              calendar: terms.calendar ?? '24/7',
+              targetPercent: terms.target / 100,
+            }
+          const cap = terms.calendar ? (terms.calendar.end - terms.calendar.start) * 60 : 525600
+          if (tool === 'simulate') {
+            const results = [...ready.results]
+            if (args.minutes !== undefined || args.service) {
+              const service = args.service
+              if (
+                !args.minutes ||
+                args.minutes > cap ||
+                !service ||
+                !proposal.limits.some((l) => l.service === service)
+              )
+                return {
+                  ...base,
+                  status: 'needs_input',
+                  next_step: 'Supply a listed service and a valid deadline in minutes.',
+                }
+              results.push(
+                replay(snapshot, {
+                  ...changeLimit(proposal, service, args.minutes),
+                  label: 'What if',
+                }),
+              )
+            }
+            return {
+              ...base,
+              tested: args.minutes ? { service: args.service, minutes: args.minutes } : undefined,
+              monthly: results.map(({ terms: t, monthly }) => ({
+                name: t.label,
+                months: monthly,
+                metric: t.metric ?? 'first-reply',
+                targetPercent: t.target / 100,
+                ...(t.staffing
+                  ? { estimatedMonthlyCost: monthlyCost(t.staffing), currency: t.staffing.currency }
+                  : {}),
+              })),
+              changes: results.slice(1).map((r) => {
+                const c = compare(baseline, r)
+                return { entered: c.entered.length, left: c.left.length, common: c.common }
+              }),
+            }
+          }
+          if (tool === 'optimize') {
+            if (
+              !args.service ||
+              !terms.limits.some((l) => l.service === args.service && l.minutes !== null)
+            )
+              return {
+                ...base,
+                status: 'needs_input',
+                next_step: 'Select a covered service from the review.',
+              }
+            const allowed =
+              args.times?.split(',').map(Number) ?? (args.minutes ? [args.minutes] : undefined)
+            if (allowed?.some((t) => t < 1 || t > cap))
+              return {
+                ...base,
+                status: 'invalid',
+                next_step: 'Choose deadlines within the contract calendar.',
+              }
+            const options =
+              allowed ??
+              [
+                15, 30, 45, 60, 90, 120, 150, 180, 210, 240, 300, 360, 480, 720, 1440, 2880, 4320,
+                10080, 20160, 43200,
+              ].filter((n) => n <= cap)
+            const result = optimize(snapshot, terms, args.service, options)
+            return {
+              ...base,
+              metric: terms.metric ?? 'first-reply',
+              coverageRestored: terms !== proposal,
+              best: result.best,
+              combined: result.best || allowed ? undefined : suggest(snapshot, terms)?.limits,
+              options: result.tested.map((t) => ({ minutes: t.minutes, failed: t.violations })),
+            }
+          }
+          denied()
+        },
+      )
+      if (envelope.ok) return envelope.data
+      if (envelope.code === 'continue')
         return {
-          ...base,
-          metric: terms.metric ?? 'first-reply',
-          coverageRestored: terms !== proposal,
-          best: result.best,
-          combined: result.best ? undefined : suggest(snapshot, terms)?.limits,
-          options: result.tested.map((t) => ({ minutes: t.minutes, failed: t.violations })),
+          status: 'continue',
+          cursor: envelope.cursor,
+          next_step:
+            'Repeat this action with the same inputs and this cursor to finish checking access.',
         }
-      }
-      if (!args.operation_id)
-        return {
-          ...base,
-          status: 'needs_input',
-          next_step: 'Confirm a report request and supply its operation ID.',
-        }
-      const saved = await report(actor, {
-        review,
-        run,
-        operation: args.operation_id,
-        settings: { audience: 'Negotiation', charts: true, detailed: false, evidence: false },
-      })
-      return { id: saved.id, revision: saved.revision, url: `${link}/reports/${saved.id}` }
+      return { status: 'needs_input', next_step: 'Open the full review in Tzu.' }
     } catch (error) {
       return {
         status: error instanceof ReviewError ? error.code : 'invalid',

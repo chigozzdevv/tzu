@@ -105,6 +105,11 @@ modules:
           description: Protected review ID from Tzu
           type: string
           required: true
+        offset:
+          title: offset
+          description: Next passage offset returned by Read contract
+          type: integer
+          required: false
     - key: gather_context
       name: Inspect evidence
       function: fn-gather_context
@@ -121,11 +126,16 @@ modules:
           description: Saved run ID from the selected review
           type: string
           required: true
+        cursor:
+          title: cursor
+          description: Continuation returned by this action
+          type: string
+          required: false
     - key: simulate
       name: Compare service terms
       function: fn-simulate
       actionVerb: GET
-      description: Explain saved scenarios and monthly results using the same evidence.
+      description: Compare saved scenarios or test a new deadline for a service.
       inputs:
         review_id:
           title: review id
@@ -137,6 +147,21 @@ modules:
           description: Saved run ID from the selected review
           type: string
           required: true
+        service:
+          title: service
+          description: Exact service to change in the proposal
+          type: string
+          required: false
+        minutes:
+          title: minutes
+          description: Proposed deadline in whole minutes
+          type: integer
+          required: false
+        cursor:
+          title: cursor
+          description: Continuation returned by this action
+          type: string
+          required: false
     - key: optimize
       name: Find a counteroffer
       function: fn-optimize
@@ -158,6 +183,16 @@ modules:
           description: Exact name of a covered service
           type: string
           required: true
+        times:
+          title: times
+          description: Up to twenty allowed deadlines in minutes separated by commas
+          type: string
+          required: false
+        cursor:
+          title: cursor
+          description: Continuation returned by this action
+          type: string
+          required: false
     - key: generate_report
       name: Create private report
       function: fn-generate_report
@@ -179,6 +214,11 @@ modules:
           description: Unique operation UUID for this confirmed report request
           type: string
           required: true
+        cursor:
+          title: cursor
+          description: Continuation returned by this action
+          type: string
+          required: false
 resources:
   - key: brand
     path: src/brand
