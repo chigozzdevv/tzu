@@ -167,6 +167,40 @@ test('Rovo tools keep the conversation in place at phone and desktop widths', as
   }
 })
 
+test('FAQ answers open individually by click or keyboard without shifting the section', async ({
+  page,
+}) => {
+  const faq = page.getByRole('region', { name: 'Frequently asked questions' })
+  const questions = faq.locator('summary')
+  const answer = faq.locator('details[open] p')
+  const settle = () =>
+    faq.evaluate(async (section) => {
+      await Promise.allSettled(section.getAnimations({ subtree: true }).map((a) => a.finished))
+    })
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/#faq')
+    await page.evaluate(() => document.fonts.ready)
+    await expect(faq.locator('details[open]')).toHaveCount(0)
+    const top = () => faq.locator('h2').evaluate((el) => el.getBoundingClientRect().top)
+    const start = await top()
+    await questions.nth(2).click()
+    await expect(answer).toContainText('first public reply')
+    await questions.nth(3).press('Enter')
+    await expect(answer).toContainText('people you invite')
+    await questions.nth(3).press('Space')
+    await expect(faq.locator('details[open]')).toHaveCount(0)
+    await settle()
+    await questions.last().click()
+    await expect(answer).toContainText('Tzu inbox')
+    await settle()
+    await expect(answer).toBeInViewport({ ratio: 1 })
+    expect(await top()).toBeCloseTo(start, 0)
+    await questions.last().click()
+    await expect(faq.locator('details[open]')).toHaveCount(0)
+  }
+})
+
 test('FAQ navigation keeps setup and sandbox links distinct on desktop and mobile', async ({
   page,
 }) => {
@@ -181,11 +215,13 @@ test('FAQ navigation keeps setup and sandbox links distinct on desktop and mobil
     await expect(page).toHaveURL(/\/#faq$/)
     await expect(faq.getByRole('heading', { level: 2 })).toBeInViewport()
     await expect(faq.getByRole('heading', { level: 3 })).toHaveCount(6)
+    await expect(faq.locator('#install')).toBeHidden()
     expect(await faq.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
     if ((await install.getAttribute('href')) === '#install') {
       await install.click()
       await expect(page).toHaveURL(/\/#install$/)
       await expect(faq.locator('#distribution')).toBeInViewport()
+      await expect(faq.locator('details[open] summary')).toHaveText('What does setup require?')
     } else {
       await expect(install).toHaveAttribute(
         'href',
