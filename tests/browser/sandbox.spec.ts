@@ -53,17 +53,53 @@ test('the guide and workspace share edits without changing active service levels
   expect(await app.locator('html').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
 })
 
-test('the review steps lead into the proposed deadline and its Jira evidence', async ({ page }) => {
+test('the process connects contract terms to findings without a second workspace', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/#how-it-works')
-  const steps = page.getByRole('list', { name: 'Contract review steps' })
-  await expect(steps.getByRole('heading')).toHaveText([
-    'Add your contract',
-    'Check Jira history',
-    'Test better terms',
-    'Monitor delivery',
+  const section = page.getByRole('region', { name: 'How it works' })
+  const flow = section.getByRole('img', { name: /Confluence.*Jira Service Management/ })
+  await expect(section.getByRole('heading')).toHaveText([
+    'How it works',
+    'Understand',
+    'Connect',
+    'Evaluate',
   ])
-  const evidence = page.getByRole('region', { name: 'Jira requests and reply timeline' })
-  await expect(evidence).toContainText('First reply within 2 hours · 76 of 100 on time')
+  await expect(page.locator('iframe[title="Tzu workspace"]')).toHaveCount(1)
+  await expect(page.getByLabel('Find ticket')).toHaveCount(0)
+  await expect(page.getByText('Which deadline holds up?')).toHaveCount(0)
+  await expect(page.locator('#how-it-works + #rovo')).toHaveCount(1)
+  await expect(flow).toBeInViewport()
+  await expect
+    .poll(() =>
+      flow
+        .locator('img')
+        .evaluateAll((images) =>
+          images.every((image) => (image as HTMLImageElement).naturalWidth > 0),
+        ),
+    )
+    .toBe(true)
+  await expect(flow.locator('.signal').first()).toHaveCSS('animation-name', 'none')
+  for (const width of [1440, 1024, 820, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(flow).toBeVisible()
+    expect(await section.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+})
+
+test('the footer opens the editable counteroffer and ticket search stays in the tour', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Counteroffer' }).click()
+  const app = page.frameLocator('iframe[title="Tzu workspace"]')
+  await expect(app.getByRole('tabpanel', { name: 'Counteroffer' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Test a counteroffer' })).toBeInViewport()
+  await app.getByRole('tab', { name: 'Evidence' }).click()
+  const evidence = app.getByRole('tabpanel', { name: 'Evidence' })
+  await expect(evidence).toContainText('76 of 100 on time')
   await expect(evidence.getByRole('heading', { name: /HELP-77/ })).toBeVisible()
   await evidence.getByLabel('Request outcome').selectOption('all')
   await evidence.getByLabel('Find ticket').fill('HELP-100')
@@ -71,7 +107,6 @@ test('the review steps lead into the proposed deadline and its Jira evidence', a
   await expect(evidence.getByRole('button', { name: 'Open in Jira' })).toHaveCount(0)
   await page.setViewportSize({ width: 320, height: 800 })
   await expect(evidence.getByRole('heading', { name: /HELP-100/ })).toBeVisible()
-  expect(await steps.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
 })
 
 test('scroll advances the desktop tour and leaves manual tab selection usable', async ({

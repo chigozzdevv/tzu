@@ -21,7 +21,6 @@
 <link rel="stylesheet" href="/assets/layout/layout.css">
 <link rel="stylesheet" href="/assets/icons/icon.css">
 <link rel="stylesheet" href="/assets/ui/base.css">
-<link rel="stylesheet" href="/assets/moments/liquid-type/moment.css">
 <style>
 :root {
   --p-bg: #ffffff; --p-surface: #faf5f9; --p-ink: #17171a; --p-muted: #5f5f66;
@@ -39,10 +38,6 @@
 </style>
 <script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
 <script src="/assets/backgrounds/backgrounds.js"></script>
-<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
-<link rel="modulepreload" href="/assets/moments/moments.js">
-<link rel="modulepreload" href="/assets/moments/lib.js">
-<link rel="modulepreload" href="/assets/moments/liquid-type/moment.js">
 </head>
 <body>
 <header class="nav is-top"><div class="wrap nav__bar">
@@ -85,45 +80,24 @@
 <section class="section" id="features" aria-labelledby="features-h">
  <div class="wrap tour-pin" id="tour"></div>
 </section>
-<section class="section" id="how-it-works" aria-labelledby="check-h">
+<section class="section" id="how-it-works" aria-labelledby="process-h">
  <div class="wrap">
-  <div class="review-flow">
-   <h2 id="check-h">How it works</h2>
-   <ol aria-label="Contract review steps">
-    <li>
-     <h3>Add your contract</h3>
-     <p>Paste the terms, upload a file or import a page from Confluence.</p>
-    </li>
-    <li>
-     <h3>Check Jira history</h3>
-     <p>Choose past requests and see which replies met the proposed deadline.</p>
-    </li>
-    <li>
-     <h3>Test better terms</h3>
-     <p>Adjust deadlines by service. Tzu updates the results and the contract wording.</p>
-    </li>
-    <li>
-     <h3>Monitor delivery</h3>
-     <p>Activate the agreed terms and turn on alerts for missed deadlines and renewals.</p>
-    </li>
-   </ol>
-   <a class="link" href="/demo.html">Open the sandbox</a>
-  </div>
-  <div id="requests" class="tc-app desk" role="region" aria-label="Jira requests and reply timeline"></div>
- </div>
-</section>
-<section class="section ground-inverse" id="offer" aria-labelledby="offer-h">
- <div class="wrap">
- <div class="section-head" data-moment="liquid-type" style="max-width:none"><h2 class="mo-lt__type" id="offer-h">Which deadline holds up?</h2></div>
- <div class="grid">
-  <div class="span-5 stack-4"><p class="t-lead">Core can offer a faster reply. Integrations needs the full four hours. Testing each service separately keeps all 100 requests covered.</p><a class="link" href="#features" data-counteroffer>Test another deadline</a></div>
-  <ul class="rows span-6 start-7">
-   <li><span class="rows__name">Two hours</span><span class="rows__value">76 / 100</span><p>19 more replies would need to arrive on time.</p></li>
-   <li><span class="rows__name">Three hours</span><span class="rows__value">87 / 100</span><p>11 more make the deadline. All 10 Integrations requests still miss it.</p></li>
-   <li><span class="rows__name">Four hours</span><span class="rows__value">95 / 100</span><p>Both services keep their current deadline.</p></li>
-   <li><span class="rows__name">By service</span><span class="rows__value">95 / 100</span><p>Three hours for Core, four for Integrations.</p></li>
-  </ul>
- </div>
+  <h2 id="process-h">How it works</h2>
+  <div id="flow"></div>
+  <ol class="process" aria-label="How Tzu evaluates a contract">
+   <li>
+    <h3>Understand</h3>
+    <p>Tzu reads your contract to identify obligations, deadlines and exceptions.</p>
+   </li>
+   <li>
+    <h3>Connect</h3>
+    <p>It matches each commitment to evidence across Atlassian products<span class="process-tools"> including Confluence, Jira and Jira Service Management</span>.</p>
+   </li>
+   <li>
+    <h3>Evaluate</h3>
+    <p>Tzu replays past requests to see which terms your team could meet.</p>
+   </li>
+  </ol>
  </div>
 </section>
 <section class="section ground-surface" id="rovo" aria-labelledby="rovo-h">
@@ -153,8 +127,7 @@
 <section class="section" id="install" data-section="faq" aria-labelledby="install-h">
  <div class="wrap"><div class="grid">
  <div class="span-5 stack-5"><h2 id="install-h">Common questions</h2>
- <p class="t-lead" id="distribution">Installation is pending. You can explore a full renewal in your browser without connecting Jira.</p><a class="link" href="/demo.html">Open the sandbox</a>
- <img src="/sources.svg" loading="lazy" alt="A published agreement and visible service requests feed one private review." width="480" height="164" style="width:100%;height:auto;max-width:480px"></div>
+ <p class="t-lead" id="distribution">Installation is pending. You can explore a full renewal in your browser without connecting Jira.</p><a class="link" href="/demo.html">Open the sandbox</a></div>
  <div class="span-6 start-7 faq">
  <div class="faq__item"><h3>Who can install Tzu?</h3><p>Ask a site administrator to review the permissions in the Forge install link. Install on Confluence and connect Jira on the same site.</p></div>
  <div class="faq__item"><h3>What permissions do I need?</h3><p>Use your Atlassian account to open a published Confluence page and a service request you can read. Start with one request to check access.</p></div>
@@ -170,7 +143,7 @@
  <div class="closing__links"><div class="grid">
  <div class="span-6 stack-4"><a class="nav__logo" href="#top"><img loading="lazy" src="/brand/tzu.svg" width="44" height="22" alt="Tzu"></a><p class="footer__lede">Compare first reply terms against your service history.</p></div>
  <div class="span-2 footer__col"><h3>Product</h3><ul><li><a href="#features">Features</a></li><li><a href="#how-it-works">How it works</a></li><li><a href="#rovo">Rovo tools</a></li></ul></div>
- <div class="span-2 footer__col"><h3>Review</h3><ul><li><a href="#offer">Counteroffer</a></li><li><a href="/demo.html">Sandbox</a></li></ul></div>
+ <div class="span-2 footer__col"><h3>Review</h3><ul><li><a href="#features" data-counteroffer>Counteroffer</a></li><li><a href="/demo.html">Sandbox</a></li></ul></div>
  <div class="span-2 footer__col"><h3>Setup</h3><ul><li><a href="#install">Common questions</a></li><li><a href="#install" data-install>Install Tzu</a></li></ul></div>
  </div><div class="footer__legal"><span>© 2026 Tzu</span><span>Atlassian, Confluence, Jira and Rovo are trademarks of Atlassian. Tzu is an independent app.</span></div></div>
 </div></footer>

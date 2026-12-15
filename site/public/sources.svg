@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="480" height="164" viewBox="0 0 480 164">
-<title>Sources for a private Tzu review</title>
-<g fill="#faf5f9" stroke="#dcc9d7">
-<rect x="1" y="10" width="201" height="56" rx="10"/><rect x="1" y="98" width="201" height="56" rx="10"/>
-<path d="M202 38h22q16 0 16 16v56q0 16-16 16h-22M240 82h34m-6-6 6 6-6 6" fill="none" stroke="#a77b9b" stroke-width="2"/>
-<rect x="283" y="54" width="196" height="56" rx="10" fill="#6e245a" stroke="none"/>
-</g>
-<g fill="none" stroke="#6e245a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 26h12l6 6v18H20ZM32 26v7h6M25 38h8m-8 5h6M18 117h22v18H18Zm6 6h10m-10 6h6"/><path stroke="#ffffff" d="M306 79h18v14h-18zm3 0v-4a6 6 0 0 1 12 0v4m-6 6v3"/></g>
-<g fill="#17171a" font-family="Arial,sans-serif" font-size="18"><text x="52" y="44">Published terms</text><text x="52" y="132">Service requests</text><text x="336" y="88" fill="#ffffff">Private review</text></g></svg>

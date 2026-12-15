@@ -1,25 +1,14 @@
 import { createRoot } from 'react-dom/client'
-import { Evidence } from '@/review/evidence'
-import { time } from '@/review/summary'
 import { Features } from '@/site/features'
-import { proposal, support } from '@/site/support'
-import '@/workspace/styles'
-import '@/site/process.css'
+import { Flow } from '@/site/flow'
 import '@/site/site.css'
 
 const tour = document.getElementById('tour')
 if (tour) createRoot(tour).render(<Features />)
 
-const requests = document.getElementById('requests')
-if (requests)
-  createRoot(requests).render(
-    <Evidence
-      run={proposal}
-      snapshot={support}
-      initial="missed"
-      context={'First reply within ' + time(proposal.terms.limits[0]?.minutes)}
-    />,
-  )
+const flow = document.getElementById('flow')
+if (flow) createRoot(flow).render(<Flow />)
+
 const bar = document.querySelector('.nav')
 const settle = () => bar?.classList.toggle('is-top', window.scrollY < 8)
 settle()

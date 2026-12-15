@@ -27,16 +27,16 @@ async function openSandbox() {
 describe('landing page support renewal', () => {
   it('keeps the published deadlines consistent with the Jira replay', () => {
     const page = readFileSync('site/index.html', 'utf-8')
-    for (const [minutes, met] of [
-      [120, 76],
-      [180, 87],
-      [240, 95],
+    for (const [minutes, met, claim] of [
+      [120, 76, 'Only 76 of your last 100 replies'],
+      [180, 87, 'Only 87 of 100 replies were that fast'],
+      [240, 95, '4 hours gets you to 95'],
     ] as const) {
       const run = replay(support, terms('First reply', minutes, minutes))
       expect(run.monthly[0]).toMatchObject({ met, covered: 100, missed: 100 - met })
-      expect(page).toContain('>' + met + ' / 100<')
+      expect(page.replaceAll('&nbsp;', ' ')).toContain(claim)
     }
-    expect(page).toContain('Only 76 of your last 100 replies')
+    expect(page).toContain('Ask for 4 hours instead.</strong> That gets you to 95.')
     expect(proposal.monthly[0]?.met).toBe(76)
     expect(replay(sample, draft).monthly[0]).toMatchObject({ met: 88, covered: 90 })
   })
