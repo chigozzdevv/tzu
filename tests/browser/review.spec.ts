@@ -216,3 +216,96 @@ test('embedded review pins a passage, collects one request and locks the screen 
   await expect(app.getByText('Private agreement')).toHaveCount(0)
   expect(revoked).toBe(true)
 })
+
+test('only owners can recover settings when Forge cannot verify saved Jira evidence', async ({
+  page,
+}) => {
+  const review = 'a'.repeat(30)
+  const run = 'b'.repeat(30)
+  let owner = true
+  let recoveries = 0
+  await page.exposeFunction('checkEvidence', (method: string) => {
+    if (method === 'welcome')
+      return { ok: true, data: { jira: true, installation: 'local', recent: [] } }
+    if (method === 'open')
+      return {
+        ok: true,
+        data: {
+          review: { id: review, page: '42', version: 1, expires: Date.now() + 600000 },
+          source: {
+            id: '42',
+            title: 'Restricted service',
+            space: '3',
+            version: 1,
+            digest: 'abc',
+            passages: [
+              {
+                id: 'p1',
+                state: 'candidate',
+                minutes: 120,
+                target: 9500,
+                text: 'First reply within 2 hours.',
+                location: 'Service',
+              },
+            ],
+          },
+          changed: false,
+          canEdit: owner,
+          installation: 'local',
+          jira: true,
+          runs: [run],
+        },
+      }
+    if (method === 'recover' && owner) {
+      recoveries++
+      return {
+        ok: true,
+        data: {
+          passage: 'p1',
+          assumption: 'Scope verified',
+          scope: {
+            project: 'HELP',
+            customerField: '',
+            customer: '',
+            serviceField: 'requestType',
+            support: ['agent'],
+            bots: [],
+            from: '2026-05',
+            through: '2026-05',
+            zone: 'UTC',
+          },
+        },
+      }
+    }
+    return { ok: false, code: 'forbidden', message: 'Access unavailable' }
+  })
+  await page.route('**/@forge_bridge.js*', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `export const invoke = window.checkEvidence, router = {}, view = {
+      getContext: async () => ({siteUrl: location.origin}),
+      createHistory: async () => ({location: { pathname: '/reviews/${review}/runs/${run}' }, listen(){return () => {}}})
+    }; export default { invoke, router, view }`,
+    }),
+  )
+  await page.route('**/frame', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<iframe src="/" width="1100" height="800"></iframe>',
+    }),
+  )
+  await page.goto('/frame')
+  const app = page.frameLocator('iframe')
+  const refresh = app.getByRole('button', { name: 'Refresh from Jira' })
+  await expect(refresh).toBeVisible()
+  await expect(app.getByText('Restricted service')).toHaveCount(0)
+  await refresh.click()
+  await expect(app.getByRole('heading', { name: 'Refresh results' })).toBeVisible()
+  await expect(app.getByText('First reply within 2 hours.')).toBeVisible()
+  owner = false
+  await page.reload()
+  await expect(app.getByText('Access unavailable')).toBeVisible()
+  await expect(refresh).toHaveCount(0)
+  await expect(app.getByText('Restricted service')).toHaveCount(0)
+  expect(recoveries).toBe(1)
+})

@@ -35,6 +35,7 @@ export function Review({ client, review, run, report, mode }: Props) {
   const [prior, refresh] = useState<Session>()
   const [message, setMessage] = useState('Checking source access…')
   const [blocked, lock] = useState('')
+  const [unverified, markUnverified] = useState(false)
   const { task, busy, error } = useActivity()
   useEffect(() => {
     let live = true
@@ -56,9 +57,24 @@ export function Review({ client, review, run, report, mode }: Props) {
         }
         const selected = run ?? prior?.analysis.id
         if (selected) {
-          const result = await collectResult(client, review, selected, () => {
-            if (live) setMessage('Calculating monthly results…')
-          })
+          const result = await collectResult(
+            client,
+            review,
+            selected,
+            () => {
+              if (live) setMessage('Calculating monthly results…')
+            },
+            run && latest.canEdit && !client.local
+              ? () => {
+                  if (live) {
+                    markUnverified(true)
+                    setReady(undefined)
+                    load(undefined)
+                    refresh(undefined)
+                  }
+                }
+              : undefined,
+          )
           if (!live) return
           if (run && (first || !latest.canEdit)) setReady(result)
           if (timer) window.clearTimeout(timer)
@@ -93,8 +109,12 @@ export function Review({ client, review, run, report, mode }: Props) {
   if (blocked)
     return (
       <div>
-        <p role="alert">{blocked}</p>
-        {run && !client.local && (
+        <p role="alert">
+          {unverified
+            ? 'Jira could not verify the saved requests. The previous results are locked.'
+            : blocked}
+        </p>
+        {run && unverified && (
           <button
             type="button"
             className="tc-primary"
@@ -105,6 +125,8 @@ export function Review({ client, review, run, report, mode }: Props) {
                 const latest = await client.call('open', { review })
                 if (!latest.canEdit || latest.changed)
                   throw Error('Reopen the contract to review the latest terms.')
+                setReady(undefined)
+                markUnverified(false)
                 reuse(input)
                 load(latest)
                 lock('')

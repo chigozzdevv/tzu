@@ -4,7 +4,11 @@ import type { Entry } from '@/shared/portfolio'
 import type { Actions, Session } from '@/ui/types'
 
 export type Client = {
-  call: <K extends Method>(name: K, payload: Input<K>) => Promise<Output<K>>
+  call: <K extends Method>(
+    name: K,
+    payload: Input<K>,
+    onResultDenied?: () => void,
+  ) => Promise<Output<K>>
   navigate: (path: string) => void
   replace?: (path: string) => void
   open: (path: string) => void
@@ -27,9 +31,10 @@ export async function collectResult(
   review: string,
   run: string,
   notified?: () => void,
+  onDenied?: () => void,
 ) {
   for (let attempt = 0; attempt < 24; attempt++) {
-    const result = await client.call('result', { review, run })
+    const result = await client.call('result', { review, run }, onDenied)
     if (result) return result
     notified?.()
     await new Promise((resolve) => setTimeout(resolve, 2500))

@@ -12,7 +12,11 @@ export async function connect(onLock: (message: string) => void) {
     open: (path) => {
       void router.open(path)
     },
-    async call<K extends Method>(name: K, input: Input<K>): Promise<Output<K>> {
+    async call<K extends Method>(
+      name: K,
+      input: Input<K>,
+      onResultDenied?: () => void,
+    ): Promise<Output<K>> {
       let cursor: string | undefined
       const parts: string[] = []
       for (;;) {
@@ -34,7 +38,8 @@ export async function connect(onLock: (message: string) => void) {
           cursor = result.cursor
           continue
         }
-        if (['forbidden', 'changed', 'expired'].includes(result.code)) onLock(result.message)
+        if (name === 'result' && result.code === 'forbidden' && onResultDenied) onResultDenied()
+        else if (['forbidden', 'changed', 'expired'].includes(result.code)) onLock(result.message)
         throw Error(result.message)
       }
     },
