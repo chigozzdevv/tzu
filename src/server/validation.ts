@@ -205,7 +205,7 @@ export const schemas = {
   create: z.strictObject({ page, version: z.int().positive() }),
   audit: z.strictObject(ref),
   updatedPage: z.strictObject({ ...ref, version: z.int().positive(), digest: id }),
-  open: z.strictObject(ref),
+  open: z.strictObject({ ...ref, history: z.boolean().optional() }),
   start: z.strictObject({ ...ref, settings }),
   resume: z.strictObject({ ...ref, collection: id }),
   recover: z.strictObject(run),

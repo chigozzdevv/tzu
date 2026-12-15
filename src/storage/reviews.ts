@@ -4,6 +4,7 @@ import { enabled } from '@/agent/model'
 import { getPage } from '@/integrations/confluence/page'
 import { planFor, statusFor, tracking } from '@/monitor/store'
 import { registerPeople } from '@/privacy/cleanup'
+import { reportEntries } from '@/reports/history'
 import { access, checkMember, grantsFor, installation } from '@/server/access'
 import { ReviewError } from '@/server/errors'
 import type { IndexItem, Input, Output } from '@/shared/invoke'
@@ -216,7 +217,7 @@ export async function retain(id: string, actor: string, current: Review) {
     actor,
   )
 }
-export async function open(id: string, actor: string): Promise<ReviewData> {
+export async function open(id: string, actor: string, includeHistory = false): Promise<ReviewData> {
   const { review: current, source, changed } = await access(id, actor, false, true)
   const review = changed ? current : await retain(id, actor, current)
   const { owner, viewers: _, created: __, permissions: ___, link, ...ref } = review
@@ -224,6 +225,8 @@ export async function open(id: string, actor: string): Promise<ReviewData> {
     owner === actor ? await kvs.get<{ id: string }>(keyFor(id, 'successor')) : undefined
   const grants = grantsFor(review, actor)
   const history = changed || !grants.includes('evidence') ? [] : await visibleRuns(id)
+  const runs = history.map((r) => r.id)
+  const watch = owner === actor ? (await tracking(id))?.watch : undefined
   return {
     source,
     ...installation(),
@@ -236,17 +239,16 @@ export async function open(id: string, actor: string): Promise<ReviewData> {
     canEdit: owner === actor && !successor,
     ...(owner === actor && link && { link }),
     ...(successor && { replacedBy: successor.id }),
-    ...(changed && owner === actor && !successor && (await tracking(id))
-      ? { activeSource: true }
-      : {}),
-    ...(!changed && owner === actor
-      ? { watch: (await tracking(id))?.watch, plan: await planFor(id) }
-      : {}),
+    ...(changed && owner === actor && !successor && watch ? { activeSource: true } : {}),
+    ...(!changed && owner === actor ? { watch, plan: await planFor(id) } : {}),
     changed,
     rules: !changed && owner === actor ? await activeRules(id) : [],
-    runs: history.map((r) => r.id),
+    runs,
     runDates: Object.fromEntries(history.map((r) => [r.id, r.created])),
-    reports: [],
+    reports:
+      includeHistory && !changed && owner === actor
+        ? await reportEntries(id, actor, runs, successor ? undefined : watch?.id)
+        : [],
     decisions: [],
   }
 }

@@ -116,7 +116,7 @@ export const handler = makeResolver<Bridge>({
   create: route('create', (actor, p) => create(actor, p.page, p.version)),
   audit: route('audit', audit),
   updatedPage: route('updatedPage', updatedPage),
-  open: route('open', (actor, p) => open(p.review, actor)),
+  open: route('open', (actor, p) => open(p.review, actor, p.history)),
   start: route('start', (actor, p) => collect(p.review, actor, p)),
   resume: route('resume', (actor, p) => collect(p.review, actor, p)),
   recover: route('recover', recover),

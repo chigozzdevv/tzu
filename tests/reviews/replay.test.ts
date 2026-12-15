@@ -696,6 +696,24 @@ it('pins the exact decision on private reports and withholds notes from negotiat
     operation: input.operation + 'a',
   })
   expect(negotiation.decision).toBeUndefined()
+  expect((await ok('open', { review })).reports).toEqual([])
+  const history = { review, history: true }
+  const files = (await ok('open', history)).reports
+  expect(files).toHaveLength(2)
+  expect(files.find((file) => file.id === saved.id)).toEqual({
+    id: saved.id,
+    run,
+    revision: saved.revision,
+    created: saved.created,
+    settings: saved.settings,
+  })
+  await ok('invite', {
+    review,
+    account: 'reader',
+    remove: false,
+    grants: ['contract', 'evidence', 'decisions', 'finance'],
+  })
+  expect((await ok('open', history, 'reader')).reports).toEqual([])
   await ok('decide', { ...original, revision: 1, reason: 'Changed decision', status: 'defer' })
   expect((await ok('export', { review, report: saved.id })).report.decision).toEqual(expected)
   expect(await invoke('report', { ...input, operation: input.operation + 'b' })).toMatchObject({
@@ -787,6 +805,9 @@ it('checks new requests only after activation, deduplicates alerts and stops on 
     const revision = await ok('saveStatement', request)
     expect((await ok('saveStatement', request)).id).toBe(revision.id)
     expect(await ok('statements', period)).toHaveLength(1)
+    expect((await ok('open', { review, history: true })).reports).toMatchObject([
+      { id: revision.id, month: period.month, settings: { audience: 'Operations' } },
+    ])
     expect((await invoke('statement', { ...period, report: revision.id }, 'other')).ok).toBe(false)
     const aggregate = await ok('statement', { ...period, report: revision.id })
     expect(aggregate.sections[0]?.chart?.rows[0]?.missed).toBe(3)

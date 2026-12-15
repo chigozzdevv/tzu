@@ -103,6 +103,10 @@ export type Report = {
   created: number
   revision: number
 }
+export type ReportEntry = Pick<Report, 'id' | 'run' | 'created' | 'settings' | 'revision'> & {
+  month?: string
+}
+
 export type AuditEvent = {
   id: string
   action: string
@@ -129,7 +133,7 @@ export type ReviewData = {
   rules: Effective[]
   runs: string[]
   runDates?: Record<string, number>
-  reports: Report[]
+  reports: ReportEntry[]
   decisions: Decision[]
 }
 export type Progress = {

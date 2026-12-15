@@ -127,7 +127,7 @@ export type Api = {
     review: string
     installation: string
   }
-  open: (input: { review: string }) => ReviewData
+  open: (input: { review: string; history?: boolean }) => ReviewData
   start: (input: { review: string; settings: Configuration }) => Progress
   resume: (input: { review: string; collection: string }) => Progress
   recover: (input: { review: string; run: string }) => Configuration

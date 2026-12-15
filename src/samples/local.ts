@@ -276,13 +276,32 @@ export function localClient(move: (path: string) => void, seed: boolean): Client
     const { review, run: id } = p as Param<'result'>
     const row = get(review)
     switch (method) {
-      case 'open':
+      case 'open': {
+        const reports: ReviewData['reports'] = []
+        if ((p as Param<'open'>).history) {
+          for (const session of row.runs.values())
+            for (const { id, run, created, settings, revision } of session.reports)
+              reports.push({ id, run, created, settings, revision })
+          for (const [key, saved] of statements)
+            if (key.startsWith(review))
+              for (const { id, run, created, settings, revision } of saved)
+                reports.push({
+                  id,
+                  run,
+                  created,
+                  settings,
+                  revision,
+                  month: key.slice(review.length),
+                })
+        }
         return {
           ...row.detail,
+          reports: reports.sort((a, b) => b.created - a.created),
           runDates: Object.fromEntries(
             [...row.runs].map(([key, result]) => [key, result.analysis.created]),
           ),
         }
+      }
       case 'result':
         return run(row, id)
       case 'save': {
