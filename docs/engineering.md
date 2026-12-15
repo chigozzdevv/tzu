@@ -2,6 +2,20 @@
 
 Keep this record with changes to the product. Each entry should name the decision it supports, the evidence it uses, how it can fail, and what was verified. Keep customer wording, Jira records and credentials out of this file.
 
+## 15 December 2026 · What does the development installation verify?
+
+Forge development 2.27.0 runs the app from `34df639`. The installation listed Jira and Confluence as up to date. Verification used fictional reviews. The checks left the existing decisions and alert settings in place.
+
+| Question | Evidence | Remaining limit |
+| --- | --- | --- |
+| Can Rovo read a protected review? | The Tzu Contracts agent received a review ID and returned version 1 and the matching first passage. The [adapter](../src/agent/rovo-adapter.ts) uses the Forge principal. | The other four actions and continuation across large reviews have automated coverage only. The CLI returned no separate trace for this read. |
+| Does a review lead to its evidence? | In Chrome the saved review showed two misses. View evidence opened the two filtered requests and their event timeline. Counteroffer presented each deadline. Report exposed separate copy, PDF and save actions. | [Browser tests](../tests/browser/sample.spec.ts) exercised changes and PDF generation locally. No live report or decision was saved during this check. |
+| What happens if a comment disappears? | [Browser tests](../tests/browser/review.spec.ts) ran the real workspace bridge against simulated Forge responses. The owner could open a fresh check. A reader saw neither the old result nor the recovery action. [Resolver tests](../tests/reviews/replay.test.ts) verified the permission checks. | Recollection requires a current source, a retained run and renewed Jira access. |
+| Can the importer preserve the meaning of a clause? | [Source tests](../tests/evidence/source.test.ts) covered layouts, named entities, annotated exclusions, withdrawn text and merged headings. The live page picker opened and accepted a search. | The fictional titles had no published match. The original 394-page comparison has not been repeated. |
+| Has the app detected a live missed deadline? | The active fictional agreement showed the last check and no matching requests. Its alert settings opened in place. | A live breach and the resulting notification remain unverified. |
+
+The isolated build passed 135 tests, 19 Chrome scenarios, lint, type checking, both web builds and the offline manifest check. Forge lint passed during deployment. The [forecast evaluation](#forecast-evaluation) records when staffing estimates were withheld.
+
 ## 14 December 2026 · What can an owner rely on before and after activation?
 
 | Failure to prevent | Implemented safeguard | Verification |
