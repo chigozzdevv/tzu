@@ -4,6 +4,7 @@ import { Flow } from '@/site/flow'
 import { Rovo } from '@/site/rovo'
 import '@/site/site.css'
 import '@/site/faq.css'
+import '@/site/closing.css'
 
 const tour = document.getElementById('tour')
 if (tour) createRoot(tour).render(<Features />)

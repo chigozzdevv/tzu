@@ -236,12 +236,28 @@ test('FAQ navigation keeps setup and sandbox links distinct on desktop and mobil
   }
 })
 
+test('the closing action opens an editable counteroffer in the sandbox', async ({ page }) => {
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/#contact')
+    const footer = page.getByRole('contentinfo')
+    const action = footer.getByRole('link', { name: 'Test a counteroffer' })
+    await expect(action).toBeInViewport({ ratio: 1 })
+    await expect(footer.getByRole('link', { name: 'Install Tzu' })).toHaveCount(1)
+    await action.click()
+    const offer = page.getByRole('tabpanel', { name: 'Counteroffer' })
+    await expect(offer).toContainText('95% on time')
+    await offer.getByRole('button', { name: 'Decrease Integrations deadline' }).click()
+    await expect(offer).toContainText('87% on time')
+  }
+})
+
 test('the footer opens the editable counteroffer and ticket search stays in the tour', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
-  await page.getByRole('contentinfo').getByRole('link', { name: 'Counteroffer' }).click()
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Counteroffer tour' }).click()
   const app = page.frameLocator('iframe[title="Tzu workspace"]')
   await expect(app.getByRole('tabpanel', { name: 'Counteroffer' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Test a counteroffer' })).toBeInViewport()
