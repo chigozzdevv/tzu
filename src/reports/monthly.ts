@@ -38,7 +38,7 @@ export function performanceReport(
       .filter(Boolean)
       .join(' · '),
   ].filter(Boolean)
-  if (options.detailed && m.lower !== null)
+  if (options.detailed && m.lower !== null && m.upper !== null && m.lower < m.upper)
     lines.push('Possible rate on known coverage · ' + pct(m.lower) + ' to ' + pct(m.upper))
   const sections: Section[] = [
     {

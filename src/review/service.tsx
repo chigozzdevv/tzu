@@ -1,4 +1,4 @@
-import { ArrowRight, MessageSquareText } from 'lucide-react'
+import { ArrowRight, ListPlus, MessageSquareText } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { evaluateMonths } from '@/engine/evaluation'
 import { changeLimit } from '@/engine/optimize'
@@ -15,7 +15,7 @@ import { ForecastPanel } from '@/review/forecast'
 import { Impact, type Inspect } from '@/review/impact'
 import { Offer } from '@/review/offer'
 import { ReviewQuery } from '@/review/query'
-import { ReportView } from '@/review/report'
+import { ReportPanel, useReportDraft } from '@/review/report'
 import { ReviewNote } from '@/review/review-note'
 import {
   count,
@@ -71,7 +71,9 @@ export function Service({
   const [dirty, mark] = useState(false)
   const tabs = useTabs(report ? 'Report' : undefined)
   const { tab } = tabs
+  const editor = useReportDraft()
   function go(target: typeof tab) {
+    if (tab === 'Report' && target !== tab) editor.change()
     if (report && target !== 'Report') {
       const destination = reviewPath(review, initial.analysis.id)
       visited.set(destination, target)
@@ -379,12 +381,28 @@ export function Service({
     <Tabs
       {...tabs}
       tools={
-        !client.local && (
-          <button type="button" onClick={() => ask(true)}>
-            <MessageSquareText />
-            Ask about this review
-          </button>
-        )
+        <>
+          {!client.local && (
+            <button type="button" onClick={() => ask(true)}>
+              <MessageSquareText />
+              Ask about this review
+            </button>
+          )}
+          {tab === 'Report' &&
+            !report &&
+            canEdit &&
+            snapshot.tickets.length > 0 &&
+            !editor.settings.evidence && (
+              <button
+                type="button"
+                disabled={editor.activity.busy}
+                onClick={() => editor.change({ ...editor.settings, evidence: true })}
+              >
+                <ListPlus />
+                Include Jira requests
+              </button>
+            )}
+        </>
       }
       refresh={collect && !dirty && !active && canEdit ? () => collect(session) : undefined}
       go={(target) => {
@@ -581,8 +599,8 @@ export function Service({
       )}
       {tab === 'Report' &&
         (protectedReport || !report || dirty || session.analysis.id !== initial.analysis.id ? (
-          <ReportView
-            key={protectedReport?.id}
+          <ReportPanel
+            editor={editor}
             active={!!watch}
             status={status}
             snapshot={snapshot}

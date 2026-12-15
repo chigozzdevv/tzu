@@ -68,8 +68,10 @@ test('recalculate, decide, save a PDF, then separately confirm activation and ma
   const before = await layout()
   expect(before).toMatchObject({ left: true, right: true })
   const previewText = await page.locator('.paper').innerText()
-  await page.getByText('Report options').click()
-  await page.getByLabel('PDF charts').check()
+  await expect(
+    page.getByText(/Report options|PDF charts|Rate ranges|Request appendix/),
+  ).toHaveCount(0)
+  await expect(page.getByText('Jira request details included')).toHaveCount(0)
   const preview = page.waitForEvent('download')
   await button(page, 'Export PDF').click()
   expect((await preview).suggestedFilename()).toBe('tzu-report.pdf')
@@ -245,6 +247,9 @@ test('monitoring follows late requests and saves the selected performance month 
   await button(page, 'Back to monitoring').click()
   await button(page, 'View report').click()
   await expect(page.getByText('93 of 100 on time · 93%')).toBeVisible()
+  await expect(
+    page.getByText(/Report options|PDF charts|Rate ranges|Request appendix/),
+  ).toHaveCount(0)
   await page.getByLabel('Audience').selectOption('Operations')
   await button(page, 'Save report').click()
   await expect(page.getByText('Report saved.')).toBeVisible()

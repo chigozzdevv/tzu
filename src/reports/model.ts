@@ -225,7 +225,7 @@ export function buildModel(data: Ready, report: Report) {
               ' after.',
           )
       }
-      if (detailed && m.lower !== null)
+      if (detailed && m.lower !== null && m.upper !== null && m.lower < m.upper)
         lines.push(
           'Possible rate on known coverage ranges from ' +
             pct(m.lower) +

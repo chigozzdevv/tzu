@@ -85,6 +85,18 @@ describe('Private report model', () => {
       '0 met the target, 1 below target, 0 unresolved.',
     )
   })
+  it('shows a rate range only when an unresolved request can change the result', () => {
+    const complete = buildModel(exampleState, report)
+    expect(JSON.stringify(complete.sections)).not.toContain('Possible rate')
+    const partial = structuredClone(exampleState)
+    const { snapshot, scenarios } = partial.analysis
+    snapshot.tickets = snapshot.tickets.map((t, i) =>
+      i === 0 ? { ...t, complete: false, events: [] } : t,
+    )
+    partial.results = scenarios.map((terms) => replay(snapshot, terms))
+    const model = buildModel(partial, report)
+    expect(JSON.stringify(model.sections)).toContain('94.0% to 95.0%')
+  })
   it('summarizes empty months once while preserving measured results in the report', () => {
     const multi = structuredClone(exampleState)
     multi.analysis.snapshot.from = '2026-09'
