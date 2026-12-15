@@ -1,39 +1,67 @@
 import { MessageSquare, Plus } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type ComponentType, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Output } from '@/shared/invoke'
 import { Brand } from '@/ui/brand'
 import type { Client } from '@/ui/client'
 import { DeskContext } from '@/ui/desk'
 import { Spinner } from '@/ui/spinner'
-import { Access } from '@/web/access'
-import { Home } from '@/web/home'
-import { Inbox } from '@/web/inbox'
-import { Intake } from '@/web/intake'
-import { Review } from '@/web/review'
+import { Access } from '@/workspace/access'
+import { Home } from '@/workspace/home'
+import { Inbox } from '@/workspace/inbox'
+import { Intake } from '@/workspace/intake'
+import { Review, type ScopeProps } from '@/workspace/review'
+
+type Move = (path: string) => void
+export type Connect = (
+  move: Move,
+  lock: (message: string) => void,
+) => Promise<{
+  client: Client
+  initial?: string
+  listen?: (move: Move) => () => void
+}>
+type Options = { scope?: ComponentType<ScopeProps> }
 
 const dashboard = (path: string) => ['/', '/sample', '/contracts'].includes(path)
-export function Screen({ path, client }: { path: string; client: Client }) {
+function Screen({ path, client, scope }: Options & { path: string; client: Client }) {
   if (path === '/new') return <Intake />
   if (path === '/inbox') return <Inbox />
   const monthly = /^\/reviews\/([a-f0-9-]+)\/statements\/([a-f0-9-]+)\/?$/.exec(path)
   if (monthly?.[1])
-    return <Review client={client} review={monthly[1]} mode="statement" report={monthly[2]} />
+    return (
+      <Review
+        scope={scope}
+        client={client}
+        review={monthly[1]}
+        mode="statement"
+        report={monthly[2]}
+      />
+    )
   const ids =
     /^\/reviews\/([a-f0-9-]+)(?:\/runs\/([a-f0-9-]+)(?:\/reports\/([a-f0-9-]+))?|\/(active|alerts|schedule|source|history))?\/?$/.exec(
       path,
     )
   if (ids?.[1])
-    return <Review client={client} review={ids[1]} run={ids[2]} report={ids[3]} mode={ids[4]} />
+    return (
+      <Review
+        scope={scope}
+        client={client}
+        review={ids[1]}
+        run={ids[2]}
+        report={ids[3]}
+        mode={ids[4]}
+      />
+    )
   return <Home />
 }
-export function Workspace({ preview = false }: { preview?: boolean }) {
+export function Workspace({ connect, scope }: Options & { connect: Connect }) {
   const [client, setClient] = useState<Client>()
   const [path, setPath] = useState('/')
   const [locked, lock] = useState('')
   const [issue, warn] = useState('')
   const [site, load] = useState<Output<'welcome'>>()
-  const [version, update] = useState(0)
-  const reload = useCallback(() => update((n) => n + 1), [])
+  const refresh = useRef<() => void>(() => {})
+  const reload = useCallback(() => refresh.current(), [])
   const historyStack = useRef<string[]>([])
   const tabs = useRef(new Map<string, string>())
   const pathRef = useRef('/')
@@ -69,14 +97,8 @@ export function Workspace({ preview = false }: { preview?: boolean }) {
       reload()
       window.scrollTo(0, 0)
     }
-    async function connect() {
-      if (preview || window.self === window.top) {
-        const { localClient } = await import('@/samples/local')
-        if (live) setClient(localClient(move, preview || window.location.pathname === '/sample'))
-        return
-      }
-      const { connect } = await import('@/web/bridge')
-      const { history, client } = await connect((message) => {
+    async function start() {
+      const { client, initial, listen } = await connect(move, (message) => {
         if (live) {
           lock(message)
           load(undefined)
@@ -84,57 +106,53 @@ export function Workspace({ preview = false }: { preview?: boolean }) {
       })
       if (!live) return
       setClient(client)
-      const initial = history.location.pathname
+      stop = listen?.(move)
+      if (!initial) return
       const parent = /^(\/reviews\/[a-f0-9-]+\/runs\/[a-f0-9-]+)\/reports\//.exec(initial)?.[1]
       if (parent) {
         pathRef.current = parent
         tabs.current.set(parent, 'Report')
       }
       move(initial)
-      stop = history.listen(({ pathname }) => move(pathname))
     }
-    void connect().catch(() => {
+    void start().catch(() => {
       if (live) lock('Open the workspace through the Atlassian app switcher.')
     })
     return () => {
       live = false
       stop?.()
     }
-  }, [preview, reload])
+  }, [connect, reload])
   useEffect(() => {
     if (!client) return
-    let live = true,
-      reading = false
+    let latest = 0
     const check = async () => {
-      if (!live || reading || document.hidden) return
-      reading = true
+      if (document.hidden) return
+      const request = ++latest
       try {
         const data = await client.call('welcome', {})
-        if (live) {
+        if (request === latest) {
           load(data)
           warn('')
         }
       } catch {
-        if (live) {
+        if (request === latest) {
           load(undefined)
           warn('Could not load your contracts.')
         }
-      } finally {
-        reading = false
       }
     }
-    const visible = () => {
-      if (!document.hidden) void check()
-    }
+    refresh.current = check
     void check()
     const timer = window.setInterval(check, 120000)
-    document.addEventListener('visibilitychange', visible)
+    document.addEventListener('visibilitychange', check)
     return () => {
-      live = false
+      latest++
+      refresh.current = () => {}
       window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', visible)
+      document.removeEventListener('visibilitychange', check)
     }
-  }, [client, version])
+  }, [client])
   const desk = useMemo(
     () =>
       client && {
@@ -219,7 +237,7 @@ export function Workspace({ preview = false }: { preview?: boolean }) {
               key={underlying || path !== '/inbox' ? frame.current : screen}
               hidden={!!underlying}
             >
-              <Screen client={client} path={screen} />
+              <Screen scope={scope} client={client} path={screen} />
             </div>
             {underlying && <Inbox />}
           </DeskContext.Provider>

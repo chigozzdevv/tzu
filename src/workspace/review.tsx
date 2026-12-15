@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { type ComponentType, useEffect, useState } from 'react'
 import { Reading, useReading } from '@/review/assistant'
 import { LinkedTerms } from '@/review/links'
 import { Active, Alerts } from '@/review/monitor'
 import { Schedule } from '@/review/schedule'
 import { Service } from '@/review/service'
 import { SavedStatement } from '@/review/statement'
-import type { Obligation } from '@/shared/insights'
+import type { Obligation, PageReading } from '@/shared/insights'
 import type { Configuration, Effective, ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { Changes } from '@/ui/changes'
@@ -15,11 +15,29 @@ import { Heading, useDesk } from '@/ui/desk'
 import { wording } from '@/ui/format'
 import { Spinner } from '@/ui/spinner'
 import type { Session } from '@/ui/types'
-import { ContractText, ReviewHistory } from '@/web/contract'
-import { ScopeForm } from '@/web/scope'
+import { ContractText, ReviewHistory } from '@/workspace/contract'
 
-type Props = { client: Client; review: string; run?: string; report?: string; mode?: string }
-export function Review({ client, review, run, report, mode }: Props) {
+export type ScopeProps = {
+  data: ReviewData
+  term?: Obligation
+  reading?: PageReading
+  cancel: () => void
+  client: Client
+  forecast?: boolean
+  prior?: Session
+  recovered?: Configuration
+  rule?: Effective
+}
+
+type Props = {
+  scope?: ComponentType<ScopeProps>
+  client: Client
+  review: string
+  run?: string
+  report?: string
+  mode?: string
+}
+export function Review({ scope: ScopeForm, client, review, run, report, mode }: Props) {
   const { items } = useDesk()
   const [term, choose] = useState<Obligation>()
   const [schedule, startSchedule] = useState(false)
@@ -155,7 +173,7 @@ export function Review({ client, review, run, report, mode }: Props) {
         </button>
       </div>
     )
-  if (data?.canEdit && recovered && !data.changed)
+  if (ScopeForm && data?.canEdit && recovered && !data.changed)
     return (
       <>
         <Heading title={data.source.title} />
@@ -402,7 +420,7 @@ export function Review({ client, review, run, report, mode }: Props) {
                 : 'Connect Jira to test service levels against request history.'}
             </p>
           )}
-          {canEdit && data.jira && (setup || prior || rule) && (
+          {ScopeForm && canEdit && data.jira && (setup || prior || rule) && (
             <ScopeForm
               data={data}
               term={term}

@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { monthAt } from '@/engine/clock'
 import { shiftMonth } from '@/forecast/demand'
-import type { Obligation, PageReading } from '@/shared/insights'
 import type { Output } from '@/shared/invoke'
-import type { Configuration, Effective, Progress, ReviewData } from '@/shared/review'
+import type { Configuration, Progress } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
-import type { Client } from '@/ui/client'
 import { Dialog } from '@/ui/overlay'
-import type { Session } from '@/ui/types'
 import { RequestCheck } from '@/web/request-check'
 import { Rules } from '@/web/rules'
 import { Team } from '@/web/team'
+import type { ScopeProps } from '@/workspace/review'
 
 const parseIds = (csv: string) => [...new Set(csv.split(/[\s,]+/).filter(Boolean))]
 function lastMonth() {
@@ -39,17 +37,7 @@ export function ScopeForm({
   recovered,
   forecast,
   rule,
-}: {
-  data: ReviewData
-  term?: Obligation
-  reading?: PageReading
-  cancel: () => void
-  client: Client
-  forecast?: boolean
-  prior?: Session
-  recovered?: Configuration
-  rule?: Effective
-}) {
+}: ScopeProps) {
   const {
     source,
     review: { id: review },

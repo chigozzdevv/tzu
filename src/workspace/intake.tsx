@@ -12,8 +12,8 @@ import type { Intake as Input, Source } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { reviewPath } from '@/ui/client'
 import { Heading, useDesk } from '@/ui/desk'
-import { fileText } from '@/web/file-text'
-import { Picker } from '@/web/picker'
+import { fileText } from '@/workspace/file-text'
+import { Picker } from '@/workspace/picker'
 
 export function Intake() {
   const { client, reload } = useDesk()
