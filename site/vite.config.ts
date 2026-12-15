@@ -3,6 +3,13 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  server: {
+    watch: {
+      usePolling: process.platform === 'darwin',
+      interval: 650,
+      ignored: ['**/.taste-skill/**'],
+    },
+  },
   plugins: [
     react(),
     {
