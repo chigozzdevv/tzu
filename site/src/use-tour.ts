@@ -1,95 +1,111 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { isView, type View, views } from '@/site/tour'
 
-export function useTour(count: number) {
+const boundaryBuffer = 0.12
+
+export function useTour() {
   const [index, setIndex] = useState(0)
   const layout = useRef<HTMLDivElement>(null)
-  const jump = useRef<(index: number) => void>(setIndex)
+  const choose = useRef<(index: number) => void>(setIndex)
 
   useLayoutEffect(() => {
     const frame = layout.current
     const pin = frame?.parentElement
     const section = pin?.parentElement
-    if (!frame || !pin || !section) return
-    const wide = matchMedia('(min-width: 1024px) and (prefers-reduced-motion: no-preference)')
-    let offset = 0
+    const preview = frame?.querySelector('iframe')
+    if (!frame || !pin || !section || !preview) return
+    const wide = matchMedia(
+      '(min-width: 1024px) and (min-height: 720px) and (prefers-reduced-motion: no-preference)',
+    )
+    const descriptions = frame.querySelectorAll<HTMLElement>('.tour-step p')
+    const offerLink = document.querySelector<HTMLAnchorElement>('[data-counteroffer]')
+    let active = 0
+    let slot = 0
     let travel = 0
-    let scrolling = false
-    const preview = frame.querySelector('iframe')
-    function drive(event: Event) {
-      if (
-        event instanceof KeyboardEvent &&
-        !['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', ' '].includes(event.key)
-      )
-        return
-      scrolling = true
+    let offset = 0
+    let pending = 0
+    let manual = false
+
+    const send = (view?: View) => {
+      preview.contentWindow?.postMessage({ view, follow: travel > 0 && !manual }, location.origin)
     }
-    function stop() {
-      scrolling = false
-    }
-    function watchPreview() {
-      preview?.contentWindow?.addEventListener('wheel', drive, { passive: true })
-    }
-    const progress = () => offset - section.getBoundingClientRect().top
-    function follow() {
-      if (!travel) return
-      const position = progress()
-      if (!scrolling && position > 0) return
-      const step = Math.floor((position / travel) * count)
-      setIndex(Math.max(0, Math.min(step, count - 1)))
-    }
-    function resize() {
-      if (!pin || !section || !frame) return
-      offset = parseFloat(getComputedStyle(section).scrollMarginTop)
-      const fits = frame.offsetHeight + 64 <= window.innerHeight - offset
-      section.toggleAttribute('data-pinned', wide.matches && fits)
-      travel = wide.matches && fits ? section.offsetHeight - pin.offsetHeight : 0
-      follow()
-    }
-    jump.current = (next) => {
-      stop()
+    const update = (next: number, selected: boolean) => {
+      manual = selected
+      active = next
+      frame.setAttribute('data-moving', '')
       setIndex(next)
-      if (travel) {
-        const target = ((next + 0.5) / count) * travel
-        window.scrollBy({ top: target - progress(), behavior: 'instant' })
+    }
+    function display(next: number, selected: boolean) {
+      update(next, selected)
+      send(views[next])
+    }
+    choose.current = (next) => display(next, true)
+
+    function receive(event: MessageEvent) {
+      if (event.origin !== location.origin || event.source !== preview?.contentWindow) return
+      if (event.data === 'ready') send(views[active])
+      if (isView(event.data)) update(views.indexOf(event.data), true)
+    }
+
+    const position = () => (offset - section.getBoundingClientRect().top) / travel
+    const clamp = (step: number) => Math.max(0, Math.min(step, views.length - 1))
+    function follow() {
+      pending = 0
+      if (!travel) return
+      const step = position() * views.length
+      if (step >= slot - boundaryBuffer && step < slot + 1 + boundaryBuffer) return
+      const next = clamp(Math.floor(step))
+      if (next === slot) return
+      const forward = next > slot
+      slot = next
+      if (manual && (forward ? next <= active : next >= active)) return
+      display(next, false)
+    }
+    function schedule() {
+      if (!pending && travel) pending = requestAnimationFrame(follow)
+    }
+
+    function resize() {
+      if (!frame || !pin || !section) return
+      const tallest = Math.max(...Array.from(descriptions, (item) => item.offsetHeight))
+      frame.removeAttribute('data-moving')
+      frame.style.setProperty('--detail-height', `${tallest}px`)
+      section.toggleAttribute('data-pinned', wide.matches)
+      offset = parseFloat(getComputedStyle(section).scrollMarginTop)
+      const distance = wide.matches ? section.offsetHeight - pin.offsetHeight : 0
+      if (distance !== travel) {
+        travel = distance
+        slot = travel ? clamp(Math.floor(position() * views.length)) : 0
+        send()
       }
     }
-    const offerLink = document.querySelector<HTMLAnchorElement>('[data-counteroffer]')
     function openOffer(event: MouseEvent) {
       if (!section || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
       event.preventDefault()
-      jump.current(1)
-      if (!travel) section.scrollIntoView({ block: 'start' })
+      section.scrollIntoView({ block: 'start' })
+      slot = 0
+      display(1, true)
       document.getElementById('feature-1')?.focus({ preventScroll: true })
     }
     const observer = new ResizeObserver(resize)
-    observer.observe(frame)
+    for (const description of descriptions) observer.observe(description)
+    observer.observe(pin)
     resize()
+    window.addEventListener('message', receive)
     offerLink?.addEventListener('click', openOffer)
     wide.addEventListener('change', resize)
-    preview?.addEventListener('load', watchPreview)
-    watchPreview()
-    window.addEventListener('wheel', drive, { passive: true })
-    window.addEventListener('touchmove', drive, { passive: true })
-    window.addEventListener('keydown', drive)
-    window.addEventListener('scrollend', stop)
-    window.addEventListener('resize', resize)
-    window.addEventListener('scroll', follow, { passive: true })
+    window.addEventListener('scroll', schedule, { passive: true })
     return () => {
+      cancelAnimationFrame(pending)
       observer.disconnect()
+      window.removeEventListener('message', receive)
       offerLink?.removeEventListener('click', openOffer)
       wide.removeEventListener('change', resize)
-      preview?.removeEventListener('load', watchPreview)
-      preview?.contentWindow?.removeEventListener('wheel', drive)
-      window.removeEventListener('wheel', drive)
-      window.removeEventListener('touchmove', drive)
-      window.removeEventListener('keydown', drive)
-      window.removeEventListener('scrollend', stop)
-      window.removeEventListener('resize', resize)
-      window.removeEventListener('scroll', follow)
+      window.removeEventListener('scroll', schedule)
       section.removeAttribute('data-pinned')
     }
-  }, [count])
+  }, [])
 
-  const select = useCallback((next: number) => jump.current(next), [])
+  const select = useCallback((next: number) => choose.current(next), [])
   return { layout, index, select }
 }

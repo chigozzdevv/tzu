@@ -37,13 +37,12 @@
 #features .tour-pin {
   justify-content: center;
   min-height: 100svh;
-  padding-block: clamp(64px, 8vw, 120px);
+  padding-block: 16px 48px;
 }
 #features[data-pinned] .tour-pin {
   position: sticky;
   top: var(--nav);
   min-height: calc(100svh - var(--nav));
-  padding-block: 16px 48px;
 }
 .tour-layout {
   display: grid;
@@ -59,8 +58,21 @@
   letter-spacing: -0.045em;
   color: inherit;
 }
+.tour-layout[data-moving] {
+  --slide: 280ms cubic-bezier(0.22, 0.68, 0.28, 1);
+}
+.tour-steps {
+  padding-bottom: var(--detail-height);
+  overflow-anchor: none;
+}
+.tour-step {
+  position: relative;
+}
 .tour-step + .tour-step {
   border-top: 1px solid #ffffff30;
+}
+.tour-step:has([aria-expanded="true"]) ~ .tour-step {
+  transform: translateY(var(--detail-height));
 }
 .tour-step button {
   display: flex;
@@ -95,14 +107,22 @@
   transform: rotate(180deg);
 }
 .tour-step p {
-  margin: 0 0 18px;
+  position: absolute;
+  top: 100%;
+  width: 100%;
+  padding-bottom: 18px;
   font-size: clamp(14px, 1.12vw, 16px);
   line-height: 1.65;
   text-wrap: pretty;
   color: #ccc2ca;
 }
+.tour-step p[aria-hidden="true"] {
+  clip-path: inset(0 0 100%);
+  opacity: 0;
+  pointer-events: none;
+}
 .tour-screen {
-  height: 706px;
+  height: clamp(584px, 100svh - var(--nav) - 64px, 780px);
   overflow: hidden;
   border-radius: 16px;
   background: #fff;
@@ -114,20 +134,26 @@
   border: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .tour-step {
+    transition: transform var(--slide, 0s);
+  }
   .tour-step svg {
-    transition: transform 220ms ease;
+    transition: transform 260ms ease;
   }
   .tour-step p {
-    animation: tour-in 250ms ease-out;
+    clip-path: inset(0);
+    transition:
+      clip-path var(--slide, 0s),
+      opacity 170ms ease 70ms;
   }
-  @keyframes tour-in {
-    from {
-      opacity: 0;
-      transform: translateY(5px);
-    }
+  .tour-step p[aria-hidden="true"] {
+    transition-delay: 0ms;
   }
 }
 @media (max-width: 1023px) {
+  #features .tour-pin {
+    padding-block: clamp(64px, 8vw, 120px);
+  }
   .tour-layout {
     grid-template-columns: minmax(0, 1fr);
     width: 100%;

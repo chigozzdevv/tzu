@@ -1,6 +1,5 @@
 import { ChevronDown } from 'lucide-react'
-import { type KeyboardEvent, useCallback, useEffect, useRef } from 'react'
-import { isView, views } from '@/site/tour'
+import type { KeyboardEvent } from 'react'
 import { useTour } from '@/site/use-tour'
 import '@/site/features.css'
 
@@ -18,32 +17,10 @@ const steps = [
 ] as const
 
 export function Features() {
-  const { layout, index, select } = useTour(steps.length)
-  const frame = useRef<HTMLIFrameElement>(null)
-  const show = useCallback((next: number) => {
-    frame.current?.contentWindow?.postMessage(views[next], location.origin)
-  }, [])
-  const activate = (next: number) => {
-    if (index === next) show(next)
-    else select(next)
-  }
-
-  useEffect(() => {
-    function receive(event: MessageEvent) {
-      if (event.source !== frame.current?.contentWindow || event.origin !== location.origin) return
-      if (event.data === 'ready') show(index)
-      if (isView(event.data)) {
-        const next = views.indexOf(event.data)
-        if (next !== index) select(next)
-      }
-    }
-    window.addEventListener('message', receive)
-    show(index)
-    return () => window.removeEventListener('message', receive)
-  }, [index, select, show])
+  const { layout, index, select } = useTour()
 
   function focusStep(next: number) {
-    activate(next)
+    select(next)
     document.getElementById('feature-' + next)?.focus({ preventScroll: true })
   }
 
@@ -70,13 +47,13 @@ export function Features() {
                 id={'feature-' + i}
                 aria-expanded={index === i}
                 aria-controls={'detail-' + i + ' review-screen'}
-                onClick={() => activate(i)}
+                onClick={() => select(i)}
                 onKeyDown={(e) => navigate(e, i)}
               >
                 {title}
                 <ChevronDown size={17} strokeWidth={1.7} aria-hidden />
               </button>
-              <p id={'detail-' + i} hidden={index !== i}>
+              <p id={'detail-' + i} aria-hidden={index !== i}>
                 {detail}
               </p>
             </div>
@@ -84,13 +61,7 @@ export function Features() {
         </div>
       </div>
       <div className="tour-screen" id="review-screen">
-        <iframe
-          ref={frame}
-          title="Tzu workspace"
-          src="/demo.html?tour"
-          loading="lazy"
-          onLoad={() => show(index)}
-        />
+        <iframe title="Tzu workspace" src="/demo.html?tour" loading="lazy" />
       </div>
     </div>
   )

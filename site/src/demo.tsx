@@ -7,6 +7,7 @@ import { isView } from '@/site/tour'
 import { entryPath, reviewPath } from '@/ui/client'
 import { type Connect, Workspace } from '@/workspace/workspace'
 import '@/workspace/styles'
+import '@/site/preview.css'
 
 const guided = window.parent !== window && location.search === '?tour'
 const send = (message: string) => window.parent.postMessage(message, location.origin)
@@ -16,6 +17,16 @@ function sandbox() {
   let renewalPath = ''
   let select: ((tab: Tab) => void) | undefined
   let requested: Tab | undefined
+  let applying = false
+
+  function apply(tab: Tab) {
+    applying = true
+    try {
+      select?.(tab)
+    } finally {
+      applying = false
+    }
+  }
 
   const navigation: ContextType<typeof TabNavigation> = {
     subscribe(current, choose) {
@@ -24,14 +35,14 @@ function sandbox() {
       if (requested) {
         const target = requested
         requested = undefined
-        choose(target)
+        apply(target)
       }
       return () => {
         select = undefined
       }
     },
     selected(current, tab) {
-      if (current === renewalPath && isView(tab)) send(tab)
+      if (!applying && current === renewalPath && isView(tab)) send(tab)
     },
   }
 
@@ -51,16 +62,22 @@ function sandbox() {
 
     const activePath = entryPath(agreement)
     const runPrefix = reviewPath(review.id) + '/runs/'
+    const root = document.documentElement
+    function engage() {
+      root.removeAttribute('data-follow')
+    }
     function show(event: MessageEvent) {
       if (event.source !== window.parent || event.origin !== location.origin) return
-      const target = event.data
+      if (typeof event.data?.follow !== 'boolean') return
+      root.toggleAttribute('data-follow', event.data.follow)
+      const target = event.data.view
       if (!isView(target)) return
       window.scrollTo(0, 0)
       if (target === 'Active') {
         requested = undefined
         if (path !== activePath) visit(activePath, path === renewalPath ? 'overlay' : undefined)
       } else if (path === renewalPath && select) {
-        select(target)
+        apply(target)
       } else {
         requested = target
         if (path !== renewalPath) visit(renewalPath)
@@ -74,9 +91,18 @@ function sandbox() {
       client,
       initial: path,
       listen() {
+        root.setAttribute('data-tour', '')
+        window.addEventListener('pointerdown', engage, true)
+        window.addEventListener('focusin', engage)
         window.addEventListener('message', show)
         send('ready')
-        return () => window.removeEventListener('message', show)
+        return () => {
+          window.removeEventListener('pointerdown', engage, true)
+          window.removeEventListener('focusin', engage)
+          window.removeEventListener('message', show)
+          root.removeAttribute('data-tour')
+          engage()
+        }
       },
     }
   }
