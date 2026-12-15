@@ -27,13 +27,12 @@ export function Access({
     })
   }
   return (
-    <details className="tc-card">
-      <summary>{client.local || archived ? 'Remove review' : 'Access and removal'}</summary>
+    <div className="share-form">
       {!client.local && !archived && (
         <>
           <p>
-            Readers see the full source text, including figures in it. Linked records require their
-            own access. Reports and live staffing data stay private.
+            Readers can see the full contract, including costs written into it. Choose what else
+            they can see.
           </p>
           <div className="tc-actions">
             {(
@@ -70,7 +69,7 @@ export function Access({
               placeholder="Atlassian account ID"
             />
             <button type="button" disabled={busy || !account.trim()} onClick={() => change(false)}>
-              Add reader
+              Share review
             </button>
             <button type="button" disabled={busy || !account.trim()} onClick={() => change(true)}>
               Remove reader
@@ -125,6 +124,6 @@ export function Access({
           </button>
         )}
       </div>
-    </details>
+    </div>
   )
 }

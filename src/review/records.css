@@ -8,9 +8,7 @@
   border-color: #d6d6dc;
 }
 .desk .paper {
-  padding: clamp(16px, 3.2cqw, 26px);
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  padding-block: 4px 14px;
 }
 .desk .paper > h2 {
   font-size: 21px;
@@ -158,8 +156,10 @@
   .desk .date-line label:first-child {
     grid-column: span 2;
   }
-  .desk .paper .comparison {
-    display: none;
+  .desk .paper .comparison :is(th, td) {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+    padding-inline: 2px;
   }
 }
 @media (pointer: coarse) {

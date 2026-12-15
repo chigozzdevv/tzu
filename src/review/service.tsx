@@ -314,6 +314,44 @@ export function Service({
   async function savedModel(item: Report) {
     return buildModel(await actions.export(session, item), item)
   }
+  async function exportDraft(options: ReportSettings) {
+    const current = client.local
+      ? session
+      : await client.call('result', { review, run: session.analysis.id })
+    if (!current || current.analysis.snapshot.id !== snapshot.id)
+      throw Error('Reopen the review before exporting.')
+    const visible = visibleRuns(runs)
+    const maySeePrices = canEdit || current.results.some((r) => r.terms.staffing)
+    if (!maySeePrices && visible.some((r) => r.terms.staffing))
+      throw Error('Reopen this review to refresh cost access.')
+    if (!canEdit && recorded && !current.decisions.some((d) => d.revision === recorded.revision))
+      throw Error('Reopen the review to refresh decision access.')
+    const preview = summary(options)
+    const exportData = buildModel(
+      { ...current, results: visible },
+      {
+        id: '',
+        run: session.analysis.id,
+        settings: options,
+        created: Date.now(),
+        revision: 0,
+        ...(preview.insight ? { insight: preview.insight } : {}),
+      },
+    )
+    return {
+      ...exportData,
+      title: source.title,
+      context: preview.context,
+      sections: [
+        ...preview.sections.filter(
+          (s) =>
+            ['Decision', 'Coverage', 'Proposed wording'].includes(s.heading) ||
+            s.heading.endsWith(' forecast'),
+        ),
+        ...exportData.sections,
+      ],
+    }
+  }
   const protectedReport =
     !dirty && report && initial.analysis.id === session.analysis.id
       ? session.reports.find((r) => r.id === report)
@@ -322,6 +360,7 @@ export function Service({
   return (
     <Tabs
       {...tabs}
+      refresh={collect && !dirty && !active && canEdit ? () => collect(session) : undefined}
       go={(target) => {
         if (target === 'Evidence') pick({ index })
         go(target)
@@ -373,6 +412,9 @@ export function Service({
           )}
           <Evidence
             run={evidence}
+            verify={
+              !locked && !dirty && !client.local ? { review, run: session.analysis.id } : undefined
+            }
             snapshot={snapshot}
             initial={focus.group}
             service={focus.service}
@@ -498,9 +540,11 @@ export function Service({
       {tab === 'Report' &&
         (protectedReport || !report || dirty || session.analysis.id !== initial.analysis.id ? (
           <ReportView
+            active={!!watch}
             status={status}
             snapshot={snapshot}
             initial={protectedReport}
+            draft={exportDraft}
             build={(options, saved) => (saved ? buildModel(session, saved) : summary(options))}
             items={dirty ? [] : session.reports}
             runs={runs}

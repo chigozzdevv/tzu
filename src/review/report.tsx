@@ -1,4 +1,4 @@
-import { Copy, Download } from 'lucide-react'
+import { Copy, Download, History } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { Run, Snapshot } from '@/engine/types'
 import type { Model } from '@/reports/model'
@@ -7,9 +7,11 @@ import { type NoteStatus, ReviewNote } from '@/review/review-note'
 import type { Report, ReportSettings } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { useDesk } from '@/ui/desk'
+import { Dialog } from '@/ui/overlay'
 
 export function ReportView({
   status,
+  active = false,
   snapshot,
   build,
   save,
@@ -19,7 +21,12 @@ export function ReportView({
   runs,
   month,
   share,
+  draft,
+  monthly = false,
 }: {
+  active?: boolean
+  monthly?: boolean
+  draft?: (settings: ReportSettings) => Promise<Model>
   status?: NoteStatus
   build: (settings: ReportSettings, saved?: Report) => Model
   save?: (settings: ReportSettings, operation: string) => Promise<Report>
@@ -32,6 +39,7 @@ export function ReportView({
   share?: (item: Report) => Promise<void>
 }) {
   const { client } = useDesk()
+  const [history, show] = useState(false)
   const [selected, select] = useState(initial)
   const [copy, setCopy] = useState<Model>()
   const [settings, set] = useState<ReportSettings>(
@@ -56,46 +64,38 @@ export function ReportView({
     set(item.settings)
   }
   async function verified() {
-    return selected && open ? open(selected) : model
+    return selected && open ? open(selected) : draft ? draft(settings) : model
   }
   return (
     <>
       <div className="tc-row report-tools">
-        <select
-          aria-label="Audience"
-          disabled={busy}
-          value={settings.audience}
-          onChange={(e) =>
-            change({ ...settings, audience: e.target.value as ReportSettings['audience'] })
-          }
-        >
-          <option>Executive</option>
-          <option>Negotiation</option>
-          <option>Operations</option>
-        </select>
-        {!!saved.length && (
+        {!selected ? (
           <select
-            aria-label="Report revision"
-            value={selected?.id ?? ''}
+            aria-label="Audience"
             disabled={busy}
-            onChange={(e) => {
-              const item = saved.find((r) => r.id === e.target.value)
-              if (item) task(() => view(item))
-              else change(settings)
-            }}
+            value={settings.audience}
+            onChange={(e) =>
+              change({ ...settings, audience: e.target.value as ReportSettings['audience'] })
+            }
           >
-            <option value="">Current review</option>
-            {saved.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.settings.audience} · {r.revision}
-              </option>
-            ))}
+            <option>Executive</option>
+            {!monthly && <option>Negotiation</option>}
+            <option>Operations</option>
           </select>
+        ) : (
+          <div className="tc-actions">
+            <strong>
+              Revision {selected.revision} · {selected.settings.audience}
+            </strong>
+            <button type="button" className="tc-link" onClick={() => change(settings)}>
+              Back to latest
+            </button>
+          </div>
         )}
+        <small>{model.context}</small>
       </div>
       <article className="paper">
         {selected && <h2>{model.title}</h2>}
-        <small>{model.context}</small>
         {model.warning && <p className="attention">{model.warning}</p>}
         <ReviewNote
           text={model.insight}
@@ -141,51 +141,82 @@ export function ReportView({
       )}
       {error && <p role="alert">{error}</p>}
       {note && <p role="status">{note}</p>}
-      <div className="actions">
-        <button
-          type="button"
-          className="tc-link"
-          disabled={busy}
-          onClick={() =>
-            task(async () => {
-              const report = await verified()
-              await navigator.clipboard.writeText(
-                [
-                  report.title,
-                  report.context,
-                  report.warning,
-                  report.insight,
-                  ...report.sections.map((s) => [s.heading, ...s.lines].join('\n')),
-                ]
-                  .filter(Boolean)
-                  .join('\n\n'),
-              )
-              setNote('Report copied.')
-            })
-          }
-        >
-          <Copy size={15} />
-          Copy report
-        </button>
-        {selected && share && !client.local && (
+      {history && (
+        <Dialog title="Saved reports" close={() => show(false)}>
+          {[...saved].reverse().map((item) => (
+            <button
+              type="button"
+              className="bare revision"
+              key={item.id}
+              onClick={() =>
+                task(async () => {
+                  await view(item)
+                  show(false)
+                })
+              }
+            >
+              Revision {item.revision} · {item.settings.audience}
+              <small>
+                {new Date(item.created).toLocaleDateString('en-GB', { dateStyle: 'medium' })}
+              </small>
+            </button>
+          ))}
+          {error && <p role="alert">{error}</p>}
+        </Dialog>
+      )}
+      <div className="actions report-bar">
+        <div className="tc-actions">
           <button
             type="button"
             className="tc-link"
             disabled={busy}
             onClick={() =>
               task(async () => {
-                if (selected) await share(selected)
-                setNote('Private link copied.')
+                const report = await verified()
+                await navigator.clipboard.writeText(
+                  [
+                    report.title,
+                    report.context,
+                    report.warning,
+                    report.insight,
+                    ...report.sections.map((s) => [s.heading, ...s.lines].join('\n')),
+                  ]
+                    .filter(Boolean)
+                    .join('\n\n'),
+                )
+                setNote('Report copied.')
               })
             }
           >
-            Copy link
+            <Copy size={15} />
+            Copy report
           </button>
-        )}
-        {selected || !save ? (
+          {selected && share && !client.local && (
+            <button
+              type="button"
+              className="tc-link"
+              disabled={busy}
+              onClick={() =>
+                task(async () => {
+                  if (selected) await share(selected)
+                  setNote('Private link copied.')
+                })
+              }
+            >
+              Copy link
+            </button>
+          )}
+          {saved.length > 0 && (
+            <button type="button" className="tc-link" onClick={() => show(true)}>
+              <History size={15} />
+              Review history
+            </button>
+          )}
+        </div>
+        <div className="tc-actions">
           <button
             type="button"
-            className="tc-primary"
+            className={selected || !save || active ? 'tc-primary' : ''}
             disabled={busy}
             onClick={() =>
               task(async () => {
@@ -198,23 +229,24 @@ export function ReportView({
             <Download size={15} />
             Export PDF
           </button>
-        ) : (
-          <button
-            type="button"
-            className="tc-primary"
-            disabled={busy}
-            onClick={() =>
-              task(async () => {
-                const item = await save(settings, operation.current)
-                operation.current = crypto.randomUUID()
-                add((old) => [...old.filter((r) => r.id !== item.id && r.run === item.run), item])
-                await view(item)
-              })
-            }
-          >
-            Save report
-          </button>
-        )}
+          {save && !selected && (
+            <button
+              type="button"
+              className={active ? '' : 'tc-primary'}
+              disabled={busy}
+              onClick={() =>
+                task(async () => {
+                  const item = await save(settings, operation.current)
+                  operation.current = crypto.randomUUID()
+                  add((old) => [...old.filter((r) => r.id !== item.id && r.run === item.run), item])
+                  await view(item)
+                })
+              }
+            >
+              Save report
+            </button>
+          )}
+        </div>
       </div>
     </>
   )

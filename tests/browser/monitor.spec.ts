@@ -151,15 +151,18 @@ for (const isPlan of [false, true])
       const app = page.frameLocator('iframe')
       if (isPlan) {
         await expect(app.getByText('Confirmation overdue')).toBeVisible()
-        await app.getByRole('button', { name: 'Confirm', exact: true }).click()
+        await app.getByRole('button', { name: 'Confirm delivery', exact: true }).click()
         await app.getByLabel('Evidence reference').fill('Signed handover')
         await app.getByRole('button', { name: 'Save confirmation' }).click()
         await expect(app.getByText('All scheduled items confirmed.')).toBeVisible()
+        await app.getByRole('button', { name: 'More actions' }).click()
+        await app.getByRole('button', { name: 'Manage obligations' }).click()
         await app.getByRole('button', { name: 'Review amendment' }).click()
         await app.getByLabel('Revised contract wording').fill('Updated terms')
         await app.getByRole('button', { name: 'Review wording' }).click()
       } else {
-        await expect(app.getByText('Awaiting the first check.')).toBeVisible()
+        await expect(app.getByText('Waiting for the first check')).toBeVisible()
+        await app.getByRole('button', { name: 'More actions' }).click()
         await app.getByRole('button', { name: 'Check now' }).click()
         await expect(app.getByText('Check queued.')).toBeVisible()
         await expect(app.getByRole('heading', { name: 'No matching requests' })).toBeVisible({
@@ -187,6 +190,8 @@ for (const isPlan of [false, true])
         expect(
           await app.locator('.desk .body').evaluate((el) => el.scrollWidth <= el.clientWidth),
         ).toBe(true)
+        await app.getByRole('button', { name: 'More actions' }).click()
+        await app.getByRole('button', { name: 'Manage obligations' }).click()
         await app.getByRole('button', { name: 'Add obligation' }).click()
       }
       expect(journal.records).toHaveLength(1)

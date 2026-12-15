@@ -1,12 +1,13 @@
+import { FilePenLine, Plus } from 'lucide-react'
 import { useState } from 'react'
-
 import type { ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { entryPath, reviewPath } from '@/ui/client'
 import { useDesk } from '@/ui/desk'
 import { obligationName } from '@/ui/format'
+import { Dialog } from '@/ui/overlay'
 
-export function LinkedTerms({ data }: { data: ReviewData }) {
+export function LinkedTerms({ data, options = false }: { data: ReviewData; options?: boolean }) {
   const { client, reload, items } = useDesk()
   const { error, busy, task } = useActivity()
   const [editing, show] = useState(false)
@@ -35,18 +36,19 @@ export function LinkedTerms({ data }: { data: ReviewData }) {
   const direct = data.review.page === 'direct'
   return (
     <>
-      {others.map((row) => (
-        <div className="obligation" key={row.id}>
-          <span>
-            <strong>{obligationName(row)}</strong>
-            <small>{row.watch ? 'Active' : row.changed ? 'Source changed' : 'In review'}</small>
-          </span>
-          <button type="button" onClick={() => client.navigate(entryPath(row))}>
-            Open
-          </button>
-        </div>
-      ))}
-      {data.link?.kind === 'amendment' && (
+      {!options &&
+        others.map((row) => (
+          <div className="obligation" key={row.id}>
+            <span>
+              <strong>{obligationName(row)}</strong>
+              <small>{row.watch ? 'Active' : row.changed ? 'Source changed' : 'In review'}</small>
+            </span>
+            <button type="button" onClick={() => client.navigate(entryPath(row))}>
+              Open
+            </button>
+          </div>
+        ))}
+      {!options && data.link?.kind === 'amendment' && (
         <button
           className="tc-link"
           type="button"
@@ -56,36 +58,51 @@ export function LinkedTerms({ data }: { data: ReviewData }) {
         </button>
       )}
       {editing && direct && (
-        <label>
-          Revised contract wording
-          <textarea
-            rows={6}
-            maxLength={120000}
-            value={text}
-            onChange={(e) => write(e.target.value)}
-          />
-        </label>
+        <Dialog title="Review amendment" close={() => show(false)}>
+          <label>
+            Revised contract wording
+            <textarea
+              rows={6}
+              maxLength={120000}
+              value={text}
+              onChange={(e) => write(e.target.value)}
+            />
+          </label>
+          <div className="actions">
+            <button type="button" onClick={() => show(false)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="tc-primary"
+              disabled={busy || !text.trim()}
+              onClick={() => link('amendment')}
+            >
+              Review wording
+            </button>
+          </div>
+          {error && <p role="alert">{error}</p>}
+        </Dialog>
       )}
-      <div className="actions">
-        {!data.changed && !editing && (
-          <button type="button" disabled={busy} onClick={() => link('obligation')}>
-            Add obligation
+      {(options || data.changed) && (
+        <>
+          {!data.changed && (
+            <button type="button" disabled={busy} onClick={() => link('obligation')}>
+              <Plus />
+              Add obligation
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => (direct ? show(true) : link('amendment'))}
+          >
+            <FilePenLine />
+            {data.changed ? 'Review updated page' : 'Review amendment'}
           </button>
-        )}
-        {editing && (
-          <button type="button" disabled={busy} onClick={() => show(false)}>
-            Cancel
-          </button>
-        )}
-        <button
-          type="button"
-          disabled={busy || (editing && !text.trim())}
-          onClick={() => (direct && !editing ? show(true) : link('amendment'))}
-        >
-          {data.changed ? 'Review updated page' : editing ? 'Review wording' : 'Review amendment'}
-        </button>
-      </div>
-      {error && <p role="alert">{error}</p>}
+        </>
+      )}
+      {error && !editing && <p role="alert">{error}</p>}
     </>
   )
 }

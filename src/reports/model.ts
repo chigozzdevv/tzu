@@ -227,9 +227,9 @@ export function buildModel(data: Ready, report: Report) {
   sections.push({
     heading: 'References',
     lines: [
-      'Run ' + analysis.id,
+      report.id ? 'Run ' + analysis.id : 'Based on run ' + analysis.id,
       'Snapshot ' + snapshot.id + ' · engine ' + engine,
-      'Report ' + report.id + ' · revision ' + report.revision,
+      report.id ? 'Report ' + report.id + ' · revision ' + report.revision : 'Unsaved comparison',
       'Generated ' + time(report.created) + ' · ' + snapshot.zone,
       'Historical replay only. A proposal does not change any agreement.',
     ],
@@ -253,7 +253,16 @@ export function buildModel(data: Ready, report: Report) {
               '. ' +
               v.reason +
               (v.deadline ? ' Due ' + time(v.deadline) + '.' : '') +
-              (v.reply ? ' ' + roles[v.reply.kind] + ' ' + time(v.reply.at) + '.' : '')
+              (ticket.confirmation ? ' Owner verified.' : '') +
+              (v.reply
+                ? ' ' +
+                  (ticket.confirmation?.event === v.reply.id
+                    ? 'Verified support reply'
+                    : roles[v.reply.kind]) +
+                  ' ' +
+                  time(v.reply.at) +
+                  '.'
+                : '')
             )
           }),
         ],

@@ -1,7 +1,10 @@
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, History, RefreshCw, Users } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import type { ReviewData, Source } from '@/shared/review'
 import { reviewPath } from '@/ui/client'
 import { useDesk } from '@/ui/desk'
+import { Dialog, More } from '@/ui/overlay'
+import { Access } from '@/web/access'
 
 export function OriginalPage({ source, compact = false }: { source: Source; compact?: boolean }) {
   const { client } = useDesk()
@@ -20,14 +23,62 @@ export function OriginalPage({ source, compact = false }: { source: Source; comp
   )
 }
 
-export function ContractLinks({ data }: { data: Pick<ReviewData, 'review' | 'source'> }) {
+export function ContractLinks({
+  data,
+  refresh,
+  children,
+}: {
+  data: ReviewData
+  refresh?: () => void
+  children?: ReactNode
+}) {
   const { client } = useDesk()
+  const [sharing, share] = useState(false)
+  const path = reviewPath(data.review.id)
   return (
     <div className="contract-links">
-      <button type="button" onClick={() => client.navigate(reviewPath(data.review.id) + '/source')}>
-        View contract
+      <button
+        className="bare tool"
+        type="button"
+        title="View contract"
+        aria-label="View contract"
+        onClick={() => client.navigate(path + '/source')}
+      >
+        <ArrowUpRight size={19} />
       </button>
-      <OriginalPage source={data.source} compact />
+      {children}
+      <More>
+        {refresh && (
+          <button type="button" onClick={refresh}>
+            <RefreshCw />
+            Refresh results
+          </button>
+        )}
+        <button type="button" onClick={() => client.navigate(path + '/history')}>
+          <History />
+          Review history
+        </button>
+        {data.canEdit && (
+          <button type="button" onClick={() => share(true)}>
+            <Users />
+            {client.local ? 'Manage review' : 'Share review'}
+          </button>
+        )}
+      </More>
+      {sharing && <Share data={data} close={() => share(false)} />}
     </div>
+  )
+}
+export function Share({ data, close }: { data: ReviewData; close: () => void }) {
+  const { client } = useDesk()
+  return (
+    <Dialog title={client.local ? 'Manage review' : 'Share review'} close={close}>
+      <Access
+        archived={!!data.replacedBy}
+        client={client}
+        review={data.review.id}
+        installation={data.installation}
+      />
+    </Dialog>
   )
 }

@@ -1,33 +1,30 @@
-import { Plus, Search } from 'lucide-react'
+import { Bell, BellOff, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
+import { Alerts } from '@/review/monitor'
 import { dateLabel, type Entry } from '@/shared/portfolio'
-import { entryPath, reviewPath } from '@/ui/client'
+import { entryPath } from '@/ui/client'
 import { useDesk } from '@/ui/desk'
 import { obligationName } from '@/ui/format'
 
 function update(row: Entry) {
   if (row.unavailable) return 'Source access lost'
-  if (row.changed) return 'Source changed'
+  if (row.changed) return 'Review updated terms'
   if (row.watch?.issue) return 'Check monitoring'
   if (row.watch) {
-    const notice = row.notices?.find((n) => !n.read)
-    if (notice) return notice.message
-    if (!row.watch.policy.enabled) return 'Terms confirmed'
-    return row.watch.checked
-      ? 'Checked ' +
-          new Date(row.watch.checked).toLocaleDateString('en-GB', {
-            day: 'numeric',
-            month: 'short',
-          })
-      : 'Awaiting first check'
+    const note = row.notices?.find((n) => !n.read)
+    if (note) return note.message
+    if (row.watch.plan)
+      return row.watch.plan.plan.kind === 'lease' ? 'Review payments' : 'Check delivery'
+    if (!row.watch.policy.enabled) return 'Set up monitoring'
+    return row.watch.checked ? 'View performance' : 'Check for requests'
   }
   if (row.decision)
     return {
-      approve: 'Proposal accepted',
-      defer: 'Decision deferred',
-      revise: 'Counteroffer recorded',
+      approve: 'Confirm effective terms',
+      revise: 'Check counteroffer status',
+      defer: 'Revisit decision',
     }[row.decision]
-  return row.latest || row.plan ? 'Decision pending' : 'Review started'
+  return row.latest || row.plan ? 'Compare terms' : 'Continue review'
 }
 const attention = (r: Entry) => r.changed || r.watch?.issue || r.notices?.some((n) => !n.read)
 const groups = [
@@ -39,6 +36,22 @@ const groups = [
 
 export function Home() {
   const { client, items, tabs } = useDesk()
+  const [alerts, show] = useState<Entry>()
+  function follow(row: Entry) {
+    const dest = entryPath(row)
+    if (
+      row.watch &&
+      !row.watch.policy.enabled &&
+      !row.watch.plan &&
+      !row.changed &&
+      !row.watch.issue
+    ) {
+      show(row)
+      return
+    }
+    if (!row.watch && !row.changed) tabs.set(dest, row.decision ? 'Decision' : 'Impact')
+    client.navigate(dest)
+  }
   const [query, write] = useState(tabs.get('query') ?? '')
   const [stage, filter] = useState(Number(tabs.get('stage') ?? 0))
   const grouped = (rows: Entry[]) => {
@@ -77,6 +90,14 @@ export function Home() {
     )
   return (
     <section aria-label="Contract dashboard">
+      {alerts?.watch && (
+        <Alerts
+          title={alerts.title}
+          review={alerts.id}
+          watch={alerts.watch}
+          close={() => show(undefined)}
+        />
+      )}
       <div className="library-tools">
         <div className="stages">
           {groups.map(({ label, test }, i) => (
@@ -90,8 +111,8 @@ export function Home() {
                 filter(i)
               }}
             >
-              <strong>{grouped(items.filter(test)).size}</strong>
               {label}
+              <strong>{grouped(items.filter(test)).size}</strong>
             </button>
           ))}
         </div>
@@ -112,7 +133,7 @@ export function Home() {
       <table className="contracts">
         <thead>
           <tr>
-            {['Contract', 'Status', 'Latest update', 'Renewal', 'Alerts'].map((s) => (
+            {['Contract', 'Status', 'Next step', 'Renewal', 'Alerts'].map((s) => (
               <th key={s}>{s}</th>
             ))}
           </tr>
@@ -129,18 +150,24 @@ export function Home() {
                 >
                   {row.title}
                 </button>
-                <small>
-                  {(all.get(row.link?.agreement ?? row.id)?.length ?? 0) > 1 || row.link
-                    ? obligationName(row)
-                    : 'You'}
-                </small>
+                {((all.get(row.link?.agreement ?? row.id)?.length ?? 0) > 1 || row.link) && (
+                  <small>{obligationName(row)}</small>
+                )}
               </td>
               <td>
                 <span className={'stage' + (row.watch || row.active ? ' active' : '')}>
                   {row.watch || row.active ? 'Active' : 'In review'}
                 </span>
               </td>
-              <td className={attention(row) ? 'attention' : ''}>{update(row)}</td>
+              <td className={attention(row) ? 'attention' : ''}>
+                {row.unavailable ? (
+                  update(row)
+                ) : (
+                  <button type="button" className="tc-link next-step" onClick={() => follow(row)}>
+                    {update(row)}
+                  </button>
+                )}
+              </td>
               <td>{row.watch?.policy.renewal ? dateLabel(row.watch.policy.renewal) : '—'}</td>
               <td>
                 {row.watch ? (
@@ -150,10 +177,10 @@ export function Home() {
                     aria-label={
                       (row.watch.policy.enabled ? 'Manage' : 'Set up') + ' alerts for ' + row.title
                     }
-                    onClick={() => client.navigate(reviewPath(row.id) + '/alerts')}
+                    title={row.watch.policy.enabled ? 'Manage alerts' : 'Set up alerts'}
+                    onClick={() => show(row)}
                   >
-                    {row.watch.policy.enabled ? 'Manage' : 'Set up'}
-                    <span className="mobile"> alerts</span>
+                    {row.watch.policy.enabled ? <Bell size={16} /> : <BellOff size={16} />}
                   </button>
                 ) : (
                   '—'

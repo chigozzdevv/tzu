@@ -1,4 +1,4 @@
-import { ArrowRight, Copy, Minus, Plus } from 'lucide-react'
+import { ArrowRight, Copy, GitCompareArrows, Minus, Plus } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { changeLimit } from '@/engine/optimize'
 import { maximumDeadline } from '@/engine/schedule'
@@ -6,6 +6,7 @@ import type { Run, Snapshot, Terms } from '@/engine/types'
 import type { Inspect } from '@/review/impact'
 import { margin, percent, sameTerms, selectedMonth, time } from '@/review/summary'
 import { useActivity } from '@/ui/activity'
+import { Changes } from '@/ui/changes'
 import { metricName, period, serviceName, wording } from '@/ui/format'
 
 export function RevisedClause({ text, original }: { text: string; original: string }) {
@@ -14,7 +15,7 @@ export function RevisedClause({ text, original }: { text: string; original: stri
   return (
     <div className="clause">
       <div className="tc-row">
-        <h3>Revised clause</h3>
+        <h3>Revised wording</h3>
         <div className="tc-actions">
           <button
             type="button"
@@ -22,11 +23,13 @@ export function RevisedClause({ text, original }: { text: string; original: stri
             aria-expanded={compare}
             onClick={() => toggle(!compare)}
           >
-            {compare ? 'Hide original' : 'Compare'}
+            <GitCompareArrows size={15} />
+            {compare ? 'Hide changes' : 'Compare'}
           </button>
           <button
             type="button"
             className="bare"
+            aria-label="Copy revised wording"
             onClick={() =>
               task(async () => {
                 await navigator.clipboard.writeText(text)
@@ -40,13 +43,7 @@ export function RevisedClause({ text, original }: { text: string; original: stri
           </button>
         </div>
       </div>
-      <p>{text}</p>
-      {compare && (
-        <div className="tc-record">
-          <h3>Proposed clause</h3>
-          <p>{original}</p>
-        </div>
-      )}
+      <p>{compare ? <Changes before={original} after={text} /> : text}</p>
       {error && <p role="alert">{error}</p>}
     </div>
   )

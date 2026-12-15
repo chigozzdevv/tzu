@@ -260,7 +260,6 @@
   border: 0;
   border-radius: 0;
   padding: 18px 0;
-  border-top: 1px solid var(--line);
 }
 .desk .tc-card:first-child {
   border-top: 0;

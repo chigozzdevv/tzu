@@ -30,19 +30,7 @@ export function RequestCheck({ review, client, choose }: Props) {
     task(async () => show(await client.call('probe', { review, key })))
   }
   return (
-    <details
-      className="tc-record"
-      onToggle={(e) => {
-        if (!e.currentTarget.open) {
-          show(undefined)
-          load(undefined)
-        }
-      }}
-    >
-      <summary>Check access to a service request</summary>
-      <p>
-        Inspect a request before collecting evidence. This check saves no comments or author list.
-      </p>
+    <div>
       <form
         className="tc-actions"
         onSubmit={(e) => {
@@ -136,6 +124,6 @@ export function RequestCheck({ review, client, choose }: Props) {
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-    </details>
+    </div>
   )
 }

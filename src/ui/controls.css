@@ -1,0 +1,367 @@
+.desk {
+  --accent: #702457;
+  --hover: #581943;
+  --shade: #f8f8fb;
+}
+.desk .main-bar,
+.desk .body {
+  max-width: 980px;
+}
+.desk .main-bar {
+  margin-bottom: 26px;
+}
+.desk .body:has(.assessment, .monitor, .setup) {
+  max-width: 912px;
+}
+.desk select,
+.desk .report-tools select {
+  padding-right: 40px;
+  background-position:
+    calc(100% - 20px) 52%,
+    calc(100% - 15px) 52%;
+}
+.desk .report-tools select {
+  min-width: 156px;
+}
+.desk .stages button.bare {
+  flex-direction: row;
+  align-items: baseline;
+  font-size: 14px;
+  gap: 7px;
+}
+.desk .stages button.bare strong {
+  font-size: 12px;
+  font-weight: 520;
+  color: inherit;
+}
+.desk .contracts .next-step {
+  font-weight: 490;
+  text-align: left;
+  justify-content: flex-start;
+  line-height: 1.4;
+}
+.desk .contract-links,
+.desk .account-line,
+.desk .link-options {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.desk .account-line {
+  gap: 20px;
+  color: var(--sub);
+  font-size: 13px;
+  margin: -8px 0 30px 50px;
+}
+.desk .page-head .contract-links .bare.tool,
+.desk .sheet-modal .modal-title .bare {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  color: var(--sub);
+  border-radius: 8px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+}
+.desk .more {
+  position: relative;
+}
+.desk .more-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 25;
+  width: max-content;
+  max-width: calc(100vw - 36px);
+  margin: 0;
+  display: grid;
+  gap: 1px;
+  background: white;
+  padding: 5px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  box-shadow:
+    0 8px 28px #25172518,
+    0 1px 3px #2517250a;
+}
+.desk .revision,
+.desk .link-options button,
+.desk .more .more-list button {
+  border: 0;
+  justify-content: flex-start;
+  gap: 11px;
+  color: var(--ink);
+  padding: 10px 12px;
+  min-height: 40px;
+  width: 100%;
+  font-weight: 475;
+  font-size: 14px;
+}
+.desk .page-head .bare.tool:hover,
+.desk .revision:hover,
+.desk .sheet-modal .modal-title .bare:hover {
+  background: var(--shade);
+  color: var(--ink);
+}
+.desk .link-options button:hover,
+.desk .more .more-list button:hover {
+  background: var(--shade);
+}
+.desk .more-list svg,
+.desk .link-options svg {
+  width: 16px;
+  height: 16px;
+  color: var(--sub);
+}
+.desk .sheet-modal {
+  width: min(460px, calc(100% - 32px));
+  max-height: calc(100dvh - 44px);
+  padding: 22px 24px 24px;
+  border: 0;
+  border-radius: 16px;
+  color: var(--ink);
+  box-shadow: 0 8px 48px #18102221;
+}
+.desk .sheet-modal[open] {
+  animation: arrive 0.16s ease-out;
+}
+.desk .sheet-modal::backdrop {
+  background: #1c152333;
+}
+.desk .modal-title {
+  margin-bottom: 12px;
+}
+.desk .modal-title h2 {
+  font-size: 20px;
+}
+.desk .sheet-modal .actions {
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 22px;
+}
+.desk .report-bar .tc-primary,
+.desk .sheet-modal .actions .tc-primary {
+  margin: 0;
+}
+.desk .sheet-modal .obligation,
+.desk .tc-card .tc-record,
+.desk .team,
+.desk .adjust,
+.desk .sheet-modal .tc-record {
+  border: 0;
+}
+.desk .sheet-modal .obligation {
+  padding: 7px 0;
+}
+.desk .sheet-modal fieldset {
+  padding: 0;
+  margin: 10px 0;
+  border: 0;
+}
+.desk .sheet-modal .reminder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 15px;
+}
+.desk .sheet-modal .reminder select {
+  width: auto;
+}
+.desk .sheet-modal .link-options,
+.desk .share-form,
+.desk .share-form .tc-actions {
+  align-items: stretch;
+  flex-direction: column;
+  display: flex;
+  gap: 12px;
+}
+.desk .sheet-modal .revision {
+  justify-content: space-between;
+}
+.desk .report-bar {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.desk .report-bar .tc-actions {
+  gap: 12px;
+}
+.desk .clause {
+  background: var(--shade);
+  padding: 16px 20px 18px;
+  border: 0;
+  border-radius: 12px;
+}
+.desk .clause p {
+  margin-bottom: 0;
+  white-space: pre-wrap;
+}
+.desk del,
+.desk ins {
+  border-radius: 3px;
+  padding: 1px 2px;
+}
+.desk del {
+  background: #fae4e5;
+  color: #922e37;
+}
+.desk ins {
+  background: #dff4e8;
+  color: #176342;
+  text-decoration: none;
+}
+.desk .performance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 20px 0 25px;
+}
+.desk .performance h2 {
+  font-size: clamp(22px, 3cqw, 27px);
+  letter-spacing: -0.04em;
+}
+.desk .performance p {
+  margin: 6px 0 0;
+}
+.desk .performance-table {
+  width: 100%;
+  margin-bottom: 24px;
+}
+.desk .performance-table :is(th, td) {
+  text-align: right;
+}
+.desk .performance-table tr > :first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.desk .performance-table tr > :last-child {
+  padding-right: 0;
+}
+.desk .performance-table tbody th {
+  font-weight: 550;
+  color: var(--ink);
+}
+.desk .performance-table .tc-link {
+  min-height: 30px;
+}
+.desk .chosen-term {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 0 0 0 14px;
+  border-left: 2px solid var(--accent);
+  margin-block: 20px;
+}
+.desk .chosen-term p {
+  margin: 0;
+}
+.desk .setup {
+  max-width: 690px;
+  margin-inline: auto;
+}
+.desk .setup .adjust,
+.desk .manual-start {
+  margin: 15px 0;
+  padding: 0;
+}
+.desk .setup .team {
+  padding: 6px 0;
+}
+.desk .setup .team h3 {
+  font-size: 14px;
+}
+.desk .manual-start summary,
+.desk .setup summary,
+.desk .work-week summary {
+  cursor: pointer;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 530;
+  padding-block: 5px;
+}
+.desk .work-week {
+  grid-column: 1 / -1;
+}
+.desk .work-week label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.desk .work-week input[type="checkbox"] {
+  width: 16px;
+}
+.desk .rail > div {
+  display: flex;
+  gap: 16px;
+}
+.desk .rail button[aria-pressed="true"] {
+  border-radius: 0;
+  color: var(--accent);
+  border-bottom: 2px solid;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@container (max-width: 600px) {
+  .desk .stages button.bare {
+    font-size: clamp(11px, 3cqw, 13px);
+    white-space: normal;
+    flex-direction: column-reverse;
+    gap: 2px;
+  }
+  .desk .account-line {
+    margin-left: 0;
+    gap: 12px;
+  }
+  .desk .report-bar > .tc-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .desk .report-bar > .tc-actions:last-child button {
+    flex: 1;
+  }
+  .desk .page-head {
+    gap: 6px;
+  }
+  .desk .page-head .contract-links {
+    gap: 0;
+  }
+  .desk .clause {
+    padding: 12px;
+  }
+  .desk .performance-table :is(th, td) {
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+  .desk .sheet-modal {
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desk .sheet-modal[open] {
+    animation: none;
+  }
+}
+
+.desk .source-changes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.desk .audit-event {
+  padding: 8px 0;
+  gap: 8px;
+  flex-wrap: wrap;
+}

@@ -139,7 +139,7 @@ test('trace a quoted commitment through nine service types into missed deadlines
   await expect(app.getByLabel('Service project key')).toHaveValue('HELP')
   await app.getByLabel('Customer scope').selectOption('project')
   await expect(app.getByLabel('Customer name')).toHaveValue('Juniper')
-  await app.getByText('Find recent authors').click()
+  await app.getByText('Choose responders').click()
   await expect(app.getByLabel('Auto · App')).toBeDisabled()
   await app.getByLabel('Support agent').check()
   await app.getByText('Preview matching requests').click()

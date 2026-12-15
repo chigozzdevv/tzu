@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
-import type { ReviewData, Source } from '@/shared/review'
+import { type ReactNode, useState } from 'react'
+import type { AuditEvent, ReviewData, Source } from '@/shared/review'
+import { useActivity } from '@/ui/activity'
 import { reviewPath } from '@/ui/client'
 import { useDesk } from '@/ui/desk'
 
@@ -93,6 +94,35 @@ export function ReviewHistory({
           </button>
         </HistoryItem>
       ))}
+      {data.canEdit && !client.local && <Activity review={review.id} />}
     </section>
+  )
+}
+
+function Activity({ review }: { review: string }) {
+  const { client } = useDesk()
+  const { task, busy, error } = useActivity()
+  const [rows, set] = useState<AuditEvent[]>()
+  return (
+    <details
+      className="adjust"
+      onToggle={(e) => {
+        if (e.currentTarget.open) task(async () => set(await client.call('audit', { review })))
+      }}
+    >
+      <summary>Activity log</summary>
+      {error && <p role="alert">{error}</p>}
+      {rows?.map((row) => (
+        <div className="tc-row audit-event" key={row.id}>
+          <span>
+            {row.action}
+            {row.revision ? ' · ' + row.revision : ''}
+          </span>
+          <small>Owner · {date.format(row.at)}</small>
+        </div>
+      ))}
+      {busy && <small role="status">Loading activity…</small>}
+      {rows && !rows.length && <small>No recorded activity.</small>}
+    </details>
   )
 }

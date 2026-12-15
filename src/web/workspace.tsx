@@ -15,7 +15,7 @@ export function Screen({ path, client }: { path: string; client: Client }) {
   if (path === '/new') return <Intake />
   if (path === '/inbox') return <Inbox />
   const ids =
-    /^\/reviews\/([a-f0-9-]+)(?:\/runs\/([a-f0-9-]+)(?:\/reports\/([a-f0-9-]+))?|\/(active|alerts|schedule|source))?\/?$/.exec(
+    /^\/reviews\/([a-f0-9-]+)(?:\/runs\/([a-f0-9-]+)(?:\/reports\/([a-f0-9-]+))?|\/(active|alerts|schedule|source|history))?\/?$/.exec(
       path,
     )
   if (ids?.[1])

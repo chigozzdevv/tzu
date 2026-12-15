@@ -12,6 +12,7 @@ import '@/review/offer.css'
 import '@/review/decision.css'
 import '@/review/records.css'
 import '@/review/evidence.css'
+import '@/ui/controls.css'
 
 const root = document.getElementById('root')
 if (root) createRoot(root).render(<Workspace />)

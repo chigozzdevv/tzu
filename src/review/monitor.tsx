@@ -1,7 +1,19 @@
+import {
+  ArrowRight,
+  Bell,
+  BellOff,
+  ClipboardCheck,
+  FilePenLine,
+  FileText,
+  History,
+  RefreshCw,
+  Users,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { todayAt } from '@/monitor/rules'
 import { Actuals } from '@/review/actuals'
 import { Switch } from '@/review/decision'
+import type { Group } from '@/review/evidence'
 import { Evidence } from '@/review/evidence'
 import { LinkedTerms } from '@/review/links'
 import { ReviewNote } from '@/review/review-note'
@@ -10,9 +22,11 @@ import { dateLabel, type EventKind, type LiveResult, money, type Watch } from '@
 import type { ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { reviewPath } from '@/ui/client'
-import { ContractLinks } from '@/ui/contract-links'
+import { Share } from '@/ui/contract-links'
 import { Heading, useDesk } from '@/ui/desk'
 import { clockName, goal, hour, metricName, period, serviceName, timestamp } from '@/ui/format'
+import { Dialog, More } from '@/ui/overlay'
+import { Spinner } from '@/ui/spinner'
 
 const rules: Record<EventKind, string> = {
   breach: 'Missed monthly target',
@@ -23,8 +37,29 @@ const rules: Record<EventKind, string> = {
   due: 'Milestones and notice dates',
   renewal: 'Renewal approaching',
 }
-export function Alerts({ title, review, watch }: { title: string; review: string; watch: Watch }) {
+export function Alerts({
+  title,
+  review,
+  watch,
+  close,
+}: {
+  title: string
+  review: string
+  watch: Watch
+  close?: () => void
+}) {
   const { client, back, reload } = useDesk()
+  const exit = close ?? back
+  const labels = {
+    ...rules,
+    ...(watch.terms
+      ? {
+          risk: goal(watch.terms.target) + ' monthly target at risk',
+          breach: 'Month ends below ' + goal(watch.terms.target),
+          miss: '3 late ' + (watch.terms.metric ? 'resolutions' : 'replies') + ' in 7 days',
+        }
+      : { due: watch.plan?.plan.kind === 'lease' ? 'Notice dates' : 'Delivery milestones' }),
+  }
   const [policy, set] = useState(watch.policy)
   const { busy, task, error } = useActivity()
   const available: EventKind[] = watch.terms
@@ -34,21 +69,20 @@ export function Alerts({ title, review, watch }: { title: string; review: string
       : ['due']
   if (policy.renewal) available.push('renewal')
   return (
-    <>
-      <Heading title={title} status="Active" />
-      <h2>Alerts</h2>
+    <Dialog title="Alerts" close={exit}>
+      <p>{title}</p>
       <form
         onSubmit={(e) => {
           e.preventDefault()
           task(async () => {
             await client.call('alerts', { review, watch: watch.id, policy })
             reload()
-            back()
+            exit()
           })
         }}
       >
         <Switch
-          label="Enable alerts"
+          label="Hourly checks and inbox alerts"
           checked={policy.enabled}
           onChange={(enabled) =>
             set({ ...policy, enabled, rules: policy.rules.length ? policy.rules : available })
@@ -70,10 +104,12 @@ export function Alerts({ title, review, watch }: { title: string; review: string
                     })
                   }
                 />
-                {rules[key]}
+                {labels[key]}
               </label>
             ))}
-            {available.some((k) => ['renewal', 'payment', 'due'].includes(k)) && (
+            {available.some(
+              (k) => policy.rules.includes(k) && ['renewal', 'payment', 'due'].includes(k),
+            ) && (
               <label className="reminder">
                 Remind me
                 <select
@@ -88,12 +124,11 @@ export function Alerts({ title, review, watch }: { title: string; review: string
                 </select>
               </label>
             )}
-            <small>New alerts appear in your Tzu inbox.</small>
           </fieldset>
         )}
         {error && <p role="alert">{error}</p>}
         <div className="actions">
-          <button type="button" className="tc-link" onClick={back}>
+          <button type="button" className="tc-link" onClick={exit}>
             Cancel
           </button>
           <button
@@ -105,7 +140,7 @@ export function Alerts({ title, review, watch }: { title: string; review: string
           </button>
         </div>
       </form>
-    </>
+    </Dialog>
   )
 }
 export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
@@ -136,8 +171,14 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
       window.clearTimeout(stop)
     }
   }, [checked, queued, reload, setNote])
-  const [detail, expand] = useState(false)
-  const latest = live?.result.monthly.at(-1)
+  const [detail, expand] = useState<{ service?: string; group: Group }>()
+  const [popup, setPopup] = useState<'alerts' | 'share' | 'links'>()
+  const [selected, pick] = useState('')
+
+  const latest =
+    live?.result.monthly.find((m) => m.month === selected) ??
+    live?.result.monthly.filter((m) => m.covered || m.scope || m.excluded).at(-1) ??
+    live?.result.monthly.at(-1)
   const next = live?.forecast?.next
   const previous = live?.forecast?.previous
   const plan = watch.plan?.plan
@@ -176,9 +217,9 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
     limits.every((l) => /^\d+$/.test(l.service) && l.minutes === limits[0]?.minutes) &&
     !live?.snapshot.tickets.length
   const run = watch.run && data.runs.includes(watch.run) ? watch.run : undefined
-  function decision() {
+  function decision(tab = 'Decision') {
     const dest = run ? reviewPath(id, run) : reviewPath(id) + '/schedule'
-    tabs.set(dest, 'Decision')
+    tabs.set(dest, tab)
     client.navigate(dest)
   }
   function nextDue(first: string, months: number) {
@@ -190,13 +231,132 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
     }
     return 'Term ended'
   }
+  function check() {
+    task(async () => {
+      await client.call('refresh', { review: id })
+      queue({ after: checked ?? 0 })
+      setNote('Check queued.')
+    })
+  }
+  const url = reviewPath(id)
+  const gap = latest && (latest.unknown || latest.scope || live?.snapshot.gaps.length)
+  const label = latest?.missed
+    ? 'View ' +
+      latest.missed +
+      ' late ' +
+      (watch.terms?.metric
+        ? latest.missed === 1
+          ? 'resolution'
+          : 'resolutions'
+        : latest.missed === 1
+          ? 'reply'
+          : 'replies')
+    : 'View requests'
+  if (detail && live && latest)
+    return (
+      <>
+        <Heading title={data.source.title} status="Active" onBack={() => expand(undefined)} />
+        <Evidence
+          key={JSON.stringify(detail)}
+          run={live.result}
+          verify={
+            data.canEdit && watch.policy.enabled && !client.local
+              ? {
+                  review: id,
+                  queued: () => {
+                    expand(undefined)
+                    queue({ after: checked ?? 0 })
+                    setNote('Check queued.')
+                  },
+                }
+              : undefined
+          }
+          snapshot={live.snapshot}
+          month={latest.month}
+          service={detail.service}
+          initial={detail.group}
+          context={period(latest.month)}
+        />
+        <div className="actions">
+          <button type="button" onClick={() => expand(undefined)}>
+            Back to monitoring
+          </button>
+        </div>
+      </>
+    )
   return (
-    <>
+    <section className="monitor">
       <Heading title={data.source.title} status="Active">
-        <button type="button" onClick={() => client.navigate(reviewPath(id) + '/alerts')}>
-          Alerts
-        </button>
+        <div className="contract-links">
+          <button
+            type="button"
+            className="bare tool"
+            aria-label="Alerts"
+            title="Alerts"
+            onClick={() => setPopup('alerts')}
+          >
+            {watch.policy.enabled ? <Bell size={18} /> : <BellOff size={18} />}
+          </button>
+          <More>
+            <button type="button" onClick={() => client.navigate(url + '/source')}>
+              <FileText />
+              View contract
+            </button>
+            {(run || plan) && (
+              <button type="button" onClick={() => decision()}>
+                <ClipboardCheck />
+                View decision
+              </button>
+            )}
+            {watch.policy.enabled && !client.local && (
+              <button
+                type="button"
+                disabled={busy || (!!queued && !queued.waiting)}
+                onClick={check}
+              >
+                <RefreshCw />
+                Check now
+              </button>
+            )}
+            {data.canEdit && !client.local && (
+              <button type="button" onClick={() => setPopup('links')}>
+                <FilePenLine />
+                Manage obligations
+              </button>
+            )}
+            <button type="button" onClick={() => client.navigate(url + '/history')}>
+              <History />
+              Review history
+            </button>
+            {data.canEdit && (
+              <button type="button" onClick={() => setPopup('share')}>
+                <Users />
+                {client.local ? 'Manage review' : 'Share review'}
+              </button>
+            )}
+          </More>
+        </div>
       </Heading>
+      {popup === 'alerts' && (
+        <Alerts
+          title={data.source.title}
+          review={id}
+          watch={watch}
+          close={() => setPopup(undefined)}
+        />
+      )}
+      {popup === 'share' && <Share data={data} close={() => setPopup(undefined)} />}
+      {popup === 'links' && (
+        <Dialog title="Manage obligations" close={() => setPopup(undefined)}>
+          <div className="link-options">
+            <LinkedTerms options data={data} />
+          </div>
+        </Dialog>
+      )}
+      <div className="account-line">
+        {data.canEdit && <span>Owner · You</span>}
+        {watch.policy.renewal && <span>Renews {dateLabel(watch.policy.renewal)}</span>}
+      </div>
       {status?.late && (
         <p role="alert">
           The hourly check is overdue. A manual check only refreshes these results.
@@ -208,61 +368,108 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           results.
         </p>
       )}
-      {watch.terms && verifiedEmpty ? (
-        <div className="monitor-lead">
-          <h2>No matching requests</h2>
-          <p>
-            {verifiedEmpty.snapshot.from === verifiedEmpty.snapshot.through
-              ? period(verifiedEmpty.snapshot.through)
-              : period(verifiedEmpty.snapshot.from) +
-                ' – ' +
-                period(verifiedEmpty.snapshot.through)}{' '}
-            · Monitoring began {dateLabel(todayAt(watch.started, watch.zone).toString())}
-          </p>
-        </div>
-      ) : watch.terms && latest ? (
-        <div className="monitor-lead">
-          <h2>
-            {latest.unknown || latest.scope || live?.snapshot.gaps.length
-              ? 'Incomplete evidence'
-              : latest.passed === false
-                ? 'Below target'
-                : latest.passed
-                  ? 'Target met'
-                  : latest.open
-                    ? 'Month in progress'
-                    : latest.provisional
-                      ? 'Incomplete evidence'
-                      : 'No covered requests'}
-          </h2>
-          <p>
-            {period(latest.month)} ·{' '}
-            {latest.rate === null ? 'No measured rate' : percent(latest.rate) + ' on time'} ·{' '}
-            {goal(watch.terms.target)} target
-          </p>
-          <ReviewNote text={live?.investigation} />
-        </div>
-      ) : (
-        <h2>Obligations</h2>
-      )}
-      {watch.terms && (
-        <div className="obligation">
-          <div>
-            <strong>{metricName(watch.terms)}</strong>
-            <small>
-              {summarized
-                ? limits.length + ' request types · ' + time(limits[0]?.minutes)
-                : watch.terms.limits
-                    .map(
-                      (l) => serviceName(l.service, live?.snapshot) + ' ' + time(l.minutes, true),
-                    )
-                    .join(' · ')}
-            </small>
+      {watch.terms &&
+        (pending ? (
+          <Spinner />
+        ) : (
+          <>
+            <div className="performance">
+              <div>
+                <h2>
+                  {problem ||
+                    (!watch.policy.enabled
+                      ? 'Monitoring is off'
+                      : verifiedEmpty
+                        ? 'No matching requests'
+                        : !latest
+                          ? checked
+                            ? 'No current results'
+                            : 'Waiting for the first check'
+                          : gap
+                            ? 'Incomplete evidence'
+                            : latest.rate === null
+                              ? latest.pending
+                                ? 'Waiting for replies'
+                                : 'No covered requests'
+                              : percent(latest.rate) + ' on time')}
+                </h2>
+                {live && latest && !verifiedEmpty ? (
+                  <p>
+                    {live.result.monthly.length > 1 ? (
+                      <select
+                        aria-label="Performance month"
+                        value={latest.month}
+                        onChange={(e) => pick(e.target.value)}
+                      >
+                        {live.result.monthly.map((m) => (
+                          <option key={m.month} value={m.month}>
+                            {period(m.month)}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      period(latest.month)
+                    )}{' '}
+                    ·{' '}
+                    {gap
+                      ? latest.unknown + latest.scope + ' unverified'
+                      : latest.provisional
+                        ? 'Provisional'
+                        : latest.passed === null
+                          ? 'No measured rate'
+                          : latest.passed
+                            ? latest.met * 10000 === watch.terms.target * latest.covered
+                              ? 'Met the'
+                              : 'Above the'
+                            : 'Below the'}{' '}
+                    {gap || latest.provisional || latest.passed === null ? '· ' : ''}
+                    {goal(watch.terms.target)} target
+                  </p>
+                ) : (
+                  <p>
+                    {metricName(watch.terms)} ·{' '}
+                    {summarized
+                      ? limits.length + ' request types · ' + time(limits[0]?.minutes)
+                      : limits
+                          .map(
+                            (l) =>
+                              serviceName(l.service, live?.snapshot) + ' ' + time(l.minutes, true),
+                          )
+                          .join(' · ')}{' '}
+                    · {goal(watch.terms.target)} monthly
+                  </p>
+                )}
+              </div>
+              {!watch.policy.enabled ? (
+                <button type="button" className="tc-primary" onClick={() => setPopup('alerts')}>
+                  Enable alerts
+                </button>
+              ) : (
+                !!live?.snapshot.tickets.length && (
+                  <button
+                    type="button"
+                    className="tc-primary"
+                    onClick={() =>
+                      expand({ group: gap ? 'unknown' : latest?.missed ? 'missed' : 'all' })
+                    }
+                  >
+                    {gap ? 'Review requests' : label}
+                    <ArrowRight size={15} />
+                  </button>
+                )
+              )}
+            </div>
+            {live && latest && !verifiedEmpty && (
+              <Performance
+                live={live}
+                month={latest.month}
+                open={(service) => expand({ service, group: 'missed' })}
+              />
+            )}
             {watch.terms.calendar && <small>{clockName(watch.terms)}</small>}
-          </div>
-          <b>{goal(watch.terms.target)} monthly</b>
-        </div>
-      )}
+            <ReviewNote text={live?.investigation} />
+          </>
+        ))}
       {watch.allocation && (
         <div className="obligation">
           <span>
@@ -277,21 +484,6 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           </b>
         </div>
       )}
-      {!verifiedEmpty &&
-        live?.result.monthly.map((m) => (
-          <div key={m.month} className="obligation">
-            <span>
-              <strong>{period(m.month)}</strong>
-              <small>
-                {m.covered} covered · {m.missed} missed{m.provisional ? ' · Provisional' : ''}
-              </small>
-            </span>
-            <b>
-              {percent(m.rate)}
-              {m.rate === null ? '' : ' on time'}
-            </b>
-          </div>
-        ))}
       {previous && (
         <div className="obligation">
           <span>
@@ -340,30 +532,6 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
       {live?.forecast?.problem && (
         <small>Forecast paused · {live.forecast.problem.replace(/20\d\d-\d\d/g, period)}</small>
       )}
-      {!!live?.snapshot.tickets.length && (
-        <>
-          <button type="button" className="tc-link" onClick={() => expand(!detail)}>
-            {detail
-              ? 'Hide requests'
-              : live.result.rows.some((r) => r.status === 'missed')
-                ? 'View missed deadlines'
-                : 'View requests'}
-          </button>
-          {detail && <Evidence run={live.result} snapshot={live.snapshot} initial="missed" />}
-        </>
-      )}
-      {watch.terms && !live && (
-        <p>
-          {pending
-            ? 'Checking requests…'
-            : problem ||
-              (!watch.policy.enabled
-                ? 'Monitoring is off.'
-                : !checked
-                  ? 'Awaiting the first check.'
-                  : 'No current results. Run another check.')}
-        </p>
-      )}
       {data.canEdit && !client.local && (watch.plan || watch.terms?.staffing) && (
         <Actuals key={watch.id} review={id} watch={watch} />
       )}
@@ -372,7 +540,9 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           <div className="obligation">
             <span>
               <strong>{plan.kind === 'lease' ? 'Monthly payment' : 'Delivery'}</strong>
-              <small>{money(price.amount + price.charge, plan.currency)}</small>
+              {plan.kind === 'lease' && (
+                <small>{money(price.amount + price.charge, plan.currency)}</small>
+              )}
             </span>
             <b>{nextDue(price.due, plan.months)}</b>
           </div>
@@ -384,50 +554,92 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           ))}
         </>
       )}
-      {watch.policy.renewal && (
-        <div className="obligation">
-          <strong>Renewal</strong>
-          <b>{dateLabel(watch.policy.renewal)}</b>
-        </div>
-      )}
       <LinkedTerms data={data} />
-      {watch.policy.enabled && checked && (
-        <p>
-          {status?.origin === 'scheduled'
-            ? 'Hourly check'
-            : status?.origin === 'manual'
-              ? 'Manual check'
-              : 'Last checked'}{' '}
-          {timestamp(checked, watch.zone)}
-          {status?.origin === 'manual' && status.scheduled && (
-            <small>Last hourly check {timestamp(status.scheduled, watch.zone)}</small>
-          )}
-        </p>
-      )}
       {(error || note) && <p role="status">{error || note}</p>}
       <div className="actions">
+        <small>
+          {!watch.policy.enabled
+            ? 'Hourly checks off'
+            : checked
+              ? (watch.origin === 'manual' ? 'Manual check · ' : 'Last checked ') +
+                timestamp(checked, watch.zone)
+              : 'First check pending'}
+        </small>
         {(run || plan) && (
-          <button type="button" className="tc-link" onClick={decision}>
-            View decision
-          </button>
-        )}
-        <ContractLinks data={data} />
-        {watch.policy.enabled && !client.local && (
-          <button
-            type="button"
-            disabled={busy || (!!queued && !queued.waiting)}
-            onClick={() =>
-              task(async () => {
-                await client.call('refresh', { review: id })
-                queue({ after: checked ?? 0 })
-                setNote('Check queued.')
-              })
-            }
-          >
-            Check now
+          <button type="button" className="tc-link" onClick={() => decision('Report')}>
+            View report
+            <ArrowRight size={15} />
           </button>
         )}
       </div>
-    </>
+    </section>
+  )
+}
+function Performance({
+  live,
+  month,
+  open,
+}: {
+  live: LiveResult
+  month: string
+  open: (service: string) => void
+}) {
+  const { result, snapshot } = live
+  const ids = new Map(snapshot.tickets.map((t) => [t.id, t.service]))
+  const data = new Map<string, { total: number; met: number; late: number; unverified: number }>()
+  for (const row of result.rows) {
+    const service = ids.get(row.id)
+    if (row.month !== month || !service) continue
+    const item = data.get(service) ?? { total: 0, met: 0, late: 0, unverified: 0 }
+    item.total++
+    if (row.status === 'met') item.met++
+    if (row.status === 'missed') item.late++
+    if (['pending', 'scope', 'unknown'].includes(row.status)) item.unverified++
+    data.set(service, item)
+  }
+  return (
+    <table className="performance-table" aria-label={period(month) + ' performance'}>
+      <thead>
+        <tr>
+          <th>{metricName(result.terms)}</th>
+          <th>Deadline</th>
+          <th>On time</th>
+          <th>Late</th>
+        </tr>
+      </thead>
+      <tbody>
+        {result.terms.limits.map((l) => {
+          const item = data.get(l.service)
+          const name = serviceName(l.service, snapshot)
+          if (!item) return null
+          return (
+            <tr key={l.service}>
+              <th scope="row">
+                {name}
+                {!!item.unverified && <small>{item.unverified} unresolved</small>}
+              </th>
+              <td>{l.minutes ? time(l.minutes) : 'Excluded'}</td>
+              <td>{l.minutes ? item.met + ' of ' + (item.met + item.late) : '—'}</td>
+              <td>
+                {!l.minutes ? (
+                  '—'
+                ) : item.late ? (
+                  <button
+                    type="button"
+                    className="tc-link"
+                    aria-label={'View ' + item.late + ' late ' + name + ' requests'}
+                    onClick={() => open(l.service)}
+                  >
+                    {item.late}
+                  </button>
+                ) : (
+                  '0'
+                )}
+              </td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
   )
 }

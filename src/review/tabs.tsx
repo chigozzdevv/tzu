@@ -21,6 +21,8 @@ export function useTabs(initial?: Tab) {
 export function Tabs({
   data,
   subtitle,
+  refresh,
+  tools,
   active,
   tab,
   go,
@@ -28,13 +30,17 @@ export function Tabs({
 }: {
   data: ReviewData
   subtitle: string
+  refresh?: () => void
+  tools?: ReactNode
   active: boolean
   children: ReactNode
 } & ReturnType<typeof useTabs>) {
   return (
     <section className="assessment">
       <Heading title={data.source.title} status={active ? 'Original review' : 'In review'}>
-        <ContractLinks data={data} />
+        <ContractLinks data={data} refresh={refresh}>
+          {tools}
+        </ContractLinks>
       </Heading>
       <div className="rail">
         <div role="tablist" aria-label="Contract review">
@@ -64,10 +70,12 @@ export function Tabs({
             </button>
           ))}
         </div>
-        <small>
-          <CalendarDays size={14} />
-          {subtitle}
-        </small>
+        {tab !== 'Decision' && tab !== 'Report' && (
+          <small>
+            <CalendarDays size={14} />
+            {subtitle}
+          </small>
+        )}
       </div>
       <div
         role="tabpanel"

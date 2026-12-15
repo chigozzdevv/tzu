@@ -7,13 +7,13 @@ import { Service } from '@/review/service'
 import type { Obligation } from '@/shared/insights'
 import type { Effective, ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
+import { Changes } from '@/ui/changes'
 import { type Client, collectResult, reviewPath } from '@/ui/client'
-import { OriginalPage } from '@/ui/contract-links'
+import { ContractLinks, OriginalPage } from '@/ui/contract-links'
 import { Heading, useDesk } from '@/ui/desk'
 import { wording } from '@/ui/format'
 import { Spinner } from '@/ui/spinner'
 import type { Session } from '@/ui/types'
-import { Access } from '@/web/access'
 import { ContractText, ReviewHistory } from '@/web/contract'
 import { ScopeForm } from '@/web/scope'
 
@@ -85,6 +85,15 @@ export function Review({ client, review, run, report, mode }: Props) {
     return (
       <div>
         <p role="alert">{blocked}</p>
+        {run && (
+          <button
+            type="button"
+            className="tc-primary"
+            onClick={() => client.navigate(reviewPath(review))}
+          >
+            Reopen contract
+          </button>
+        )}
         <button type="button" onClick={() => client.navigate('/')}>
           Dashboard
         </button>
@@ -118,6 +127,43 @@ export function Review({ client, review, run, report, mode }: Props) {
     if (watch && mode === 'alerts')
       return <Alerts title={source.title} review={review} watch={watch} />
   }
+  if (!changed && overview && (mode === 'history' || mode === 'source'))
+    return (
+      <>
+        <Heading title={source.title}>
+          <OriginalPage source={source} />
+        </Heading>
+        <div className="rail">
+          <div>
+            {(['source', 'history'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                className="bare"
+                aria-pressed={mode === k}
+                onClick={() => client.navigate(reviewPath(review) + '/' + k)}
+              >
+                {k === 'source' ? 'Contract' : 'History'}
+              </button>
+            ))}
+          </div>
+        </div>
+        {mode === 'history' ? (
+          <ReviewHistory
+            data={data}
+            busy={busy}
+            reuse={
+              canEdit && data.jira
+                ? (id) => task(async () => refresh(await collectResult(client, review, id)))
+                : undefined
+            }
+          />
+        ) : (
+          <ContractText source={source} expanded />
+        )}
+        {error && <p role="alert">{error}</p>}
+      </>
+    )
   return (
     <div>
       <Heading
@@ -134,7 +180,7 @@ export function Review({ client, review, run, report, mode }: Props) {
                   : 'In review'
         }
       >
-        <OriginalPage source={source} />
+        {changed ? <OriginalPage source={source} /> : <ContractLinks data={data} />}
       </Heading>
       {data.replacedBy && (
         <button
@@ -156,16 +202,34 @@ export function Review({ client, review, run, report, mode }: Props) {
       {changed ? (
         <section>
           <p>The published page changed. Previous results are locked.</p>
+          {data.previous ? (
+            <details open className="passages">
+              <summary>Wording changes</summary>
+              <article className="source-changes">
+                <Changes
+                  before={data.previous.passages.map((p) => p.text).join('\n\n')}
+                  after={source.passages.map((p) => p.text).join('\n\n')}
+                />
+              </article>
+            </details>
+          ) : (
+            canEdit && (
+              <p>
+                The earlier wording could not be verified. Check the published page in Confluence.
+              </p>
+            )
+          )}
           {data.activeSource && <LinkedTerms data={data} />}
-          {canEdit && !data.activeSource && !source.kind && (
+          {canEdit && !data.activeSource && (
             <button
               type="button"
               className="tc-primary"
               disabled={busy}
               onClick={() =>
                 task(async () => {
-                  const saved = await client.call('create', {
-                    page: source.id,
+                  const saved = await client.call('updatedPage', {
+                    review,
+                    digest: source.digest,
                     version: source.version,
                   })
                   client.navigate(reviewPath(saved.review))
@@ -174,9 +238,6 @@ export function Review({ client, review, run, report, mode }: Props) {
             >
               Review updated page
             </button>
-          )}
-          {source.kind && !data.activeSource && (
-            <p>Start a new review with the updated page and your attached terms.</p>
           )}
         </section>
       ) : (
@@ -192,7 +253,7 @@ export function Review({ client, review, run, report, mode }: Props) {
               }}
             />
           )}
-          {overview && (
+          {overview && !data.ai && (
             <ContractText
               source={source}
               expanded={
@@ -200,7 +261,7 @@ export function Review({ client, review, run, report, mode }: Props) {
               }
             />
           )}
-          {overview && hasResults && (
+          {overview && hasResults && !data.ai && (
             <ReviewHistory
               data={data}
               busy={busy}
@@ -219,32 +280,35 @@ export function Review({ client, review, run, report, mode }: Props) {
             overview &&
             (data.jira || !data.plan) &&
             (!data.ai || mode || reading.page) && (
-              <section className={hasResults ? 'tc-card new-analysis' : 'start-review'}>
-                {hasResults && <h2>New analysis</h2>}
-                <div className="tc-actions">
-                  {data.jira && (
-                    <button
-                      type="button"
-                      className={hasResults ? '' : 'tc-primary'}
-                      onClick={() => {
-                        choose(undefined)
-                        configure(true)
-                      }}
-                    >
-                      {hasResults ? 'Service levels' : 'Test service levels'}
-                    </button>
-                  )}
-                  {!data.plan && (
-                    <button
-                      type="button"
-                      className={data.jira || hasResults ? '' : 'tc-primary'}
-                      onClick={() => client.navigate(reviewPath(review) + '/schedule')}
-                    >
-                      {hasResults ? 'Payments or delivery' : 'Review payments or delivery'}
-                    </button>
-                  )}
-                </div>
-              </section>
+              <details className="manual-start" open={!reading.page?.reading?.terms.length}>
+                <summary>Review other terms</summary>
+                <section className={hasResults ? 'tc-card new-analysis' : 'start-review'}>
+                  {hasResults && <h2>New analysis</h2>}
+                  <div className="tc-actions">
+                    {data.jira && (
+                      <button
+                        type="button"
+                        className={hasResults ? '' : 'tc-primary'}
+                        onClick={() => {
+                          choose(undefined)
+                          configure(true)
+                        }}
+                      >
+                        {hasResults ? 'Service levels' : 'Test service levels'}
+                      </button>
+                    )}
+                    {!data.plan && (
+                      <button
+                        type="button"
+                        className={data.jira || hasResults ? '' : 'tc-primary'}
+                        onClick={() => client.navigate(reviewPath(review) + '/schedule')}
+                      >
+                        {hasResults ? 'Payments or delivery' : 'Review payments or delivery'}
+                      </button>
+                    )}
+                  </div>
+                </section>
+              </details>
             )}
           {watch && (
             <button
@@ -326,14 +390,6 @@ export function Review({ client, review, run, report, mode }: Props) {
         </section>
       )}
       {error && <p role="alert">{error}</p>}
-      {(canEdit || data.replacedBy) && overview && (
-        <Access
-          archived={!!data.replacedBy}
-          client={client}
-          review={review}
-          installation={data.installation}
-        />
-      )}
     </div>
   )
 }

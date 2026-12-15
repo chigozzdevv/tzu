@@ -6,6 +6,7 @@ import type { Output } from '@/shared/invoke'
 import type { Configuration, Effective, Progress, ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import type { Client } from '@/ui/client'
+import { Dialog } from '@/ui/overlay'
 import type { Session } from '@/ui/types'
 import { RequestCheck } from '@/web/request-check'
 import { Rules } from '@/web/rules'
@@ -51,6 +52,9 @@ export function ScopeForm({
     source,
     review: { id: review },
   } = data
+  const [dates, setDates] = useState('')
+  const [checking, inspect] = useState(false)
+  const [choosing, changePassage] = useState(false)
   const [edited, remember] = useState<Configuration>()
   const prev = edited ?? prior?.analysis.settings
   const asOf = forecast && !edited && prev ? monthAt(Date.now(), prev.scope.zone) : undefined
@@ -78,6 +82,13 @@ export function ScopeForm({
   const { busy, task, error } = useActivity()
   const stop = useRef(false)
   const formRef = useRef<HTMLFormElement>(null)
+  function refreshDates() {
+    if (!formRef.current) return
+    const form = new FormData(formRef.current)
+    const from = String(form.get('from') || ''),
+      through = String(form.get('through') || '')
+    setDates(from === through ? from : from + ' – ' + through)
+  }
   function selectRequest(item: Output<'probe'>) {
     const field = (name: string) => {
       const input = formRef.current?.elements.namedItem(name)
@@ -96,6 +107,7 @@ export function ScopeForm({
     field('single').closest('details')?.setAttribute('open', '')
     field('from').value = month
     field('through').value = month
+    setDates(month)
   }
   useEffect(
     () => () => {
@@ -204,10 +216,8 @@ export function ScopeForm({
       />
     )
   return (
-    <section className="tc-card">
-      <h2>
-        {rule ? 'Refresh against effective terms' : prior ? 'Review again' : 'Match Jira requests'}
-      </h2>
+    <section className="tc-card setup">
+      <h2>{rule || prior ? 'Refresh results' : 'Choose Jira requests'}</h2>
 
       {(busy || cursor) && (
         <div className="tc-record">
@@ -245,8 +255,17 @@ export function ScopeForm({
           )}
         </div>
       )}
-      {!rule && !cursor && !busy && (
-        <RequestCheck review={review} client={client} choose={selectRequest} />
+      {!rule && !cursor && !busy && checking && (
+        <Dialog title="Check a Jira request" close={() => inspect(false)}>
+          <RequestCheck
+            review={review}
+            client={client}
+            choose={(item) => {
+              selectRequest(item)
+              inspect(false)
+            }}
+          />
+        </Dialog>
       )}
       <form
         ref={formRef}
@@ -256,24 +275,35 @@ export function ScopeForm({
           submit(e.currentTarget)
         }}
       >
-        <label>
-          Confirmed source
-          <select
-            disabled={!!rule}
-            value={passage}
-            onChange={(e) => select(e.target.value)}
-            required
-          >
-            <option value="">Select a passage or choose manual entry</option>
-            {candidates.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.location} · {p.text.slice(0, 85)}
-              </option>
-            ))}
-            <option value="manual">Manual scenario</option>
-          </select>
-        </label>
-        {clause && <blockquote>{active?.quote ?? clause.text}</blockquote>}
+        {(!clause || choosing) && (
+          <label>
+            Confirmed source
+            <select
+              disabled={!!rule}
+              value={passage}
+              onChange={(e) => select(e.target.value)}
+              required
+            >
+              <option value="">Select a passage or choose manual entry</option>
+              {candidates.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.location} · {p.text.slice(0, 85)}
+                </option>
+              ))}
+              <option value="manual">Manual scenario</option>
+            </select>
+          </label>
+        )}
+        {clause && (
+          <div className="chosen-term">
+            <p>{active?.quote ?? clause.text}</p>
+            {!rule && !choosing && (
+              <button type="button" className="tc-link" onClick={() => changePassage(true)}>
+                Change
+              </button>
+            )}
+          </div>
+        )}
         {active?.question && <p>{active.question}</p>}
         <div className="tc-fields">
           <label>
@@ -281,7 +311,7 @@ export function ScopeForm({
             <input
               name="project"
               list="service-projects"
-              placeholder="HELP"
+              placeholder="Project key"
               required
               value={project}
               onChange={(e) => chooseProject(e.target.value.toUpperCase())}
@@ -295,7 +325,7 @@ export function ScopeForm({
             </datalist>
           </label>
           <label>
-            Which requests belong to this customer?
+            Customer requests
             <select
               required
               aria-label="Customer scope"
@@ -330,34 +360,48 @@ export function ScopeForm({
             />
           </label>
         </div>
-        <div className="tc-fields">
-          <label>
-            From
-            <input
-              type="month"
-              name="from"
-              required
-              defaultValue={asOf ? shiftMonth(asOf, -6) : (prev?.scope.from ?? lastMonth())}
-            />
-          </label>
-          <label>
-            Through
-            <input
-              type="month"
-              name="through"
-              required
-              defaultValue={asOf ? shiftMonth(asOf, -1) : (prev?.scope.through ?? lastMonth())}
-            />
-          </label>
-          <label>
-            Customer time zone
-            <input
-              name="zone"
-              required
-              defaultValue={prev?.scope.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
-            />
-          </label>
-        </div>
+        <details className="adjust date-settings">
+          <summary>
+            Review period ·{' '}
+            {dates ||
+              (asOf
+                ? shiftMonth(asOf, -6) + ' – ' + shiftMonth(asOf, -1)
+                : prev?.scope.from
+                  ? prev.scope.from +
+                    (prev.scope.through !== prev.scope.from ? ' – ' + prev.scope.through : '')
+                  : lastMonth())}
+          </summary>
+          <div className="tc-fields">
+            <label>
+              From
+              <input
+                type="month"
+                onChange={refreshDates}
+                name="from"
+                required
+                defaultValue={asOf ? shiftMonth(asOf, -6) : (prev?.scope.from ?? lastMonth())}
+              />
+            </label>
+            <label>
+              Through
+              <input
+                type="month"
+                onChange={refreshDates}
+                name="through"
+                required
+                defaultValue={asOf ? shiftMonth(asOf, -1) : (prev?.scope.through ?? lastMonth())}
+              />
+            </label>
+            <label>
+              Customer time zone
+              <input
+                name="zone"
+                required
+                defaultValue={prev?.scope.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
+              />
+            </label>
+          </div>
+        </details>
         <Team
           key={project}
           review={review}
@@ -366,11 +410,13 @@ export function ScopeForm({
           initial={project === prev?.scope.project ? prev.scope.support : undefined}
           bots={project === prev?.scope.project ? prev.scope.bots : undefined}
         />
-        <details
-          className="adjust"
-          open={!!edited?.single || !!prev?.assumption || !!active?.question}
-        >
+        <details className="adjust" open={!!edited?.single || !!active?.question}>
           <summary>Evidence settings</summary>
+          {!rule && (
+            <button type="button" className="tc-link" onClick={() => inspect(true)}>
+              Check access to a service request
+            </button>
+          )}
           <div className="tc-fields">
             <label>
               Group requests by

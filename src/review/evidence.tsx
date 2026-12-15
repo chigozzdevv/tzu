@@ -9,6 +9,7 @@ import {
   type Ticket,
   type Verdict,
 } from '@/engine/types'
+import { type Verification, Verify } from '@/review/verify'
 import { useDesk } from '@/ui/desk'
 import { elapsed, serviceName, timestamp } from '@/ui/format'
 
@@ -30,6 +31,8 @@ export function Evidence({
   month,
   service,
   context,
+  verify,
+  ticketKey,
 }: {
   run: Run
   snapshot: Snapshot
@@ -37,6 +40,8 @@ export function Evidence({
   month?: string
   service?: string
   context?: string
+  verify?: Verification
+  ticketKey?: string
 }) {
   const tickets = new Map(snapshot.tickets.map((t) => [t.id, t]))
   const rows = run.rows.filter((r) => !month || r.month === month)
@@ -51,7 +56,7 @@ export function Evidence({
           : 'all',
   )
   const prefill = service ? serviceName(service, snapshot) : ''
-  const [search, write] = useState(prefill)
+  const [search, write] = useState(ticketKey ?? prefill)
   const [index, focus] = useState(0)
   const matches = rows.filter((v) => {
     const ticket = tickets.get(v.id)
@@ -165,7 +170,25 @@ export function Evidence({
               </div>
             )}
           </div>
-          <Timeline ticket={current} verdict={row} zone={snapshot.zone} />
+          <div>
+            <Timeline ticket={current} verdict={row} zone={snapshot.zone} />
+            {current.confirmation ? (
+              <small>
+                Owner verified · {timestamp(current.confirmation.at, snapshot.zone)}
+                {current.confirmation.reference &&
+                  ' · ' + current.confirmation.reference + ' · ' + current.confirmation.reason}
+              </small>
+            ) : (
+              verify &&
+              !run.terms.metric &&
+              current.updated &&
+              row.status === 'unknown' &&
+              row.deadline !== undefined &&
+              row.deadline < snapshot.cutoff && (
+                <Verify key={current.id} scope={verify} ticket={current} snapshot={snapshot} />
+              )
+            )}
+          </div>
         </div>
       ) : (
         <p>No matching tickets.</p>
@@ -183,7 +206,7 @@ function Timeline({ ticket, verdict, zone }: { ticket: Ticket; verdict: Verdict;
     { at: ticket.created, label: 'Request opened', type: '' },
     ...ticket.events.map((event) => ({
       at: event.at,
-      label: roles[event.kind],
+      label: event.id === ticket.confirmation?.event ? 'Verified support reply' : roles[event.kind],
       type: event.id === reply?.id ? 'counted' : '',
     })),
   ]

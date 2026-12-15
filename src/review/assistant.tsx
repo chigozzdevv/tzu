@@ -110,8 +110,10 @@ export function Reading({
       )}
       {reading && (
         <>
-          <h2>{reading.terms.length ? 'Contract obligations' : 'No commitment identified'}</h2>
-          <p>{reading.summary}</p>
+          <h2>
+            {reading.terms.length ? 'What would you like to review?' : 'No commitment identified'}
+          </h2>
+          {reading.terms.length !== 1 && <p>{reading.summary}</p>}
           {reading.terms.map((t, i) => {
             const timing = t.kind === 'resolution' || t.kind === 'reply'
             const supported = timing ? data.jira : t.kind !== 'other'
@@ -135,7 +137,11 @@ export function Reading({
                   {t.question && <small>{t.question}</small>}
                 </div>
                 {supported ? (
-                  <button type="button" onClick={() => choose(t)}>
+                  <button
+                    className={reading.terms.length === 1 ? 'tc-primary' : undefined}
+                    type="button"
+                    onClick={() => choose(t)}
+                  >
                     {timing ? 'Test in Jira' : 'Review dates'}
                   </button>
                 ) : (
@@ -144,7 +150,6 @@ export function Reading({
               </div>
             )
           })}
-          <small className="attribution">Check these terms against the original wording.</small>
         </>
       )}
     </div>

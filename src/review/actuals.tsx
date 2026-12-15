@@ -106,7 +106,7 @@ export function Actuals({ review, watch }: { review: string; watch: Watch }) {
           <strong>
             {d.name} · {dateLabel(d.date)}
           </strong>
-          {price && watch.plan && d.item.startsWith('term-') && (
+          {price && watch.plan?.plan.kind === 'lease' && d.item.startsWith('term-') && (
             <small>{money(price.amount + price.charge, watch.plan.plan.currency)}</small>
           )}
           {completed ? (
@@ -127,20 +127,30 @@ export function Actuals({ review, watch }: { review: string; watch: Watch }) {
             </small>
           )}
         </span>
-        {!past && (
-          <button
-            className="tc-link"
-            type="button"
-            onClick={() =>
-              begin({
-                item: d.item,
-                completed: completed?.completed ?? today,
-                reference: completed?.reference ?? '',
-              })
-            }
-          >
-            {completed ? 'Correct' : 'Confirm'}
-          </button>
+        {d === next ? (
+          <small>Next due</small>
+        ) : (
+          !past && (
+            <button
+              className="tc-link"
+              type="button"
+              onClick={() =>
+                begin({
+                  item: d.item,
+                  completed: completed?.completed ?? today,
+                  reference: completed?.reference ?? '',
+                })
+              }
+            >
+              {completed
+                ? 'Correct'
+                : watch.plan?.plan.kind === 'delivery'
+                  ? 'Confirm delivery'
+                  : d.item.startsWith('term-')
+                    ? 'Confirm payment'
+                    : 'Confirm notice'}
+            </button>
+          )
         )}
       </div>
     )
@@ -177,8 +187,42 @@ export function Actuals({ review, watch }: { review: string; watch: Watch }) {
       )}
       {watch.plan && (
         <>
+          {next && (
+            <div className="performance">
+              <div>
+                <h2>
+                  {next.name}{' '}
+                  {next.date < today
+                    ? 'is overdue'
+                    : next.date === today
+                      ? 'is due today'
+                      : 'due ' + dateLabel(next.date)}
+                </h2>
+              </div>
+              {!past && (
+                <button
+                  type="button"
+                  className="tc-primary"
+                  onClick={() => begin({ item: next.item, completed: today, reference: '' })}
+                >
+                  {watch.plan.plan.kind === 'delivery'
+                    ? 'Confirm delivery'
+                    : next.item.startsWith('term-')
+                      ? 'Confirm payment'
+                      : 'Confirm notice'}
+                </button>
+              )}
+            </div>
+          )}
           {next ? (
-            obligation(next)
+            <>
+              <h3>
+                {watch.plan.plan.kind === 'lease'
+                  ? 'Payment and notice dates'
+                  : 'Delivery schedule'}
+              </h3>
+              {obligation(next)}
+            </>
           ) : (
             <p>
               {dates.length

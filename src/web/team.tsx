@@ -13,7 +13,7 @@ type Props = {
 export function Team({ client, review, project, initial, bots }: Props) {
   const [rows, show] = useState<Output<'authors'>>()
   const [selected, update] = useState(initial ?? [])
-  const [manual, edit] = useState(!!initial?.length)
+  const [manual, edit] = useState(false)
   const { busy, error, task } = useActivity()
   const find = () =>
     task(async () => {
@@ -24,9 +24,14 @@ export function Team({ client, review, project, initial, bots }: Props) {
   return (
     <div className="team">
       <div className="tc-row">
-        <h3>Support team</h3>
+        <h3>
+          Support team{' '}
+          {selected.filter(Boolean).length
+            ? '· ' + selected.filter(Boolean).length + ' selected'
+            : ''}
+        </h3>
         <button className="tc-link" type="button" disabled={busy || !project} onClick={find}>
-          {busy ? 'Finding authors…' : 'Find recent authors'}
+          {busy ? 'Finding authors…' : 'Choose responders'}
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
@@ -65,6 +70,7 @@ export function Team({ client, review, project, initial, bots }: Props) {
           <label>
             Support account IDs
             <input
+              onInvalid={() => edit(true)}
               name="support"
               required
               value={selected.join(', ')}

@@ -108,12 +108,11 @@
 .desk .stages {
   display: flex;
   justify-content: space-between;
-  gap: clamp(23px, 5cqw, 52px);
+  gap: clamp(16px, 3cqw, 29px);
 }
 .desk .stages button.bare {
-  flex-direction: column;
-  gap: 3px;
-  align-items: start;
+  gap: 6px;
+  align-items: center;
   color: var(--sub);
   padding: 8px 0 16px;
   font-weight: 440;
@@ -121,7 +120,7 @@
   white-space: nowrap;
 }
 .desk .stages strong {
-  font-size: clamp(23px, 3cqw, 28px);
+  font-size: 12px;
   line-height: 1.2;
   color: var(--ink);
   font-weight: 590;
