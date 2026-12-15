@@ -4,6 +4,7 @@ import type { Staffing, Terms } from '@/engine/types'
 import { CostForm } from '@/review/cost-form'
 import type { CostPlan } from '@/review/estimates'
 import { money } from '@/shared/portfolio'
+import { Dialog } from '@/ui/overlay'
 
 export function costCell(staff?: Staffing, base?: Staffing, first = false) {
   if (!staff) return '—'
@@ -27,6 +28,7 @@ export function Budget({ plan, update }: { plan: CostPlan; update: (terms: Terms
   const { projected: runs, capacities, hasOffer, locked, basis, pending, complete } = plan
   const capacity = capacities[runs.findIndex((r) => r.terms.label === 'Proposal')]
   const [edit, set] = useState(false)
+  const [expanded, expand] = useState(false)
   const proposal = runs.at(-2)?.terms.staffing,
     offer = runs.at(-1)?.terms.staffing
   const gap = hasOffer ? costGap(offer, proposal) : null
@@ -37,23 +39,24 @@ export function Budget({ plan, update }: { plan: CostPlan; update: (terms: Terms
     const next = data.at(-1)
     if (!next) return
     update(hasOffer ? data : [...data, { ...next, label: 'Counteroffer' }])
+    expand(true)
     set(false)
   }
   if (locked && !runs.some((r) => r.terms.staffing)) return null
   return (
-    <details className="budget">
-      <summary>
-        {breakdown
-          ? 'Cost breakdown'
-          : origins.length
-            ? 'Complete cost estimate'
-            : 'Estimate operating cost'}
-      </summary>
-      {origins.includes('Forecast') && (
-        <small>Applying forecast hours uses them as the monthly budget for these terms.</small>
-      )}
-      {breakdown && !edit && (
-        <>
+    <>
+      {breakdown ? (
+        <details
+          className="budget"
+          open={expanded}
+          onToggle={(e) => {
+            if (e.target === e.currentTarget) expand(e.currentTarget.open)
+          }}
+        >
+          <summary>Cost breakdown</summary>
+          {origins.includes('Forecast') && (
+            <small>Applying forecast hours uses them as the monthly budget for these terms.</small>
+          )}
           {pending && (
             <small>
               Estimate from {origins.join(' and ')}. Apply it to use these figures in the review.
@@ -148,11 +151,19 @@ export function Budget({ plan, update }: { plan: CostPlan; update: (terms: Terms
               </button>
             </div>
           )}
-        </>
+        </details>
+      ) : (
+        <button className="tc-link" type="button" onClick={() => set(true)}>
+          {origins.length ? 'Complete cost estimate' : 'Estimate operating cost'}
+        </button>
       )}
-      {(!breakdown || edit) && !locked && (
-        <CostForm plan={plan} edit={edit} apply={apply} cancel={() => set(false)} />
+      {edit && !locked && (
+        <Dialog title="Monthly cost estimate" close={() => set(false)}>
+          <div className="budget">
+            <CostForm plan={plan} edit={breakdown} apply={apply} cancel={() => set(false)} />
+          </div>
+        </Dialog>
       )}
-    </details>
+    </>
   )
 }

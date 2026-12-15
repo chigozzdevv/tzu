@@ -160,14 +160,17 @@ test('use supplied staffing costs and flag teams already committed elsewhere', a
   await page.getByText('Cost breakdown', { exact: true }).click()
   await expect(page.getByText(/1,200 less per month than the proposal/)).toBeVisible()
   await button(page, 'Edit assumptions').click()
-  const hours = page.getByRole('group', { name: 'Estimated extra hours per month' })
+  const hours = page.getByRole('group', { name: 'Extra hours per month' })
   await expect(hours.getByLabel('Current')).toHaveValue('0')
   await expect(hours.getByLabel('Proposal')).toHaveValue('40')
   await expect(hours.getByLabel('Counteroffer')).toHaveValue('0')
-  await page.getByText('Check shared capacity', { exact: true }).click()
-  await expect(page.locator('#staffing-teams option')).toHaveAttribute('value', 'Support')
+  await page.getByText('Payroll and capacity', { exact: true }).click()
+  await expect(page.locator('dialog datalist[id$="-teams"] option')).toHaveAttribute(
+    'value',
+    'Support',
+  )
   await page.getByLabel('Team', { exact: true }).fill('Support')
-  await page.getByLabel('Extra hours available per month').fill('60')
+  await page.getByLabel('Extra hours before commitments').fill('60')
   await page.getByLabel('Base monthly staffing cost').fill('10000')
   await page.getByLabel('Cost per extra hour').fill('40')
   await hours.getByLabel('Counteroffer').fill('10')

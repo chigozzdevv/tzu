@@ -66,27 +66,72 @@
   width: 100%;
   margin-bottom: 12px;
 }
-.desk .budget .cost-form {
-  margin-top: 12px;
+.desk .cost-form,
+.desk .cost-choices {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
 }
-.desk .cost-form .tc-fields > :where(label:only-child) {
-  max-width: 280px;
+.desk .cost-form {
+  margin-top: 20px;
 }
-.desk .budget .team-rate {
-  display: flex;
+.desk .cost-form :is(form, fieldset, label) {
+  margin: 0;
+  min-width: 0;
+}
+.desk .cost-form form:empty {
+  display: none;
+}
+.desk .cost-form legend {
+  font-weight: 550;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.desk .cost-form :is(.cost-rate, .cost-pool, .cost-hours) {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 114px), 1fr));
   align-items: end;
-  flex-wrap: wrap;
-  gap: 8px 12px;
 }
-.desk .budget .team-rate label {
-  width: min(100%, 280px);
+.desk .cost-form .cost-rate:has(label:nth-child(2)) {
+  grid-template-columns: minmax(78px, 0.4fr) minmax(0, 1fr);
 }
-.desk .team-rate small {
-  padding-bottom: 8px;
+.desk .cost-form input {
+  width: 100%;
+}
+.desk .cost-form :is(.cost-preview, .linked-totals) {
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--shade);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.desk .cost-preview :where(strong) {
+  font-size: 16px;
+}
+.desk .cost-choices {
+  margin-top: 10px;
+}
+.desk .cost-form .operations,
+.desk .linked-totals p {
+  margin: 0;
+}
+.desk .linked-totals {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+}
+.desk .linked-totals p {
+  font-size: 13px;
 }
 .desk .cost-form .known-costs {
   border-left: 2px solid var(--accent);
   padding-inline-start: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
 }
 .desk .known-costs p {
   margin-block: 0;
@@ -97,27 +142,30 @@
   color: var(--ink);
   margin-right: 6px;
 }
-.desk .cost-form :where(fieldset) small {
-  margin-top: 8px;
-}
-.desk .budget form {
-  gap: 16px;
-}
-.desk .budget legend {
-  padding: 0;
-  font-size: 14px;
-  font-weight: 600;
-  margin-bottom: 10px;
-}
-.desk .budget :where(details) small {
-  margin: 0 0 12px;
-}
 .desk .budget small {
   line-height: 1.5;
 }
-@container (min-width: 640px) {
-  .desk .budget .staffing-rates {
-    grid-template-columns: minmax(100px, 0.5fr) 1fr 1fr;
+.desk .cost-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+.desk .cost-form .cost-actions .tc-primary {
+  width: auto;
+  margin: 0;
+}
+.desk .sheet-modal:has(.cost-form) {
+  container-type: inline-size;
+}
+@container (max-width: 350px) {
+  .desk .cost-form :is(.cost-pool, .cost-hours) {
+    grid-template-columns: 1fr;
+  }
+  .desk .cost-form .cost-actions .tc-primary {
+    padding-inline: 10px;
+    min-height: 38px;
   }
 }
 .desk details > summary {
@@ -200,6 +248,9 @@
   display: grid;
   min-height: clamp(250px, 54vh, 520px);
   place-items: center;
+}
+.desk .budget .wait {
+  min-height: 128px;
 }
 .desk .wait span {
   width: 26px;

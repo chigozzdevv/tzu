@@ -3,8 +3,14 @@ import { counter, current, draft } from '@/samples/renewal'
 import { example } from '@/samples/session'
 import type { Figures } from '@/shared/staffing'
 
-async function openReview(page: Page, values: Figures, team: boolean, clauses: string[] = []) {
-  const session = example([current, draft, counter])
+async function openReview(
+  page: Page,
+  values: Figures,
+  team: boolean,
+  clauses: string[] = [],
+  options: { connected?: boolean; single?: boolean; readOnly?: boolean } = {},
+) {
+  const session = example(options.single ? [draft] : [current, draft, counter])
   const review = 'e'.repeat(30)
   const run = 'f'.repeat(30)
   session.analysis.id = run
@@ -38,7 +44,7 @@ async function openReview(page: Page, values: Figures, team: boolean, clauses: s
         },
       ]
     : []
-  let connected = false
+  let connected = options.connected ?? false
   const feed = {
     team: 'Support',
     pairing: 'config',
@@ -61,7 +67,13 @@ async function openReview(page: Page, values: Figures, team: boolean, clauses: s
       case 'welcome':
         return { jira: true, installation: 'site', recent }
       case 'open':
-        return { review: { id: review }, source, jira: true, canEdit: true, runs: [run] }
+        return {
+          review: { id: review },
+          source,
+          jira: true,
+          canEdit: !options.readOnly,
+          runs: [run],
+        }
       case 'result':
         return session
       default:
@@ -93,7 +105,7 @@ test('fills the team rates and asks just for missing counteroffer hours', async 
   await app.getByText('Complete cost estimate').click()
   const budget = app.locator('.budget')
   await expect(budget.getByText('Active contracts', { exact: true })).toBeVisible()
-  await expect(budget.getByText(/2.5h of work/)).toBeVisible()
+  await expect(budget.getByText(/2.5h of work/)).toHaveCount(0)
   await expect(budget.locator('input')).toHaveCount(1)
   await expect(budget.getByLabel('Counteroffer')).toHaveValue('')
   await budget.getByLabel('Counteroffer').fill('10')
@@ -119,8 +131,9 @@ test('previews complete figures without rewriting a saved decision and lets the 
   await expect(budget.locator('input')).toHaveCount(0)
   await expect(budget.getByText(/Estimate from Contract and Jira/)).toBeVisible()
   await budget.getByRole('button', { name: 'Edit assumptions' }).click()
-  await budget.getByLabel('Cost per extra hour').fill('50')
-  await budget.getByRole('button', { name: 'Apply estimate' }).click()
+  const form = app.getByRole('dialog')
+  await form.getByLabel('Cost per extra hour').fill('50')
+  await form.getByRole('button', { name: 'Apply estimate' }).click()
   await expect(budget.getByText(/1,500 less per month/)).toBeVisible()
   await expect(budget.getByRole('button', { name: 'Apply estimate' })).toHaveCount(0)
 })
@@ -138,16 +151,27 @@ test('shows remaining capacity even if staffing prices have not been supplied', 
   await expect(row).toContainText('12h available')
   await expect(app.getByText('Operating cost', { exact: true })).toHaveCount(0)
   await app.getByText('Complete cost estimate').click()
-  await expect(app.locator('.budget input')).toHaveCount(3)
-  await expect(app.getByLabel('Base monthly staffing cost')).toBeVisible()
+  await expect(app.locator('.budget input:visible')).toHaveCount(2)
+  await expect(app.getByLabel('Base monthly staffing cost')).toBeHidden()
+  await app.getByLabel('Currency').fill('USD')
+  await app.getByLabel('Cost per extra hour').fill('25')
+  await expect(app.getByText('$750/mo')).toBeVisible()
+  await app.getByRole('button', { name: 'Apply estimate' }).click()
+  await expect(
+    app
+      .getByRole('table', { name: 'Contract comparison' })
+      .getByRole('row', { name: /Extra coverage/ }),
+  ).toContainText('$750')
+  await expect(app.getByText('Monthly total', { exact: true })).toHaveCount(0)
 })
 
 test('matches a typed team without copying another contract’s extra hours', async ({ page }) => {
   const app = await openReview(page, {}, true)
   await page.locator('iframe').evaluate((node) => node.setAttribute('width', '320'))
   const budget = app.locator('.budget')
-  await budget.getByText('Estimate operating cost').click()
-  await expect(budget.getByLabel('Base monthly staffing cost')).toBeVisible()
+  await app.getByText('Estimate operating cost').click()
+  await expect(budget.getByLabel('Base monthly staffing cost')).toBeHidden()
+  await expect(budget.getByLabel('Cost per extra hour')).toBeVisible()
   await budget.getByLabel('Team', { exact: true }).fill('support')
   await expect(budget.getByLabel('Base monthly staffing cost')).toHaveCount(0)
   await expect(budget.getByLabel('Proposal')).toHaveValue('')
@@ -169,6 +193,7 @@ test('imports a confirmed payroll base and a dedicated shift pool before applyin
   )
   await app.getByText('Complete cost estimate').click()
   const budget = app.locator('.budget')
+  await budget.getByText('Payroll and capacity').click()
   await budget.getByText('Payroll and shifts').click()
   const feed = budget.locator('.operations')
   await feed.getByLabel('Team').fill('Support')
@@ -178,16 +203,81 @@ test('imports a confirmed payroll base and a dedicated shift pool before applyin
   await feed.getByText('Connection settings').click({ timeout: 2500 })
   await expect(feed.getByText(/Waiting for the first sync/)).toBeVisible({ timeout: 2500 })
   await feed.getByRole('button', { name: 'Refresh totals' }).click()
-  await expect(feed.getByText(/Gusto payroll/)).toBeVisible()
-  await expect(budget.getByLabel('Currency')).toHaveValue('')
-  await feed.getByRole('button', { name: 'Use in estimate' }).click()
-  await expect(budget.getByLabel('Currency')).toHaveValue('USD')
-  await expect(budget.getByLabel('Base monthly staffing cost')).toHaveValue('10000')
-  await expect(budget.getByLabel('Extra hours available per month')).toHaveValue('75')
+  await expect(budget.getByText(/Gusto · November 2026/)).toBeVisible()
+  await expect(budget.getByLabel('Currency')).toHaveCount(0)
+  await budget.getByRole('button', { name: 'Use in estimate' }).click()
+  await expect(budget.getByLabel('Currency')).toHaveCount(0)
+  await expect(budget.getByLabel('Base monthly staffing cost')).toHaveCount(0)
+  await expect(budget.locator('.known-costs')).toContainText('$10,000 base')
+  await expect(budget.locator('.known-costs')).toContainText('75h capacity')
   await budget.getByRole('button', { name: 'Undo' }).click()
-  await expect(budget.locator('input[name="pool"]')).toHaveValue('')
   await expect(budget.getByLabel('Base monthly staffing cost')).toHaveValue('')
-  await feed.getByRole('button', { name: 'Use in estimate' }).click()
+  await budget.getByRole('button', { name: 'Use in estimate' }).click()
   await budget.getByRole('button', { name: 'Apply estimate' }).click()
   await expect(budget.getByText(/1,200 less per month/)).toBeVisible()
+})
+
+test('starts with a single missing figure and discovers linked totals without opening connection settings', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-12-14T07:00Z'))
+  const app = await openReview(page, { currency: 'USD', hourly: 40 }, false, [], {
+    connected: true,
+    single: true,
+  })
+  await app.getByText('Complete cost estimate').click()
+  const form = app.getByRole('dialog')
+  await expect(form.getByRole('button', { name: 'Use in estimate' })).toBeVisible()
+  await expect(form.locator('input:visible')).toHaveCount(1)
+  await expect(form.getByText('Proposal', { exact: true })).toHaveCount(0)
+  await form.getByLabel('Extra hours per month', { exact: true }).fill('20')
+  await form.getByRole('button', { name: 'Use in estimate' }).click()
+  await expect(form.getByText('$800/mo')).toBeVisible()
+  await form.getByRole('button', { name: 'Apply estimate' }).click()
+  await expect(app.getByRole('row', { name: /Monthly total/ })).toContainText('$10,800')
+  await expect(app.getByRole('row', { name: /Capacity/ })).toContainText('55h')
+})
+
+test('with no sources, asks only for the currency, rate and extra hours for one proposal', async ({
+  page,
+}) => {
+  const app = await openReview(page, {}, false, [], { single: true })
+  await app.getByText('Estimate operating cost').click()
+  const dialog = app.getByRole('dialog')
+  await expect(dialog.locator('input:visible')).toHaveCount(3)
+  await expect(dialog.getByLabel('Base monthly staffing cost')).toBeHidden()
+  await expect(dialog.getByLabel('Team')).toBeHidden()
+  await dialog.getByLabel('Currency').fill('gbp')
+  await dialog.getByLabel('Cost per extra hour').fill('25')
+  await dialog.getByLabel('Extra hours per month', { exact: true }).fill('2')
+  await expect(dialog.getByText('£50/mo')).toBeVisible()
+  await page.locator('iframe').evaluate((node) => node.setAttribute('width', '320'))
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(app.getByText('Extra coverage', { exact: true })).toHaveCount(0)
+})
+
+test('keeps synced payroll out of other teams and currencies', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-14T07:00Z'))
+  const app = await openReview(page, { pool: 'Other', currency: 'EUR', hourly: 15 }, false, [], {
+    connected: true,
+    single: true,
+  })
+  await app.getByText('Complete cost estimate').click()
+  const form = app.getByRole('dialog')
+  await expect(form.getByLabel('Extra hours per month', { exact: true })).toBeVisible()
+  await expect(form.getByRole('button', { name: 'Use in estimate' })).toHaveCount(0)
+  await expect(form.locator('.known-costs')).not.toContainText('Gusto')
+  await form.getByRole('button', { name: 'Cancel' }).click()
+})
+
+test('read-only reviewers cannot initiate a payroll lookup', async ({ page }) => {
+  const app = await openReview(page, {}, false, [], {
+    connected: true,
+    single: true,
+    readOnly: true,
+  })
+  await expect(app.getByRole('table', { name: 'Contract comparison' })).toBeVisible()
+  await expect(app.getByText('Estimate operating cost')).toHaveCount(0)
+  await expect(app.getByText('Payroll and shifts')).toHaveCount(0)
 })

@@ -1,308 +1,313 @@
-import { useState } from 'react'
-import { monthAt } from '@/engine/clock'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { Terms } from '@/engine/types'
 import { shiftMonth } from '@/forecast/demand'
-import { type Basis, type CostPlan, estimates, hoursKey } from '@/review/estimates'
-import { Operations } from '@/review/operations'
-import { measures } from '@/review/receipts'
+import { costInputs, type Draft, priceInputs } from '@/review/cost-inputs'
+import { type Basis, type CostPlan, hoursKey } from '@/review/estimates'
+import { PayrollSettings, usePayroll } from '@/review/operations'
+import type { Feed } from '@/shared/operations'
 import { money } from '@/shared/portfolio'
-import { type Field, type Figures, fields, labels, teamKey, validCurrency } from '@/shared/staffing'
+import { type Field, fields, labels, teamKey } from '@/shared/staffing'
 import { period } from '@/ui/format'
+import { Spinner } from '@/ui/spinner'
 
-const rates = ['currency', 'base', 'hourly'] as const
-const keyLabel = (field: Field) => (field === 'currency' ? 'Currency' : labels[field])
-const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
-function givenText(key: Field, value: number | string, currency?: string) {
-  if (typeof value === 'string') return value
-  const n = number.format(value)
-  if (key === 'base') return (currency ? money(value, currency) : n) + ' base per month'
-  if (key === 'hourly') return (currency ? money(value, currency) : n) + ' per extra hour'
-  if (key === 'capacity') return n + 'h before commitments'
-  return labels[key].split(' ')[0] + ' ' + n + 'h/month'
-}
+const labelOf = (key: Field) => (key === 'currency' ? 'Currency' : labels[key])
 
-function Known({ basis }: { basis: Basis }) {
+function Sources({ basis, edit }: { basis: Basis; edit: () => void }) {
   const groups = new Map<string, string[]>()
+  const { values, sources } = basis
+  const currency = values.currency
   for (const key of fields) {
-    const source = basis.sources[key]
-    const value = basis.values[key]
+    const value = values[key],
+      source = sources[key]
     if (!source || value === undefined) continue
+    if (key === 'currency' && (values.base !== undefined || values.hourly !== undefined)) continue
     const entries = groups.get(source) ?? []
-    entries.push(givenText(key, value, basis.values.currency))
+    if (typeof value === 'string') entries.push(value)
+    else if (key === 'base' || key === 'hourly') {
+      const amount = currency ? money(value, currency) : value.toLocaleString('en-US')
+      entries.push(key === 'base' ? amount + ' base' : amount + '/h')
+    } else if (key === 'capacity') entries.push(value + 'h capacity')
+    else entries.push(labels[key].split(' ')[0] + ' ' + value + 'h')
     groups.set(source, entries)
   }
   if (!groups.size) return null
   return (
     <div className="known-costs">
-      {[...groups].map(([source, entries]) => (
-        <p key={source}>
-          <strong>{source}</strong> {entries.join(' · ')}
-        </p>
-      ))}
+      <div>
+        {[...groups].map(([source, entries]) => (
+          <p key={source}>
+            <strong>{source}</strong> {entries.join(' · ')}
+          </p>
+        ))}
+      </div>
+      <button type="button" className="tc-link" onClick={edit}>
+        Edit figures
+      </button>
     </div>
   )
 }
 
-function numeric(field: Field, values: Figures, label: string = keyLabel(field), required = true) {
-  return (
-    <label key={field + String(values[field])}>
-      {label}
-      <input
-        type="number"
-        min="0"
-        max={1e10}
-        step="0.01"
-        required={required}
-        name={field}
-        defaultValue={values[field]}
-      />
-    </label>
-  )
-}
+type Props = { plan: CostPlan; edit: boolean; apply: (terms: Terms[]) => void; cancel: () => void }
 
-export function CostForm({
-  plan,
-  edit,
-  apply,
-  cancel,
-}: {
-  plan: CostPlan
-  edit: boolean
-  apply: (values: Terms[]) => void
-  cancel: () => void
-}) {
-  const { runs, fixed, inputs, peers } = plan
-  const [team, pick] = useState(plan.basis.values.pool ?? '')
+export function CostForm({ plan, edit, apply, cancel }: Props) {
+  const id = useId()
+  const { runs, fixed, inputs, ratePeers } = plan
+  const connection = inputs.connection
+  const payroll = usePayroll(connection?.review, true)
+  const { feed } = payroll
+  const [chosen, pick] = useState<string>()
+  const [custom, write] = useState<Draft>({})
+  const [accepted, confirm] = useState<Feed>()
   const [all, showAll] = useState(edit)
   const [error, warn] = useState('')
-  const [imported, select] = useState<
-    NonNullable<ReturnType<typeof measures>> & { prior: string }
-  >()
-  function clearImport() {
-    if (imported) pick(imported.prior)
-    select(undefined)
-  }
-  const connection = inputs.connection
-  const month = connection ? monthAt(Date.now(), connection.zone) : ''
-  const basis = estimates(runs, fixed, inputs, peers, team)
+  const details = useRef<HTMLDetailsElement>(null)
+  const defaultTeam =
+    plan.basis.values.pool ?? (plan.basis.conflicts.includes('pool') ? '' : (feed?.team ?? ''))
+  const team = chosen ?? defaultTeam
+  const useImport = !!feed && feed === accepted
+  const { basis, cost, capacity, current } = costInputs(plan, team, feed ?? undefined, useImport)
   const { values, conflicts } = basis
-  if (imported && teamKey(team) === teamKey(imported.team)) {
-    if (imported.cost !== undefined) {
-      values.base = imported.cost
-      values.currency = 'USD'
-      basis.sources.currency = basis.sources.base = 'Gusto'
-    }
-    if (imported.capacity !== undefined) {
-      values.capacity = imported.capacity
-      basis.sources.capacity = 'Deputy'
-    }
+  const draft: Draft = { ...custom }
+  for (const field of fields) {
+    if (values[field] !== undefined && (draft[field] === undefined || !all))
+      draft[field] = String(values[field])
   }
-  const needed = (key: Field) => all || values[key] === undefined
-  const missingRates = rates.filter(needed)
+  const totals = priceInputs(plan, draft, team.trim())
+  const needs = (key: Field) => all || values[key] === undefined
   const extra = runs.filter(
-    ({ terms: t }) => !(fixed && t.label === 'Current') && needed(hoursKey(t.label)),
+    ({ terms }) => !(fixed && terms.label === 'Current') && needs(hoursKey(terms.label)),
   )
-  const teams = [...new Set(peers.flatMap(({ staff }) => (staff.pool ? [staff.pool] : [])))]
-  const selectTeam = all || !plan.basis.values.pool
-  const offerTeam =
+  const teams = [...new Set(ratePeers.flatMap(({ staff }) => (staff.pool ? [staff.pool] : [])))]
+  const needsTeam = all || !defaultTeam
+  const chooseTeam =
     !all &&
-    selectTeam &&
-    (teams.length > 0 || values.capacity !== undefined || conflicts.includes('pool'))
-  const logged = inputs.jira?.logged
+    needsTeam &&
+    (!!teams.length || conflicts.includes('pool') || values.capacity !== undefined)
+  const optionalFields = needs('base') || needs('capacity') || (needsTeam && !chooseTeam)
+  const settings = connection && <PayrollSettings {...connection} team={team} state={payroll} />
+  const offerImport = !!feed && !!current && (cost !== undefined || capacity !== undefined)
+  useEffect(() => {
+    if (offerImport && details.current?.open) {
+      details.current.open = false
+      details.current.closest('dialog')?.scrollTo(0, 0)
+    }
+  }, [offerImport])
+  if (payroll.loading) return <Spinner label="Checking available figures" />
+  function update(key: Field, value: string) {
+    write({ ...custom, [key]: value })
+    warn('')
+  }
+  function numeric(field: Field, label: string = labelOf(field), optional = false) {
+    return (
+      <label key={field}>
+        {label}
+        <input
+          type="number"
+          name={field}
+          form={id}
+          inputMode="decimal"
+          min="0"
+          max={1e10}
+          step="0.01"
+          required={!optional}
+          value={draft[field] ?? ''}
+          onChange={(e) => update(field, e.target.value)}
+        />
+      </label>
+    )
+  }
   const teamField = (
     <label>
       Team
       <input
         name="pool"
-        list="staffing-teams"
+        list={id + '-teams'}
         value={team}
         maxLength={100}
         onChange={(e) => {
-          select(undefined)
-          pick(e.target.value)
+          const value = e.target.value
+          if (teamKey(team) !== teamKey(value)) {
+            confirm(undefined)
+            if (
+              teamKey(team) &&
+              (teamKey(team) === teamKey(defaultTeam) ||
+                teams.some((t) => teamKey(t) === teamKey(team)))
+            )
+              write({})
+          }
+          pick(value)
+          warn('')
         }}
       />
-      <datalist id="staffing-teams">
+      <datalist id={id + '-teams'}>
         {teams.map((name) => (
           <option key={name} value={name} />
         ))}
       </datalist>
     </label>
   )
-  function submit(form: HTMLFormElement) {
-    const data = new FormData(form)
-    const get = (key: Field) => (data.has(key) ? String(data.get(key)).trim() : values[key])
-    const currency = String(get('currency') ?? '').toUpperCase()
-    if (!validCurrency(currency)) return warn('Enter a three-letter currency code.')
-    const pool = team.trim()
-    const capacity = get('capacity')
-    const check = capacity !== '' && capacity !== undefined
-    if (check && !pool) return warn('Select a team to check its available hours.')
-    const required: Field[] = [
-      ...rates,
-      ...runs.flatMap<Field>(({ terms: t }) =>
-        fixed && t.label === 'Current' ? [] : [hoursKey(t.label)],
-      ),
-    ]
-    if (required.some((key) => get(key) === undefined || get(key) === ''))
-      return warn('Complete the missing staffing figures.')
-    const result = runs.map(({ terms }) =>
-      fixed && terms.label === 'Current'
-        ? terms
-        : {
-            ...terms,
-            staffing: {
-              currency,
-              base: Number(get('base')),
-              hourly: Number(get('hourly')),
-              hours: Number(get(hoursKey(terms.label))),
-              ...(pool && { pool }),
-              ...(pool && check && { capacity: Number(capacity) }),
-            },
-          },
-    )
-    apply(result)
-  }
   return (
-    <>
-      {connection && (
-        <Operations key={connection.review} {...connection} team={team} clear={clearImport}>
-          {(feed) => {
-            const figures = measures(feed, shiftMonth(month, -1), team, values.currency)
-            if (!figures) return <small>Choose the connected team to use these figures.</small>
-            if (figures.cost === undefined && figures.capacity === undefined)
-              return (
-                <small>
-                  Use last month’s USD payroll or next month’s shifts for this estimate.
-                </small>
-              )
-            return (
-              <>
-                {figures.cost !== undefined && (
-                  <small>
-                    Use {period(shiftMonth(month, -1))} company payroll as the monthly base only if
-                    it covers this team alone and excludes extra hours.
-                  </small>
-                )}
-                {figures.capacity !== undefined && (
-                  <small>
-                    Use {period(shiftMonth(month, 1))} shifts only for a dedicated extra-hours pool
-                    before commitments.
-                  </small>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    select({ ...figures, prior: imported?.prior ?? team })
-                    pick(feed.team)
-                    showAll(true)
-                  }}
-                >
-                  Use in estimate
-                </button>
-              </>
-            )
-          }}
-        </Operations>
+    <div className="cost-form">
+      {chooseTeam && (
+        <div>
+          {teamField}
+          {!!teams.length && <small>Choose a team to reuse its rates.</small>}
+        </div>
       )}
-      {imported && (
+      {offerImport &&
+        (useImport ? (
+          <div className="tc-row" role="status">
+            <strong>{team}</strong>
+            <button
+              type="button"
+              className="tc-link"
+              onClick={() => {
+                confirm(undefined)
+                warn('')
+              }}
+            >
+              Undo
+            </button>
+          </div>
+        ) : (
+          <div className="linked-totals">
+            <strong>{team}</strong>
+            {cost !== undefined && (
+              <p>
+                Gusto · {period(shiftMonth(current, -1))} · {money(cost, 'USD')}
+              </p>
+            )}
+            {capacity !== undefined && (
+              <p>
+                Deputy · {period(shiftMonth(current, 1))} · {capacity}h
+              </p>
+            )}
+            <small>
+              {cost !== undefined &&
+                'Use payroll only if it covers this team and excludes extra hours. '}
+              {capacity !== undefined && 'Shifts must be reserved for extra coverage.'}
+            </small>
+            <button
+              type="button"
+              className="tc-link"
+              onClick={() => {
+                const next = { ...custom }
+                if (cost !== undefined) {
+                  delete next.currency
+                  delete next.base
+                }
+                if (capacity !== undefined) delete next.capacity
+                write(next)
+                confirm(feed)
+                warn('')
+              }}
+            >
+              Use in estimate
+            </button>
+          </div>
+        ))}
+      {!all && <Sources basis={basis} edit={() => showAll(true)} />}
+      {!all && conflicts.length > 0 && (
         <small role="status">
-          Imported {imported.cost !== undefined && 'Gusto payroll'}
-          {imported.cost !== undefined && imported.capacity !== undefined && ' and '}
-          {imported.capacity !== undefined && 'Deputy shifts'}. Review before applying.{' '}
-          <button className="tc-link" type="button" onClick={clearImport}>
-            Undo
-          </button>
+          Check conflicting figures for {conflicts.map((k) => labelOf(k).toLowerCase()).join(', ')}.
         </small>
       )}
+      {payroll.failed && (
+        <small role="status">Couldn’t verify payroll. Open Payroll and shifts to retry.</small>
+      )}
+      {!all && inputs.jira?.unavailable && <small>Some Jira figures could not be verified.</small>}
       <form
-        className="cost-form"
+        id={id}
         onSubmit={(e) => {
           e.preventDefault()
-          submit(e.currentTarget)
+          if (!totals.terms) return warn(totals.error)
+          apply(totals.terms)
         }}
       >
-        {offerTeam && (
-          <div className="team-rate">
-            {teamField}
-            {teams.length > 0 && <small>Choose an existing team to reuse its rates.</small>}
+        {(needs('currency') || needs('hourly')) && (
+          <div className="cost-rate">
+            {needs('currency') && (
+              <label>
+                Currency
+                <input
+                  name="currency"
+                  required
+                  maxLength={3}
+                  autoComplete="off"
+                  placeholder="Code"
+                  list={id + '-currencies'}
+                  value={draft.currency ?? ''}
+                  onChange={(e) => update('currency', e.target.value.toUpperCase())}
+                />
+                <datalist id={id + '-currencies'}>
+                  {Intl.supportedValuesOf('currency').map((code) => (
+                    <option key={code} value={code} />
+                  ))}
+                </datalist>
+              </label>
+            )}
+            {needs('hourly') && numeric('hourly')}
           </div>
         )}
-        {!all && <Known basis={basis} />}
-        {!all && conflicts.length > 0 && (
-          <small role="status">
-            Check conflicting or unclear figures for{' '}
-            {conflicts.map((k) => keyLabel(k).toLowerCase()).join(', ')}.
-          </small>
-        )}
-        {!all && inputs.jira?.unavailable && (
-          <small>Some Jira figures could not be verified.</small>
-        )}
-        {!!missingRates.length && (
-          <div className={'tc-fields' + (missingRates.length === 3 ? ' staffing-rates' : '')}>
-            {missingRates.map((field) =>
-              field === 'currency' ? (
-                <label key={field}>
-                  Currency
-                  <input
-                    key={values.currency ?? ''}
-                    name="currency"
-                    required
-                    maxLength={3}
-                    placeholder="USD"
-                    defaultValue={values.currency}
-                  />
-                </label>
-              ) : (
-                numeric(field, values)
-              ),
+        {extra.length === 1 && runs.length === 1
+          ? numeric('proposal', 'Extra hours per month')
+          : extra.length > 0 && (
+              <fieldset>
+                <legend>Extra hours per month</legend>
+                <div className="cost-hours">
+                  {extra.map(({ terms }) => numeric(hoursKey(terms.label), terms.label))}
+                </div>
+              </fieldset>
             )}
+      </form>
+      {optionalFields ? (
+        <details
+          ref={details}
+          className="cost-options"
+          open={!!conflicts.includes('base') || !!conflicts.includes('capacity')}
+        >
+          <summary>Payroll and capacity</summary>
+          <div className="cost-choices">
+            {needs('base') && numeric('base', labels.base, true)}
+            {((needsTeam && !chooseTeam) || needs('capacity')) && (
+              <div className="cost-pool">
+                {needsTeam && !chooseTeam && teamField}
+                {needs('capacity') && numeric('capacity', 'Extra hours before commitments', true)}
+              </div>
+            )}
+            {settings}
           </div>
-        )}
-        {!!extra.length && (
-          <fieldset>
-            <legend>Estimated extra hours per month</legend>
-            <div className="tc-fields">
-              {extra.map(({ terms }) => numeric(hoursKey(terms.label), values, terms.label))}
-            </div>
-            {logged && (
-              <small>
-                Jira recorded {number.format(logged.seconds / 3600)}h of work across {logged.count}{' '}
-                of {logged.total} {logged.total === 1 ? 'request' : 'requests'}. Enter only the
-                additional hours needed.
-              </small>
-            )}
-          </fieldset>
-        )}
-        {((selectTeam && !offerTeam) || needed('capacity')) && (
-          <details open={!!teamKey(team) && !all && needed('capacity')}>
-            <summary>Check shared capacity</summary>
-
+        </details>
+      ) : (
+        settings
+      )}
+      {totals.extra !== undefined && (
+        <div className="cost-preview" aria-live="polite">
+          <div className="tc-row">
+            <span>{runs.length === 1 ? 'Extra coverage' : 'Proposal · extra coverage'}</span>
+            <strong>{money(totals.extra, totals.currency)}/mo</strong>
+          </div>
+          {totals.saving !== undefined && (
             <small>
-              Use total capacity before commitments. Tzu subtracts hours on active contracts with
-              the same team name.
+              {totals.saving === 0
+                ? 'The counteroffer costs the same.'
+                : 'The counteroffer costs ' +
+                  money(Math.abs(totals.saving), totals.currency) +
+                  (totals.saving > 0 ? ' less' : ' more') +
+                  ' per month.'}
             </small>
-            <div className="tc-fields">
-              {selectTeam && !offerTeam && teamField}
-              {needed('capacity') && numeric('capacity', values, labels.capacity, false)}
-            </div>
-          </details>
-        )}
-        {error && <p role="alert">{error}</p>}
-        <div className="tc-actions">
-          <button type="submit">Apply estimate</button>
-          {!all && Object.keys(basis.sources).length > 0 && (
-            <button className="tc-link" type="button" onClick={() => showAll(true)}>
-              Edit figures
-            </button>
-          )}
-          {edit && (
-            <button className="tc-link" type="button" onClick={cancel}>
-              Cancel
-            </button>
           )}
         </div>
-      </form>
-    </>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <div className="cost-actions">
+        <button type="button" className="tc-link" onClick={cancel}>
+          Cancel
+        </button>
+        <button type="submit" form={id} className="tc-primary">
+          Apply estimate
+        </button>
+      </div>
+    </div>
   )
 }

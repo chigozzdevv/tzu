@@ -184,6 +184,7 @@ export function costPlan(
     capacities,
     inputs,
     peers,
+    ratePeers: peers,
     fixed,
     locked,
     basis,

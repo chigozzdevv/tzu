@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import type { Feed, Receipt } from '@/shared/operations'
 import { money } from '@/shared/portfolio'
 import { useActivity } from '@/ui/activity'
@@ -34,28 +34,66 @@ function Source({ receipt, zone }: { receipt: Receipt; zone: string }) {
   )
 }
 
-export function Operations({
-  review,
-  zone,
-  team,
-  clear,
-  children,
-}: {
+export function usePayroll(review?: string, automatic = false) {
+  const { client } = useDesk()
+  const [feed, set] = useState<Feed | null>()
+  const { task, busy, error } = useActivity()
+  const [loading, wait] = useState(!!review && automatic && !client.local)
+  const [failed, failure] = useState(false)
+  useEffect(() => {
+    if (!review || client.local || !automatic) return
+    let live = true
+    void client
+      .call('readFeed', { review })
+      .then(
+        (result) => {
+          if (live) set(result)
+        },
+        () => {
+          if (live) failure(true)
+        },
+      )
+      .finally(() => {
+        if (live) wait(false)
+      })
+    return () => {
+      live = false
+    }
+  }, [review, automatic, client])
+  function update(value: Feed | null | undefined) {
+    failure(false)
+    set(value)
+  }
+  return { feed, update, loading, failed, busy, task, error }
+}
+
+type Props = {
   review: string
   zone: string
   team?: string
-  clear?: () => void
-  children: (feed: Feed) => ReactNode
-}) {
+  children?: (feed: Feed) => ReactNode
+}
+
+export function Operations(props: Props) {
+  const state = usePayroll(props.review)
+  return <PayrollSettings {...props} state={state} />
+}
+
+export function PayrollSettings({
+  review,
+  zone,
+  team,
+  state,
+  children,
+}: Props & { state: ReturnType<typeof usePayroll> }) {
   const { client } = useDesk()
-  const [feed, set] = useState<Feed | null>()
+  const { feed, update: set, busy, task, error } = state
   const [disconnect, confirm] = useState(false)
-  const { task, busy, error } = useActivity()
+  const [open, reveal] = useState(false)
   if (client.local) return null
   const refresh = () =>
     task(async () => {
       set(undefined)
-      clear?.()
       confirm(false)
       set(await client.call('readFeed', { review }))
     })
@@ -63,11 +101,13 @@ export function Operations({
     <details
       className="adjust operations"
       onToggle={(e) => {
-        if (e.target === e.currentTarget && e.currentTarget.open) void refresh()
+        if (e.target === e.currentTarget) reveal(e.currentTarget.open)
+        if (e.target === e.currentTarget && e.currentTarget.open && feed === undefined)
+          void refresh()
       }}
     >
       <summary>Payroll and shifts</summary>
-      {feed === null && (
+      {open && feed === null && (
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -126,7 +166,7 @@ export function Operations({
           {feed.receipts.map((receipt) => (
             <Source key={receipt.data.source} receipt={receipt} zone={zone} />
           ))}
-          {feed.receipts.length > 0 && children(feed)}
+          {feed.receipts.length > 0 && children?.(feed)}
           <details open={!feed.receipts.length}>
             <summary>Connection settings</summary>
             <label>
@@ -152,7 +192,6 @@ export function Operations({
                   if (!disconnect) return confirm(true)
                   void task(async () => {
                     set(await client.call('changeFeed', { review, previous: feed.connection }))
-                    clear?.()
                     confirm(false)
                   })
                 }}
