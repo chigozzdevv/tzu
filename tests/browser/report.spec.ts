@@ -26,26 +26,30 @@ test('a saved report has one copy control and copies only the selected revision'
     settings: { ...first.settings, audience: 'Negotiation' },
   }
   session.reports = [first, last]
-  await page.exposeFunction('reportCall', (method: string, input: { report?: string }) => {
-    switch (method) {
-      case 'welcome':
-        return { jira: true, installation: 'site', recent: [] }
-      case 'open':
-        return {
-          review: { id: review },
-          source: { id: 'direct', title: 'Support', passages: [] },
-          canEdit: true,
-          runs: [run],
-          installation: 'site',
-        }
-      case 'result':
-        return session
-      case 'export':
-        return { ready: session, report: session.reports.find((r) => r.id === input.report) }
-      default:
-        throw Error(method)
-    }
-  })
+  await page.exposeFunction(
+    'reportCall',
+    (method: string, input: { report?: string; history?: boolean }) => {
+      switch (method) {
+        case 'welcome':
+          return { jira: true, installation: 'site', recent: [] }
+        case 'open':
+          return {
+            review: { id: review },
+            source: { id: 'direct', title: 'Support', passages: [] },
+            canEdit: true,
+            runs: [run],
+            reports: input.history ? session.reports : [],
+            installation: 'site',
+          }
+        case 'result':
+          return session
+        case 'export':
+          return { ready: session, report: session.reports.find((r) => r.id === input.report) }
+        default:
+          throw Error(method)
+      }
+    },
+  )
   await page.route('**/bridge.ts*', (route) =>
     route.fulfill({
       contentType: 'text/javascript',
@@ -53,9 +57,10 @@ test('a saved report has one copy control and copies only the selected revision'
         Object.defineProperty(navigator, 'clipboard', {value: {
           async writeText(value) { document.body.dataset.copied = value }
         }})
+        let update
         return {
-          history: {location: {pathname: '${reviewPath(review, run, last.id)}'}, listen(){return ()=>{}}},
-          client: {origin:'https://example.test', call:window.reportCall}
+          history: {location: {pathname: '${reviewPath(review, run, last.id)}'}, listen(fn){update=fn;return ()=>{}}},
+          client: {origin:'https://example.test', call:window.reportCall, navigate(pathname){update({pathname})}}
         }
       }`,
     }),
@@ -74,6 +79,10 @@ test('a saved report has one copy control and copies only the selected revision'
   const history = button('Review history')
   const body = app.locator('body')
   await expect(button('Copy report')).toBeVisible()
+  await expect(app.getByText(/^Negotiation · Saved/)).toBeVisible()
+  await expect(app.getByText(/Revision 2|Back to latest|Saved reports/)).toHaveCount(0)
+  await expect(app.getByLabel('Audience')).toHaveCount(0)
+  await expect(app.locator('.report-tools small')).toHaveText('November 2026 · 100 requests')
   await expect(history).toHaveCount(0)
   await expect(app.getByRole('heading', { name: 'Monthly performance' })).toHaveCount(0)
   await expect(app.getByRole('heading', { name: 'November 2026' })).toBeVisible()
@@ -101,20 +110,26 @@ test('a saved report has one copy control and copies only the selected revision'
   await expect(body).toHaveAttribute('data-copied', /^Negotiation brief\n/)
   await expect(body).toHaveAttribute('data-copied', /References\nRun /)
   await page.locator('iframe').evaluate((el) => el.setAttribute('width', '320'))
-  await button('Revision 2 · Negotiation').click()
-  await expect(app.locator('.more-list button')).toHaveCount(1)
-  await app.getByRole('button', { name: /Revision 1 · Executive/ }).click()
-  await expect(button('Revision 1 · Executive')).toBeVisible()
+  await button('More actions').click()
+  await history.click()
+  await expect(app.getByRole('heading', { name: 'Review history' })).toHaveCount(0)
+  await expect(button('Open Negotiation report')).toBeVisible()
+  await expect(button('View results')).toBeVisible()
+  expect(await body.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(320)
+  await button('Open Executive report').click()
+  await expect(app.getByText(/^Executive · Saved/)).toBeVisible()
   await actions.click()
   await expect(link).toBeInViewport({ ratio: 1 })
   await link.click()
   await expect(body).toHaveAttribute('data-copied', url(first))
-  await button('Back to latest').click()
+  await button('Back').click()
+  await expect(button('Open Executive report')).toBeVisible()
+  await button('Back').click()
+  await expect(app.getByText(/^Negotiation · Saved/)).toBeVisible()
+  await button('Back').click()
+  await expect(app.getByLabel('Audience')).toBeVisible()
   await expect(actions).toHaveCount(0)
   await expect(button('Export PDF')).toBeVisible()
-  await button('Saved reports').click()
-  await expect(app.locator('.more-list button')).toHaveCount(2)
-  expect(await body.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(320)
-  await app.getByLabel('Audience').focus()
-  await expect(app.locator('.more-list')).toHaveCount(0)
+  await expect(button('Save report')).toBeVisible()
+  await expect(app.getByText(/Back to latest|Saved reports|Review history/)).toHaveCount(0)
 })

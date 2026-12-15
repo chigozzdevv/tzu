@@ -258,8 +258,7 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
     return (
       <Statement
         key={live.snapshot.id + latest.month}
-        review={id}
-        title={data.source.title}
+        data={data}
         live={live}
         month={latest.month}
         close={() => read(false)}
@@ -268,7 +267,12 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
   if (detail && live && latest)
     return (
       <>
-        <Heading title={data.source.title} status="Active" onBack={() => expand(undefined)} />
+        <Heading
+          title={data.source.title}
+          status="Active"
+          backLabel="Back to monitoring"
+          onBack={() => expand(undefined)}
+        />
         <Evidence
           key={JSON.stringify(detail)}
           run={live.result}
@@ -290,26 +294,23 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           initial={detail.group}
           context={period(latest.month)}
         />
-        <div className="actions">
-          <button type="button" onClick={() => expand(undefined)}>
-            Back to monitoring
-          </button>
-        </div>
       </>
     )
   return (
     <section className="monitor">
       <Heading title={data.source.title} status="Active">
         <div className="contract-links">
-          <button
-            type="button"
-            className="bare tool"
-            aria-label="Alerts"
-            title="Alerts"
-            onClick={() => setPopup('alerts')}
-          >
-            {watch.policy.enabled ? <Bell size={18} /> : <BellOff size={18} />}
-          </button>
+          {(!watch.terms || watch.policy.enabled || pending) && (
+            <button
+              type="button"
+              className="bare tool"
+              aria-label="Alerts"
+              title="Alerts"
+              onClick={() => setPopup('alerts')}
+            >
+              {watch.policy.enabled ? <Bell size={18} /> : <BellOff size={18} />}
+            </button>
+          )}
           <More>
             <button type="button" onClick={() => client.navigate(url + '/source')}>
               <FileText />

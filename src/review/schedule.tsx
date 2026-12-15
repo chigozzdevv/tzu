@@ -196,9 +196,6 @@ export function Schedule({
             </div>
           ))}
           <div className="actions">
-            <button type="button" className="tc-link" onClick={() => go('Impact')}>
-              Back to impact
-            </button>
             <button type="button" className="tc-primary" onClick={() => go('Counteroffer')}>
               Counteroffer
             </button>

@@ -7,32 +7,9 @@
   min-height: 39px;
   border-color: #d6d6dc;
 }
-.desk .report-tools .tc-actions {
-  position: relative;
-  min-height: 39px;
-}
-.desk .report-tools .bare.tool {
-  min-height: 39px;
-  gap: 8px;
-}
 .desk .report-copy .more-list {
   top: auto;
   bottom: calc(100% + 4px);
-}
-.desk .report-tools .more .more-list {
-  left: 0;
-  right: auto;
-  max-height: min(45dvh, 320px);
-  max-width: calc(100cqw - 2 * var(--gutter));
-  min-width: 0;
-  overflow-y: auto;
-}
-.desk .report-tools select + .more {
-  position: static;
-}
-.desk .report-tools select + .more .more-list {
-  right: 0;
-  left: auto;
 }
 .desk .actions.report-bar {
   flex-direction: row;
@@ -106,21 +83,36 @@
 .desk .passages :where(p) + p {
   margin-top: 12px;
 }
-.desk .history-item + .history-item {
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
-  margin-top: 14px;
+.desk .history-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.desk .history-item button.bare {
+  display: grid;
+  flex: 1;
+  justify-content: start;
+  justify-items: start;
+  gap: 3px;
+  padding-block: 10px;
+  text-align: left;
+  font-size: 14px;
+}
+.desk .history-item .history-link span {
+  color: var(--accent);
+}
+.desk .history-link:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .desk .history-item time {
-  display: block;
-  margin-top: 2px;
   color: var(--sub);
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 450;
 }
-.desk .history-item .tc-actions {
-  gap: 16px;
+.desk .history-item .tc-link {
+  flex-shrink: 0;
 }
-.desk .history-item button,
 .desk .new-analysis button {
   border-color: var(--line);
   font-size: 13px;
@@ -133,12 +125,6 @@
   align-items: center;
   gap: 12px;
 }
-.desk .report-tools .more .more-list button {
-  justify-content: space-between;
-  flex-wrap: wrap;
-  row-gap: 2px;
-}
-.desk .history h2,
 .desk .new-analysis h2 {
   font-size: 16px;
   letter-spacing: -0.018em;
@@ -147,7 +133,6 @@
   margin: 0;
 }
 @container (max-width: 480px) {
-  .desk .history-item .tc-actions,
   .desk .new-analysis .tc-actions {
     width: 100%;
     justify-content: space-between;
@@ -225,12 +210,6 @@
     font-size: 12px;
     overflow-wrap: anywhere;
     padding-inline: 2px;
-  }
-}
-@container (max-width: 380px) {
-  .desk .report-tools .more .more-list button {
-    flex-direction: column;
-    align-items: flex-start;
   }
 }
 @media (pointer: coarse) {

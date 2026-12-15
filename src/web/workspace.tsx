@@ -15,6 +15,9 @@ const dashboard = (path: string) => ['/', '/sample', '/contracts'].includes(path
 export function Screen({ path, client }: { path: string; client: Client }) {
   if (path === '/new') return <Intake />
   if (path === '/inbox') return <Inbox />
+  const monthly = /^\/reviews\/([a-f0-9-]+)\/statements\/([a-f0-9-]+)\/?$/.exec(path)
+  if (monthly?.[1])
+    return <Review client={client} review={monthly[1]} mode="statement" report={monthly[2]} />
   const ids =
     /^\/reviews\/([a-f0-9-]+)(?:\/runs\/([a-f0-9-]+)(?:\/reports\/([a-f0-9-]+))?|\/(active|alerts|schedule|source|history))?\/?$/.exec(
       path,
@@ -81,7 +84,13 @@ export function Workspace({ preview = false }: { preview?: boolean }) {
       })
       if (!live) return
       setClient(client)
-      move(history.location.pathname)
+      const initial = history.location.pathname
+      const parent = /^(\/reviews\/[a-f0-9-]+\/runs\/[a-f0-9-]+)\/reports\//.exec(initial)?.[1]
+      if (parent) {
+        pathRef.current = parent
+        tabs.current.set(parent, 'Report')
+      }
+      move(initial)
       stop = history.listen(({ pathname }) => move(pathname))
     }
     void connect().catch(() => {

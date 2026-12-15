@@ -1,48 +1,49 @@
-import { type ReactNode, useState } from 'react'
+import { useState } from 'react'
 import type { AuditEvent, ReviewData, Source } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { reviewPath } from '@/ui/client'
 import { useDesk } from '@/ui/desk'
+import { period } from '@/ui/format'
 
-export function ContractText({ source, expanded }: { source: Source; expanded: boolean }) {
+export function ContractText({
+  source,
+  expanded,
+  standalone = false,
+}: {
+  source: Source
+  expanded: boolean
+  standalone?: boolean
+}) {
   const paragraphs = source.passages.filter((p) => p.text !== 'Embedded content requires review.')
   const firstIsTitle =
     source.kind !== 'combined' && paragraphs.length > 1 && paragraphs[0]?.text === source.title
+  const text = (
+    <article aria-label="Contract text">
+      {paragraphs.slice(firstIsTitle ? 1 : 0).map((p) => (
+        <p key={p.id}>{p.text}</p>
+      ))}
+      {paragraphs.length < source.passages.length && (
+        <small>Embedded content is outside this review.</small>
+      )}
+    </article>
+  )
+  if (standalone) return <div className="passages">{text}</div>
   return (
     <details className="passages" open={expanded}>
       <summary>Contract text</summary>
-      <article aria-label="Contract text">
-        {paragraphs.slice(firstIsTitle ? 1 : 0).map((p) => (
-          <p key={p.id}>{p.text}</p>
-        ))}
-        {paragraphs.length < source.passages.length && (
-          <small>Embedded content is outside this review.</small>
-        )}
-      </article>
+      {text}
     </details>
   )
 }
 
 const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
 
-function HistoryItem({
-  name,
-  created,
-  children,
-}: {
-  name: string
+type RecordLink = {
+  label: string
+  action: string
+  path: string
   created?: number
-  children: ReactNode
-}) {
-  return (
-    <div className="tc-row history-item">
-      <div>
-        <strong>{name}</strong>
-        {created && <time dateTime={new Date(created).toISOString()}>{date.format(created)}</time>}
-      </div>
-      <div className="tc-actions">{children}</div>
-    </div>
-  )
+  run?: string
 }
 
 export function ReviewHistory({
@@ -54,46 +55,64 @@ export function ReviewHistory({
   reuse?: (run: string) => void
   busy: boolean
 }) {
-  const { client } = useDesk()
-  const { runs, review, plan, runDates } = data
+  const { client, tabs } = useDesk()
+  const { runs, review, plan, runDates, reports = [] } = data
+  const path = reviewPath(review.id)
+  const rows: RecordLink[] = runs.map((run, index) => ({
+    run,
+    created: runDates?.[run],
+    path: reviewPath(review.id, run),
+    label: runDates?.[run]
+      ? 'Service levels'
+      : index === 0
+        ? 'Latest review'
+        : 'Review ' + (runs.length - index),
+    action: 'View results',
+  }))
+  if (plan)
+    rows.push({
+      created: plan.created,
+      path: path + '/schedule',
+      label: plan.plan.kind === 'lease' ? 'Payment schedule' : 'Delivery schedule',
+      action: 'View schedule',
+    })
+  for (const file of reports) {
+    const label =
+      file.settings.audience + ' report' + (file.month ? ' · ' + period(file.month) : '')
+    rows.push({
+      created: file.created,
+      path: file.month ? path + '/statements/' + file.id : reviewPath(review.id, file.run, file.id),
+      label,
+      action: 'Open ' + label,
+    })
+  }
+  rows.sort((a, b) => (b.created ?? 0) - (a.created ?? 0))
   return (
-    <section className="tc-card history">
-      <h2>Review history</h2>
-      {plan && (
-        <HistoryItem
-          name={plan.plan.kind === 'lease' ? 'Payment schedule' : 'Delivery schedule'}
-          created={plan.created}
-        >
+    <section className="history" aria-label="Review history">
+      {rows.map(({ path, label, action, created, run }) => (
+        <div className="history-item" key={path}>
           <button
             type="button"
-            onClick={() => client.navigate(reviewPath(review.id) + '/schedule')}
+            className="bare history-link"
+            aria-label={action}
+            onClick={() => {
+              if (run || path.endsWith('/schedule')) tabs.set(path, 'Impact')
+              client.navigate(path)
+            }}
           >
-            View schedule
+            <span>{label}</span>
+            {created && (
+              <time dateTime={new Date(created).toISOString()}>{date.format(created)}</time>
+            )}
           </button>
-        </HistoryItem>
-      )}
-      {runs.map((id, index) => (
-        <HistoryItem
-          key={id}
-          name={
-            runDates?.[id]
-              ? 'Service levels'
-              : index === 0
-                ? 'Latest review'
-                : 'Review ' + (runs.length - index)
-          }
-          created={runDates?.[id]}
-        >
-          {reuse && (
-            <button type="button" className="tc-link" disabled={busy} onClick={() => reuse(id)}>
+          {run && reuse && (
+            <button type="button" className="tc-link" disabled={busy} onClick={() => reuse(run)}>
               Reuse settings
             </button>
           )}
-          <button type="button" onClick={() => client.navigate(reviewPath(review.id, id))}>
-            View results
-          </button>
-        </HistoryItem>
+        </div>
       ))}
+      {!rows.length && <p>No results or reports yet.</p>}
       {data.canEdit && !client.local && <Activity review={review.id} />}
     </section>
   )

@@ -7,11 +7,8 @@ import { type NoteStatus, ReviewNote } from '@/review/review-note'
 import type { Report, ReportSettings } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { useDesk } from '@/ui/desk'
+import { periodRange, requestCount } from '@/ui/format'
 import { More } from '@/ui/overlay'
-
-function revisionLabel(item: Report) {
-  return 'Revision ' + item.revision + ' · ' + item.settings.audience
-}
 
 export function ReportView({
   status,
@@ -21,7 +18,6 @@ export function ReportView({
   save,
   open,
   initial,
-  items = [],
   runs,
   month,
   share,
@@ -36,37 +32,30 @@ export function ReportView({
   save?: (settings: ReportSettings, operation: string) => Promise<Report>
   open?: (report: Report) => Promise<Model>
   initial?: Report
-  items?: Report[]
   snapshot?: Snapshot
   runs?: Run[]
   month?: string
   share?: (item: Report) => Promise<void>
 }) {
   const { client } = useDesk()
-  const [selected, select] = useState(initial)
-  const [copy, setCopy] = useState<Model>()
+  const [saved, setSaved] = useState<Report>()
+  const selected = initial ?? saved
   const [settings, set] = useState<ReportSettings>(
     initial?.settings ?? { audience: 'Executive', charts: false, evidence: false, detailed: false },
   )
-  const [saved, add] = useState(() => items)
   const operation = useRef<string>(crypto.randomUUID())
   const { busy, task, note, setNote, error } = useActivity()
-  const model = copy ?? build(settings, selected)
-  const alternatives = saved.filter((item) => item.id !== selected?.id).reverse()
+  const model = build(settings, initial)
+  const context =
+    initial && snapshot
+      ? periodRange(snapshot.from, snapshot.through) + ' · ' + requestCount(snapshot.tickets.length)
+      : model.context
   const singleMonth = snapshot?.tickets.length && snapshot.from === snapshot.through
   function change(next: ReportSettings) {
-    setCopy(undefined)
-    select(undefined)
+    setSaved(undefined)
     set(next)
     setNote('')
     operation.current = crypto.randomUUID()
-  }
-  async function view(item: Report) {
-    if (!open) return
-    const result = await open(item)
-    setCopy(result)
-    select(item)
-    set(item.settings)
   }
   async function verified() {
     return selected && open ? open(selected) : draft ? draft(settings) : model
@@ -74,66 +63,32 @@ export function ReportView({
   return (
     <>
       <div className="tc-row report-tools">
-        <div className="tc-actions">
-          {!selected && (
-            <select
-              aria-label="Audience"
-              disabled={busy}
-              value={settings.audience}
-              onChange={(e) =>
-                change({ ...settings, audience: e.target.value as ReportSettings['audience'] })
-              }
-            >
-              <option>Executive</option>
-              {!monthly && <option>Negotiation</option>}
-              <option>Operations</option>
-            </select>
-          )}
-          {alternatives.length > 0 ? (
-            <More
-              disabled={busy}
-              trigger={
-                <>
-                  {selected ? revisionLabel(selected) : 'Saved reports'}
-                  <ChevronDown size={15} aria-hidden="true" />
-                </>
-              }
-            >
-              {alternatives.map((item) => (
-                <button
-                  type="button"
-                  key={item.id}
-                  disabled={busy}
-                  onClick={() => task(() => view(item))}
-                >
-                  {revisionLabel(item)}
-                  <small>
-                    {new Date(item.created).toLocaleDateString('en-GB', { dateStyle: 'medium' })}
-                  </small>
-                </button>
-              ))}
-            </More>
-          ) : (
-            selected && <strong>{revisionLabel(selected)}</strong>
-          )}
-          {selected && (
-            <button
-              type="button"
-              className="tc-link"
-              disabled={busy}
-              onClick={() => change(settings)}
-            >
-              Back to latest
-            </button>
-          )}
-        </div>
-        <small>{model.context}</small>
+        {initial ? (
+          <strong>
+            {initial.settings.audience} · Saved{' '}
+            {new Date(initial.created).toLocaleDateString('en-GB', { dateStyle: 'medium' })}
+          </strong>
+        ) : (
+          <select
+            aria-label="Audience"
+            disabled={busy}
+            value={settings.audience}
+            onChange={(e) =>
+              change({ ...settings, audience: e.target.value as ReportSettings['audience'] })
+            }
+          >
+            <option>Executive</option>
+            {!monthly && <option>Negotiation</option>}
+            <option>Operations</option>
+          </select>
+        )}
+        <small>{context}</small>
       </div>
       <article className="paper">
         {model.warning && <p className="attention">{model.warning}</p>}
         <ReviewNote
           text={model.insight}
-          status={!selected && settings.audience !== 'Negotiation' ? status : undefined}
+          status={!initial && settings.audience !== 'Negotiation' ? status : undefined}
         />
         {model.sections.map(({ kind, heading, lines }, index) => {
           if (kind === 'summary' && singleMonth) return null
@@ -150,7 +105,7 @@ export function ReportView({
             <div key={key}>
               <h2>{heading}</h2>
               {text}
-              {index === 0 && runs && month && !selected && (
+              {index === 0 && runs && month && !initial && (
                 <Comparison
                   snapshot={snapshot}
                   runs={runs}
@@ -162,7 +117,7 @@ export function ReportView({
           )
         })}
       </article>
-      {save && !selected && (
+      {save && !initial && (
         <details className="adjust">
           <summary>Report options</summary>
           <div className="tc-actions">
@@ -172,6 +127,7 @@ export function ReportView({
                 <label className="tc-check" key={key}>
                   <input
                     type="checkbox"
+                    disabled={busy}
                     checked={settings[key]}
                     onChange={(e) => change({ ...settings, [key]: e.target.checked })}
                   />
@@ -260,8 +216,8 @@ export function ReportView({
                 task(async () => {
                   const item = await save(settings, operation.current)
                   operation.current = crypto.randomUUID()
-                  add((old) => [...old.filter((r) => r.id !== item.id && r.run === item.run), item])
-                  await view(item)
+                  setSaved(item)
+                  setNote('Report saved.')
                 })
               }
             >

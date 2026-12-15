@@ -62,7 +62,7 @@ export function Service({
   report?: string
   collect?: (session: Session) => void
 }) {
-  const { client, reload, items, saved: savePath } = useDesk()
+  const { client, reload, items, saved: savePath, tabs: visited } = useDesk()
   const { snapshot, settings, review } = initial.analysis
   const { source, canEdit } = data
   const starting = useMemo(() => options(initial), [initial])
@@ -70,7 +70,16 @@ export function Service({
   const [terms, edit] = useState(starting.values)
   const [dirty, mark] = useState(false)
   const tabs = useTabs(report ? 'Report' : undefined)
-  const { go, tab } = tabs
+  const { tab } = tabs
+  function go(target: typeof tab) {
+    if (report && target !== 'Report') {
+      const destination = reviewPath(review, initial.analysis.id)
+      visited.set(destination, target)
+      client.navigate(destination)
+      return
+    }
+    tabs.go(target)
+  }
   const { task, error, busy } = useActivity()
   const runs = useMemo(
     () =>
@@ -463,9 +472,6 @@ export function Service({
               .join(' · ')}
           />
           <div className="actions">
-            <button type="button" className="tc-link" onClick={() => go('Impact')}>
-              Back to impact
-            </button>
             <button type="button" className="tc-primary" onClick={() => go('Counteroffer')}>
               {locked ? 'View' : 'Edit'} counteroffer
               <ArrowRight size={16} />
@@ -576,13 +582,13 @@ export function Service({
       {tab === 'Report' &&
         (protectedReport || !report || dirty || session.analysis.id !== initial.analysis.id ? (
           <ReportView
+            key={protectedReport?.id}
             active={!!watch}
             status={status}
             snapshot={snapshot}
             initial={protectedReport}
             draft={exportDraft}
             build={(options, saved) => (saved ? buildModel(session, saved) : summary(options))}
-            items={dirty ? [] : session.reports}
             runs={runs}
             month={month}
             save={
@@ -595,6 +601,8 @@ export function Service({
                       operation,
                       forecast.result ? forecast.id : undefined,
                     )
+                    if (item.run !== state.analysis.id)
+                      throw Error('Reopen the review to see the saved report.')
                     store({
                       ...state,
                       reports: [...state.reports.filter((r) => r.id !== item.id), item],

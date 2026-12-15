@@ -4,6 +4,7 @@ import { LinkedTerms } from '@/review/links'
 import { Active, Alerts } from '@/review/monitor'
 import { Schedule } from '@/review/schedule'
 import { Service } from '@/review/service'
+import { SavedStatement } from '@/review/statement'
 import type { Obligation } from '@/shared/insights'
 import type { Configuration, Effective, ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
@@ -42,7 +43,10 @@ export function Review({ client, review, run, report, mode }: Props) {
     let timer: number | undefined
     async function check(first: boolean) {
       try {
-        const latest = await client.call('open', { review })
+        const latest = await client.call('open', {
+          review,
+          ...((mode === 'history' || mode === 'statement') && { history: true }),
+        })
         if (!live) return
         if (latest.changed) {
           load(latest)
@@ -104,7 +108,7 @@ export function Review({ client, review, run, report, mode }: Props) {
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', recheck)
     }
-  }, [client, review, run, prior, recovered])
+  }, [client, review, run, mode, prior, recovered])
 
   if (blocked)
     return (
@@ -169,6 +173,13 @@ export function Review({ client, review, run, report, mode }: Props) {
   const overview = !setup && !prior && !rule
   const hasResults = data.runs.length > 0 || !!data.plan
   if (!changed) {
+    if (mode === 'statement')
+      return (
+        <SavedStatement
+          data={data}
+          item={data.reports.find((item) => item.month && item.id === report)}
+        />
+      )
     if (run && ready && !prior)
       return (
         <Service
@@ -223,7 +234,7 @@ export function Review({ client, review, run, report, mode }: Props) {
             }
           />
         ) : (
-          <ContractText source={source} expanded />
+          <ContractText source={source} expanded standalone />
         )}
         {error && <p role="alert">{error}</p>}
       </>
@@ -326,18 +337,19 @@ export function Review({ client, review, run, report, mode }: Props) {
             />
           )}
           {overview && hasResults && !data.ai && (
-            <ReviewHistory
-              data={data}
-              busy={busy}
-              reuse={
-                canEdit && data.jira
-                  ? (id) =>
-                      task(async () => {
-                        refresh(await collectResult(client, review, id))
-                      })
-                  : undefined
+            <button
+              type="button"
+              className="tc-primary"
+              onClick={() =>
+                client.navigate(
+                  data.runs[0]
+                    ? reviewPath(review, data.runs[0])
+                    : reviewPath(review) + '/schedule',
+                )
               }
-            />
+            >
+              View results
+            </button>
           )}
           {canEdit &&
             !watch &&

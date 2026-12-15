@@ -240,11 +240,11 @@ test('trace a quoted commitment through nine service types into missed deadlines
   await expect(text).toContainText('Deliver a service review')
   await expect(app.getByText('Juniper agreement', { exact: true })).toHaveCount(1)
   await expect(app.getByRole('button', { name: 'Open in Confluence' })).toHaveCount(0)
-  const summary = app.getByText('Contract text', { exact: true })
-  await summary.press('Enter')
-  await expect(text).toBeHidden()
-  await summary.press('Enter')
-  await expect(text).toBeVisible()
+  await expect(app.getByText('Contract text', { exact: true })).toHaveCount(0)
+  await expect(app.getByRole('button', { name: 'Contract', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   expect(
     await app.locator('.desk .body').evaluate((node) => node.scrollWidth <= node.clientWidth),
   ).toBe(true)

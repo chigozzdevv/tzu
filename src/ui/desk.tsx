@@ -29,11 +29,13 @@ export function Heading({
   status,
   children,
   onBack,
+  backLabel = 'Back',
 }: {
   title: string
   status?: string
   children?: ReactNode
   onBack?: () => void
+  backLabel?: string
 }) {
   const { back } = useDesk()
   return (
@@ -41,8 +43,8 @@ export function Heading({
       <button
         type="button"
         className="bare back"
-        aria-label="Back"
-        title="Back"
+        aria-label={backLabel}
+        title={backLabel}
         onClick={onBack ?? back}
       >
         <ArrowLeft size={21} strokeWidth={2} aria-hidden="true" />
