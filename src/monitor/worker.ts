@@ -5,6 +5,7 @@ import { investigate } from '@/agent/analysis'
 import { monthAt, monthStart } from '@/engine/clock'
 import { replay } from '@/engine/replay'
 import { advanceBatch, type Batch, begin } from '@/evidence/collect'
+import { applyConfirmations } from '@/evidence/confirm'
 import { compareActual, type Ledger, roll } from '@/forecast/tracking'
 import { asOwner } from '@/integrations/identity'
 import { journalFor } from '@/monitor/actuals'
@@ -127,6 +128,7 @@ export async function checkContract(id: string, cursor?: string, origin?: Job['o
         const tickets = batch.tickets.filter((t) => t.created >= watch.started)
         if (await missingPending(id, last, tickets))
           throw new ReviewError('A pending request disappeared from the verified scope.')
+        await applyConfirmations(id, watch.id, tickets)
         const snapshot = {
           id: randomUUID(),
           zone,

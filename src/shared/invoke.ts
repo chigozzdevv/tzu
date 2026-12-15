@@ -112,6 +112,15 @@ export type Api = {
   open: (input: { review: string }) => ReviewData
   start: (input: { review: string; settings: Configuration }) => Progress
   resume: (input: { review: string; collection: string }) => Progress
+  correct: (input: {
+    review: string
+    run?: string
+    snapshot: string
+    ticket: string
+    event?: string
+    reason: string
+    reference: string
+  }) => Saved
   save: (input: { review: string; snapshot: string; scenarios: Terms[] }) => Saved
   result: (input: { review: string; run: string }) =>
     | (Ready & {

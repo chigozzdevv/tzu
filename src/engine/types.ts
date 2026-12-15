@@ -11,6 +11,14 @@ export type Ticket = {
   events: Reply[]
   complete: boolean
   uncertainCustomer?: boolean
+  confirmation?: {
+    at: number
+    event?: string
+    reference: string
+    reason: string
+    through: number
+    original: string
+  }
 }
 export type Snapshot = {
   population?: string

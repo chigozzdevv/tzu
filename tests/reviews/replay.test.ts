@@ -731,6 +731,23 @@ it('checks new requests only after activation, deduplicates alerts and stops on 
     await checkContract(review)
     expect((await ok('live', { review }))?.result.monthly[0]?.unknown).toBe(3)
     expect((await ok('welcome', {})).recent[0]?.notices?.map((n) => n.event)).toEqual(['health'])
+    const unresolved = await ok('live', { review })
+    if (!unresolved) throw Error()
+    const confirmation = {
+      review,
+      snapshot: unresolved.snapshot.id,
+      ticket: '100',
+      reason: 'Confirmed no public support reply',
+      reference: 'Help desk',
+    }
+    expect((await invoke('correct', { ...confirmation, snapshot: '0'.repeat(64) })).ok).toBe(false)
+    await ok('correct', confirmation)
+    expect(jobs.pop()).toEqual({ id: review, origin: 'manual' })
+    await checkContract(review,undefined,'manual')
+    expect((await ok('live', { review }))?.result.monthly[0]).toMatchObject({
+      unknown: 2,
+      missed: 1,
+    })
     flags.empty = false
     flags.delay = 300
     await checkContract(review)
@@ -1895,4 +1912,28 @@ it('accepts signed aggregate receipts only from the active connection and limits
   await ok('changeFeed', { review, previous: rotated?.connection ?? null })
   expect(await ok('readFeed', { review })).toBeNull()
   expect(await post(body)).toEqual(rejected)
+})
+
+it('records verified missing replies in a separate immutable replay with source and reason', async () => {
+  flags.empty = true
+  const { review, run } = await fixture()
+  const initial = await ok('result', { review, run })
+  if (!initial) throw Error()
+  const input = {
+    review,
+    run,
+    snapshot: initial.analysis.snapshot.id,
+    ticket: '100',
+    reason: 'Checked the complete project record',
+    reference: 'HELP-1',
+  }
+  expect((await invoke('correct', { ...input, event: '123' })).ok).toBe(false)
+  expect((await invoke('correct', input, 'other')).ok).toBe(false)
+  const corrected = await ok('correct', input)
+  expect(corrected.id).not.toBe(run)
+  expect((await ok('correct', input)).id).toBe(corrected.id)
+  const next = await ok('result', { review, run: corrected.id })
+  expect(next?.results[0]?.rows[0]?.status).toBe('missed')
+  expect(next?.analysis.snapshot.tickets[0]?.confirmation?.reference).toBe('HELP-1')
+  expect((await ok('result', { review, run }))?.results[0]?.rows[0]?.status).toBe('unknown')
 })

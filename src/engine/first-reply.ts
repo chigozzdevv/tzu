@@ -36,12 +36,19 @@ export function firstReply(ticket: Ticket, terms: Terms, cutoff: number, zone: s
   const ordered = ticket.events
     .filter((e) => e.at >= created && e.at <= cutoff)
     .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))
-  const reply = ordered.find((e) => e.kind === 'support')
+  const reply = ordered.find(
+    (e) => e.kind === 'support' || (e.kind === 'unknown' && e.id === ticket.confirmation?.event),
+  )
   const details = { id, month, deadline, ...(reply ? { reply, elapsed: reply.at - created } : {}) }
   // A timely verified reply proves the outcome even if an earlier actor is unidentified.
   if (reply && reply.at <= deadline)
     return { ...details, status: 'met', reason: 'Verified public reply on or before the deadline.' }
-  const ambiguous = ordered.some((e) => e.kind === 'unknown' && e.at <= deadline)
+  const ambiguous = ordered.some(
+    (e) =>
+      e.kind === 'unknown' &&
+      e.at <= deadline &&
+      (!ticket.confirmation || e.at > ticket.confirmation.through),
+  )
   if (!ticket.complete || ambiguous)
     return {
       ...details,

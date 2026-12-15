@@ -197,6 +197,15 @@ export const schemas = {
   open: z.strictObject(ref),
   start: z.strictObject({ ...ref, settings }),
   resume: z.strictObject({ ...ref, collection: id }),
+  correct: z.strictObject({
+    ...ref,
+    run: id.optional(),
+    snapshot: id,
+    ticket: z.string().regex(/^\d+$/),
+    event: z.string().min(1).max(128).optional(),
+    reason: z.string().trim().min(4).max(400),
+    reference: z.string().trim().min(2).max(140),
+  }),
   save: z.strictObject({
     ...ref,
     snapshot: id,

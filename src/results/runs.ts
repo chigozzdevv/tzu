@@ -19,6 +19,14 @@ export async function save(actor: string, { review, snapshot, scenarios }: Input
   if (evidence.review !== review || evidence.snapshot.id !== snapshot) denied()
   await verifyRule(review, evidence.settings, scenarios[0])
   await verifyTickets(evidence.snapshot.tickets)
+  return storeRun(ref, evidence, scenarios)
+}
+export async function storeRun(
+  ref: import('@/shared/review').Review,
+  evidence: Evidence,
+  scenarios: Analysis['scenarios'],
+) {
+  const review = ref.id
   const services = servicesIn(evidence.snapshot)
   if (scenarios.some((terms) => missingServices(services, terms).length)) {
     throw new ReviewError(
@@ -106,6 +114,11 @@ export async function loadRun(
       )
   }
   if (!owner) {
+    for (const ticket of data.analysis.snapshot.tickets)
+      if (ticket.confirmation) {
+        ticket.confirmation.reason = ''
+        ticket.confirmation.reference = ''
+      }
     data.analysis.settings.scope.support = []
     data.analysis.settings.scope.bots = []
     data.analysis.settings.assumption = 'Owner-confirmed scope'

@@ -4,6 +4,7 @@ import { plan } from '@/agent/chat'
 import { enabled } from '@/agent/provider'
 import { interpretSource, matchServices } from '@/agent/read'
 import { collect } from '@/evidence/collect'
+import { correct } from '@/evidence/correct'
 import { authors, examples, probe } from '@/evidence/probe'
 import { getPage } from '@/integrations/confluence/page'
 import { discover } from '@/integrations/confluence/search'
@@ -100,6 +101,7 @@ export const handler = makeResolver<Bridge>({
   open: route('open', (actor, p) => open(p.review, actor)),
   start: route('start', (actor, p) => collect(p.review, actor, p)),
   resume: route('resume', (actor, p) => collect(p.review, actor, p)),
+  correct: route('correct', correct),
   save: route('save', save),
   result: route('result', async (actor, p) => {
     const run = await loadRun(actor, p, false, true)
