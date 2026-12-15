@@ -263,3 +263,13 @@ it('compares booked shifts across time zones, holidays, adjacent periods and DST
     collision(template, [{ ...other, shift: { ...other.shift, start: 540, end: 600 } }]),
   ).toBeUndefined()
 })
+
+it('keeps a short, non-exact demand comparison out of the staffing simulation', () => {
+  const trimmed = { ...history, tickets: history.tickets.slice(0, -1) }
+  const result = prepare(trimmed, now)
+  if ('problem' in result) throw Error(result.problem)
+  expect(result.demand.repeat).toBe(true)
+  expect(result.draws).toEqual([])
+  expect(result.demand.requests.median).toBe(59)
+  expect(simulate(trimmed, now, [strict], plan, [])).toHaveProperty('problem')
+})

@@ -3,7 +3,7 @@ import { monthAt, monthStart, months } from '@/engine/clock'
 import type { Snapshot, Ticket } from '@/engine/types'
 
 export const trials = 1000
-export const version = 'workload-3'
+export const version = 'workload-4'
 export type Range = { low: number; median: number; high: number }
 export type Day = { date: string; weekday: number; count: number }
 export type Demand = {
@@ -14,6 +14,8 @@ export type Demand = {
   tests: { month: string; predicted: number; actual: number }[]
   error: number
   baselineError?: number
+  repeat?: boolean
+  simulationError?: number
   seasonal?: boolean
   window: number
 }
@@ -162,31 +164,55 @@ export function project(history: Day[], asOf: string): Projection {
       .filter((f) => f.window !== 0 || length >= 3)
       .reduce((a, b) => (error(b.tests.slice(0, length)) < error(a.tests.slice(0, length)) ? b : a))
   }
-  const tests = checks.map((_, i) => select(i).tests[i] as Demand['tests'][number])
-  const wape = error(tests)
-  const last = tests.at(-1)
-  if (
-    !Number.isFinite(wape) ||
-    wape > 0.3 ||
-    !last?.actual ||
-    Math.abs(last.predicted - last.actual) > last.actual * 0.5
-  )
-    return { problem: 'Recent demand was too unpredictable for a reliable forecast.' }
+  const estimates = checks.map((_, i) => select(i).tests[i] as Demand['tests'][number])
   const totals = new Map<string, number>()
   for (const day of history) {
     const month = day.date.slice(0, 7)
     totals.set(month, (totals.get(month) ?? 0) + day.count)
   }
-  const baselineError = error(
-    tests.map((t) => ({ ...t, predicted: totals.get(shiftMonth(t.month, -2)) as number })),
+  const baseline = estimates.map((t) => ({
+    ...t,
+    predicted: totals.get(shiftMonth(t.month, -2)) as number,
+  }))
+  const baselineError = error(baseline)
+  const simulationError = error(estimates)
+  const gain = estimates.map(
+    (t, i) => Math.abs((baseline[i]?.predicted ?? 0) - t.actual) - Math.abs(t.predicted - t.actual),
   )
-  if (wape > baselineError)
+  const mean = gain.reduce((a, b) => a + b, 0) / gain.length
+  const uncertainty = Math.sqrt(
+    gain.reduce((s, n) => s + (n - mean) ** 2, 0) / (gain.length * (gain.length - 1)),
+  )
+  const window = select(estimates.length).window
+  const latest = totals.get(through) ?? 0
+  const simulation = sample(history, month, window)
+  const priorMiss = range(estimates.map((t) => Math.abs(t.predicted - t.actual))).median
+  const disagreement = Math.abs(simulation.requests.median - latest)
+  const repeat =
+    simulationError > 0 &&
+    (mean <= uncertainty || gain.length < 6 || (window !== 0 && disagreement > priorMiss))
+  function reliable(scores: Demand['tests'], loss: number) {
+    const last = scores.at(-1)
+    return (
+      Number.isFinite(loss) &&
+      loss <= 0.3 &&
+      !!last?.actual &&
+      Math.abs(last.predicted - last.actual) <= last.actual * 0.5
+    )
+  }
+  const unpredictable = { problem: 'Recent demand was too unpredictable for a reliable forecast.' }
+  if (!reliable(estimates, simulationError)) return unpredictable
+  if (simulationError > baselineError)
     return {
       problem:
         'Repeating the last closed month was more accurate in recent tests. Recheck after another full month.',
     }
-  const window = select(tests.length).window
-  const { draws, requests } = sample(history, month, window)
+  const tests = repeat ? baseline : estimates
+  const wape = error(tests)
+  if (repeat && !reliable(tests, wape)) return unpredictable
+  const { draws, requests } = repeat
+    ? { draws: [], requests: { low: latest, median: latest, high: latest } }
+    : simulation
   if (!requests.low) return { problem: 'Too few active days to estimate monthly demand.' }
   const misses = tests.map((t) => Math.abs(t.actual - t.predicted)).sort((a, b) => a - b)
   const margin = misses[Math.min(misses.length, Math.ceil(0.8 * (misses.length + 1))) - 1] as number
@@ -203,7 +229,7 @@ export function project(history: Day[], asOf: string): Projection {
       error: wape,
       baselineError,
       window: Math.min(window || 12, expected.length),
-      ...(window === 0 && { seasonal: true }),
+      ...(repeat ? { repeat: true, simulationError } : window === 0 && { seasonal: true }),
       requests,
     },
     draws,

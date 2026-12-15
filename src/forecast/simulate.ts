@@ -64,6 +64,8 @@ export function simulate(
   const input = prepare(snapshot, now)
   if ('problem' in input) return { problem: input.problem }
   const { demand, draws, history, tickets } = input
+  if (demand.repeat)
+    return { problem: 'The last monthly total cannot establish intraday staffing needs.' }
   const { zone } = snapshot
   const metric = terms[0]?.metric
   if (!terms.length || terms.some((t) => t.metric !== metric))

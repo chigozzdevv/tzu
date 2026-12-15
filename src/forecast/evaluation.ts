@@ -3,7 +3,7 @@ import { months } from '@/engine/clock'
 import { calendarDays, type Day, project, type Range, version } from '@/forecast/demand'
 
 type Fold = { month: string; through: string; actual: number; baseline: number } & (
-  | { prediction: Range }
+  | { prediction: Range; method: 'last-closed' | 'simulation' }
   | { problem: string }
 )
 const sum = (rows: Day[]) => rows.reduce((n, d) => n + d.count, 0)
@@ -38,7 +38,11 @@ export function evaluate(counts: Map<string, number>) {
     folds.push(
       'problem' in result
         ? { ...common, problem: result.problem }
-        : { ...common, prediction: result.demand.requests },
+        : {
+            ...common,
+            method: result.demand.repeat ? 'last-closed' : 'simulation',
+            prediction: result.demand.requests,
+          },
     )
   }
   let volume = 0,
@@ -66,6 +70,7 @@ export function evaluate(counts: Map<string, number>) {
     eligible: folds.length,
     scored,
     withheld: folds.length - scored,
+    repeated: folds.filter((row) => 'method' in row && row.method === 'last-closed').length,
     wape: ratio(absolute, volume),
     baselineWape: ratio(naive, volume),
     meanAbsoluteError: ratio(absolute, scored),

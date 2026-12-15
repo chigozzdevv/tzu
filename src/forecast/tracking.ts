@@ -53,7 +53,8 @@ export function roll(
   if (asOf <= ledger.asOf) return ledger
   const month = shiftMonth(asOf, -1)
   const prior =
-    ledger.asOf === month && [version, 'weekly-1', 'workload-2'].includes(ledger.version)
+    ledger.asOf === month &&
+    [version, 'workload-3', 'weekly-1', 'workload-2'].includes(ledger.version)
       ? ledger.history
       : []
   const complete =

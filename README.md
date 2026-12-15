@@ -12,11 +12,15 @@ Tzu lets a team test a proposed contract against past Jira Service Management re
 4. **Decision** records a choice. The owner separately confirms when agreed terms take effect. **Report** produces a copy or PDF. Saved service reports belong to a specific run.
 5. The dashboard lists reviews owned by the current user. After opt-in, Forge checks active commitments hourly. Notifications go to the owner's Tzu inbox.
 
-When enabled, Claude Sonnet 5.5 on Forge identifies obligations and quotes the relevant wording. It suggests matches for real request types, explains results, investigates monitoring alerts and drafts audience-specific notes. Tzu verifies the quotes, checks proposed deadlines against Jira history and requires confirmation of the scope, clock and target. The replay engine calculates the figures. Rovo tools can inspect a permitted run, explore deadlines and create a private negotiation report on request. Only the owner can approve or activate terms. Tzu cannot sign or send a contract.
+Claude runs only in Forge development when TZU_AI=development. The $10 development allowance has no automatic refill. Staging and production keep model calls disabled. With this flag, Claude Sonnet 5.5 on Forge identifies obligations and quotes the relevant wording. It suggests matches for real request types, explains results, investigates monitoring alerts and drafts audience-specific notes. Tzu verifies the quotes, checks proposed deadlines against Jira history and requires confirmation of the scope, clock and target. The replay engine calculates the figures. Rovo tools can inspect a permitted run, explore deadlines and create a private negotiation report on request. Only the owner can approve or activate terms. Tzu cannot sign or send a contract.
 
 An active agreement can have several linked obligations. Owners can review an amendment before switching the affected obligation, confirm deliveries and payments with an evidence reference, and reconcile monthly operating costs. Alerts stay in the owner's Tzu inbox.
 
 **Forecasting** uses complete Jira months to estimate next month's request volume, then tests a confirmed roster against the current terms, proposal and counteroffer. The [engineering record](docs/engineering.md) explains the evidence thresholds, monthly accuracy checks, limitations and verification history.
+
+Owners can verify an uncertain first reply from **Evidence** after the deadline using a reference and reason. Each correction creates a new result. Active monitoring reuses a verification for up to seven days while the Jira request is unchanged. Review history includes an owner-only activity log. Reopening a draft as its owner renews its 30-day retention. Raw review evidence retains its own seven-day expiry. Active terms follow their enrollment dates.
+
+**More actions** includes a review question field for finding tickets, checking scope and trying a deadline. Confirming a proposed deadline updates the counteroffer locally. A separate decision activates agreed terms. Active monitoring reports use the selected month's verified counts and store aggregate revisions separately from the proposal.
 
 Jira collection, permission checks and monitoring follow paginated results. Large snapshots use compressed storage and resumable transfers.
 
@@ -44,7 +48,7 @@ Open the [empty dashboard](http://localhost:3001/) or the [populated workspace](
 | Two hours for Core, four for Integrations | 93/100 | 0 | Seven replies miss. |
 | Counteroffer, three hours for Core and four for Integrations | 95/100 | 0 | The rate meets the 95% target exactly. |
 
-Choose **Northwind renewal**. Open **Excluded** and switch the outcome to **Late**. Then decrease the Core deadline to two hours on **Counteroffer** and watch the rate drop to 93%. Restore it to three hours and save. The example uses fictional staffing figures. In a connected review Tzu checks staffing fields and team commitments before asking for missing figures.
+Choose **Northwind renewal**. Open **Excluded** and switch the outcome to **Missed**. Then decrease the Core deadline to two hours on **Counteroffer** and watch the rate drop to 93%. Restore it to three hours and save. The example uses fictional staffing figures. In a connected review Tzu checks staffing fields and team commitments before asking for missing figures.
 
 ## Verify the build
 

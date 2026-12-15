@@ -168,13 +168,16 @@ export function ForecastPanel({
               ' · Planning range ' + requests.low + '–' + requests.high}
           </p>
         </div>
-        {!edit && (
+        {!edit && !input.demand.repeat && (
           <button type="button" onClick={() => show(true)}>
             {plan ? 'Edit staffing' : 'Test staffing'}
           </button>
         )}
       </div>
-      {edit ? (
+      {input.demand.repeat && (
+        <p>Based on the last complete month. Earlier tests did not support a staffing estimate.</p>
+      )}
+      {edit && !input.demand.repeat ? (
         <Roster
           snapshot={session.analysis.snapshot}
           tickets={input.tickets}
@@ -206,11 +209,15 @@ export function ForecastPanel({
             <summary>Forecast accuracy</summary>
             <p>
               Demand error was {percent(error)} across {tests.length} earlier months.
-              {input.demand.baselineError !== undefined &&
-                ' Repeating the last closed month gave ' +
-                  percent(input.demand.baselineError) +
-                  ' error.'}{' '}
-              The range includes variation in the simulations and recent forecast misses.
+              {input.demand.repeat && input.demand.simulationError !== undefined
+                ? ' The simulation had ' + percent(input.demand.simulationError) + ' error.'
+                : input.demand.baselineError !== undefined &&
+                  ' Repeating the last closed month gave ' +
+                    percent(input.demand.baselineError) +
+                    ' error.'}{' '}
+              {input.demand.repeat
+                ? 'The range reflects recent errors in repeating the last monthly total.'
+                : 'The range includes variation in the simulations and recent forecast misses.'}
             </p>
             <table aria-label="Demand backtest">
               <thead>
@@ -231,11 +238,13 @@ export function ForecastPanel({
               </tbody>
             </table>
             <small>
-              {input.demand.seasonal
-                ? 'The same month last year performed best in earlier tests.'
-                : 'Simulations sample matching weekdays from the last ' +
-                  window +
-                  ' complete months.'}{' '}
+              {input.demand.repeat
+                ? ''
+                : input.demand.seasonal
+                  ? 'The same month last year performed best in earlier tests.'
+                  : 'Simulations sample matching weekdays from the last ' +
+                    window +
+                    ' complete months.'}{' '}
               These tests measure demand only. Staffing depends on coverage, handling time and
               backlog.
             </small>

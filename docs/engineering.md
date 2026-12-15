@@ -40,6 +40,8 @@ A historical replay answers what would have happened under the measured workload
 7. The staffing goal is the owner's required share of simulated months meeting that target. Tzu tests the regular roster and each whole additional person up to the entered maximum for one extra shift pattern. It returns the smallest tested schedule that reaches the goal. An unmet goal has no recommended hours. The result is conditional on that roster and the handling times. It is not a global staffing optimum or a guarantee.
 8. Pay for the full extra shifts at the known extra-hour rate. Report total monthly cost only with a base and currency. Compare like currencies. Deduct confirmed hours for the same normalized team across the installation. Where the owner explicitly confirms a matching extra shift and simultaneous team limit, also check overlaps against recorded shifts for that month. Other obligations only contribute monthly hours. The simulation queues reported opening work ahead of new arrivals. Count backlog once.
 
+After the existing error checks, workload-4 compares the difference in absolute errors on matching months. If simulation errors are nonzero, Tzu requires six prior tests and an average gain larger than one standard error of the paired differences. For nonseasonal estimates the projected change from the last closed month must also fit within the median absolute miss. Otherwise Tzu can show a last-month volume reference with its own range and backtest, provided that also passes the reliability checks. This reference never sets shift hours, cost or capacity. These thresholds are conservative engineering choices.
+
 ### When Tzu withholds a result
 
 | Check | Response |
@@ -75,13 +77,13 @@ The local command also accepts these unmodified public files. It recognizes each
 
 | Public input | Months scored | Withheld | Tzu error | Repeat last closed month | Inside planning range |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [Italian help desk](https://data.4tu.nl/file/94ee26c8-78f6-4387-b32b-f028f2103a2c/697ff9af-fca0-4363-bd84-e81735d27e9f) | 7 | 31 | 17.59% | 8.49% | 6 of 7 |
+| [Italian help desk](https://data.4tu.nl/file/94ee26c8-78f6-4387-b32b-f028f2103a2c/697ff9af-fca0-4363-bd84-e81735d27e9f) | 6 | 32 | 6.10% | 6.99% | 6 of 6 |
 | [Volvo IT incidents](https://data.4tu.nl/file/0fc5c579-e544-4fab-9143-fab1f5192432/aa51ffbb-25fd-4b5a-b0b8-9aba659b7e8c) | 0 | 18 | — | — | — |
-| [Dutch online applications](https://data.4tu.nl/file/34c3f44b-3101-4ea9-8281-e38905c68b8d/f3aec4f7-d52c-4217-82f4-57d719a8298c) | 2 | 3 | 19.03% | 1.37% | 2 of 2 |
+| [Dutch online applications](https://data.4tu.nl/file/34c3f44b-3101-4ea9-8281-e38905c68b8d/f3aec4f7-d52c-4217-82f4-57d719a8298c) | 2 | 3 | 1.37% | 1.37% | 2 of 2 |
 
-Each comparison uses the same months and lead time for both methods. Error is total absolute misses divided by total observed cases. The original model issued 20 forecasts for the first log with 31.55% error against 28.85% for repetition. The stricter checks change the set of months scored. The lower error on the remaining seven cannot establish an improvement on equal terms.
+Each comparison uses the same months and lead time for both methods. Error is total absolute misses divided by total observed cases. Of 61 possible months, 53 were withheld. Five help desk months and both application months used the last closed month as a reference. Only one help desk month used simulated demand. These data informed development. They cannot establish performance on a new customer or validate staffing.
 
-The [help desk log](https://doi.org/10.4121/uuid:0c60edf1-6f83-4e75-9367-4c63b3e9d5bb) informed the changes. The [incident log](https://ais.win.tue.nl/bpi/2013/challenge.html) concentrated 5,201 of its 7,554 starts in the final partial month. The [application log](https://research.tue.nl/p/en/datasets/bpi-challenge-2017) provided an independent volume check on 31,509 cases. Repetition beat Tzu on both scored datasets. Use the team’s own daily history before relying on projected staffing. Production-scale latency and customer-specific accuracy remain unverified.
+The previous model scored seven help desk months at 17.59% error against 8.49% for repetition and two application months at 19.03% against 1.37%. The set of months changed. The [help desk log](https://doi.org/10.4121/uuid:0c60edf1-6f83-4e75-9367-4c63b3e9d5bb) contributed 4,502 cases. The [incident log](https://ais.win.tue.nl/bpi/2013/challenge.html) concentrated 5,201 of its 7,554 starts in the final partial month. The [application log](https://research.tue.nl/p/en/datasets/bpi-challenge-2017) has 31,509 cases. Check local daily counts and actual staffed shifts before making a hiring decision.
 
 ## Payroll and shifts
 

@@ -84,6 +84,8 @@ export async function forecast(actor: string, input: Input<'forecast'>) {
   const { expires, analysis } = ready
   const eligible = prepare(analysis.snapshot, Date.now())
   if ('problem' in eligible) throw new ReviewError(eligible.problem)
+  if (eligible.demand.repeat)
+    throw new ReviewError('Monthly demand alone cannot establish staffing needs.')
   const { proposal } = scenariosFor(analysis.scenarios)
   if (
     offer &&

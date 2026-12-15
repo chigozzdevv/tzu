@@ -25,7 +25,7 @@ export function useForecast(
       return { problem: 'Collect fresh Jira evidence to verify the forecast.' }
     return prepared
   }, [enabled, settings, snapshot, session.staffing])
-  const active = plan && input && !('problem' in input)
+  const active = plan && input && !('problem' in input) && !input.demand.repeat
   const key = active
     ? JSON.stringify({
         review,
