@@ -142,10 +142,10 @@ export function projectCosts(runs: Run[], values: Figures, fixed: boolean) {
     if (run.terms.staffing || (fixed && run.terms.label === 'Current')) return run
     const { currency, base, hourly, pool, capacity } = values
     const hours = values[hoursKey(run.terms.label)]
-    if (!currency || base === undefined || hourly === undefined || hours === undefined) return run
+    if (!currency || hourly === undefined || hours === undefined) return run
     const staffing: Staffing = {
       currency,
-      base,
+      ...(base !== undefined && { base }),
       hourly,
       hours,
       ...(pool && { pool, ...(capacity !== undefined && { capacity }) }),

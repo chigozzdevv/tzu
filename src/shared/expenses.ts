@@ -34,6 +34,7 @@ export function readExpenses(text: string): Expense[] {
 export function variance(staff: Staffing, expense: Expense) {
   if (staff.currency !== expense.currency) return
   const estimate = monthlyCost(staff)
+  if (estimate === undefined) return
   return {
     estimate,
     cost: Math.round((expense.cost - estimate) * 100) / 100,

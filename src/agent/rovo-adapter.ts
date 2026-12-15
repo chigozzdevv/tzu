@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { changeLimit, optimize } from '@/engine/optimize'
-import { monthlyCost, restoreCoverage, scenariosFor, suggest } from '@/engine/options'
+import { extraCost, monthlyCost, restoreCoverage, scenariosFor, suggest } from '@/engine/options'
 import { compare, replay } from '@/engine/replay'
 import { maximumDeadline } from '@/engine/schedule'
 import { report } from '@/reports/revisions'
@@ -150,7 +150,12 @@ export function rovo(tool: Suggestion['tool']) {
                 metric: t.metric ?? 'first-reply',
                 targetPercent: t.target / 100,
                 ...(t.staffing
-                  ? { estimatedMonthlyCost: monthlyCost(t.staffing), currency: t.staffing.currency }
+                  ? {
+                      ...(t.staffing.base === undefined
+                        ? { extraCoverageCostOnly: extraCost(t.staffing) }
+                        : { estimatedMonthlyCost: monthlyCost(t.staffing) }),
+                      currency: t.staffing.currency,
+                    }
                   : {}),
               })),
               changes: results.slice(1).map((r) => {

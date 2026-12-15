@@ -116,3 +116,13 @@ it('compares recorded calendars regardless of key or holiday order', () => {
   b.calendar.end = 16
   expect(sameTerms(a, b)).toBe(false)
 })
+
+it('compares additional coverage without treating an unknown payroll as zero', () => {
+  const proposal = { hourly: 30, hours: 40, currency: 'USD' }
+  const counter = { ...proposal, hours: 8 }
+  expect(monthlyCost(proposal)).toBeUndefined()
+  expect(monthlyCost({ ...proposal, base: 0 })).toBe(1200)
+  expect(costGap(counter, proposal)).toBe(-960)
+  expect(costGap(counter, { ...proposal, base: 0 })).toBeNull()
+  expect(costGap({ ...counter, currency: 'GBP' }, proposal)).toBeNull()
+})

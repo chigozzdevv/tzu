@@ -29,10 +29,17 @@ export function fits(snapshot: Snapshot, terms: Terms) {
 export function suggest(snapshot: Snapshot, terms: Terms) {
   return negotiate(snapshot, replay(snapshot, terms))
 }
-export const monthlyCost = (s: Staffing) => Math.round((s.base + s.hourly * s.hours) * 100) / 100
+export const extraCost = (s: Staffing) => Math.round(s.hourly * s.hours * 100) / 100
+export const monthlyCost = (s: Staffing) =>
+  s.base === undefined ? undefined : Math.round((s.base + s.hourly * s.hours) * 100) / 100
 export function costGap(a?: Staffing, b?: Staffing) {
   if (!a || !b || a.currency !== b.currency) return null
-  return Math.round((monthlyCost(a) - monthlyCost(b)) * 100) / 100
+  const next = monthlyCost(a),
+    previous = monthlyCost(b)
+  if (next === undefined && previous === undefined)
+    return Math.round((extraCost(a) - extraCost(b)) * 100) / 100
+  if (next === undefined || previous === undefined) return null
+  return Math.round((next - previous) * 100) / 100
 }
 export function availableHours(
   staff: Pick<Staffing, 'pool' | 'capacity' | 'hours'>,

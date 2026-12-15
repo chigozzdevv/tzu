@@ -40,7 +40,7 @@ export type Calendar = {
 }
 export type Staffing = {
   currency: string
-  base: number
+  base?: number
   hourly: number
   hours: number
   pool?: string

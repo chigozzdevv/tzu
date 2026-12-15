@@ -42,6 +42,7 @@ export function Comparison({
   const same = runs.every((r) => r.terms.target === runs[0]?.terms.target)
   const provisional = runs.every((r) => selectedMonth(r, month).provisional)
   const costs = runs.some((r) => r.terms.staffing) && !hideCosts
+  const extraOnly = runs.every((r) => r.terms.staffing?.base === undefined)
   return (
     <table className="comparison" aria-label="Contract comparison">
       <thead>
@@ -182,7 +183,8 @@ export function Comparison({
         {costs && (
           <tr>
             <th>
-              Operating cost<small>Est. per month</small>
+              {extraOnly ? 'Extra coverage' : 'Operating cost'}
+              <small>Est. per month</small>
             </th>
             {runs.map((r, i) => (
               <td key={r.terms.label}>
@@ -190,6 +192,9 @@ export function Comparison({
                   r.terms.staffing,
                   hasBaseline ? runs[0]?.terms.staffing : undefined,
                   i === 0 && hasBaseline,
+                )}
+                {!extraOnly && r.terms.staffing && r.terms.staffing.base === undefined && (
+                  <small>Extra only</small>
                 )}
               </td>
             ))}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { costGap, monthlyCost } from '@/engine/options'
+import { costGap, extraCost, monthlyCost } from '@/engine/options'
 import type { Staffing, Terms } from '@/engine/types'
 import { CostForm } from '@/review/cost-form'
 import type { CostPlan } from '@/review/estimates'
@@ -10,7 +10,7 @@ export function costCell(staff?: Staffing, base?: Staffing, first = false) {
   const gap = costGap(staff, base)
   return (
     <>
-      <strong>{money(monthlyCost(staff), staff.currency)}</strong>
+      <strong>{money(monthlyCost(staff) ?? extraCost(staff), staff.currency)}</strong>
       <small>
         {first
           ? 'Baseline'
@@ -32,6 +32,7 @@ export function Budget({ plan, update }: { plan: CostPlan; update: (terms: Terms
   const gap = hasOffer ? costGap(offer, proposal) : null
   const origins = [...new Set(Object.values(basis.sources))]
   const breakdown = complete || locked
+  const baseKnown = runs.some((r) => r.terms.staffing?.base !== undefined)
   function apply(data: Terms[]) {
     const next = data.at(-1)
     if (!next) return
@@ -68,14 +69,18 @@ export function Budget({ plan, update }: { plan: CostPlan; update: (terms: Terms
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <th>Base staffing</th>
-                {runs.map(({ terms: t }) => (
-                  <td key={t.label}>
-                    {t.staffing ? money(t.staffing.base, t.staffing.currency) : '—'}
-                  </td>
-                ))}
-              </tr>
+              {baseKnown && (
+                <tr>
+                  <th>Base staffing</th>
+                  {runs.map(({ terms: t }) => (
+                    <td key={t.label}>
+                      {t.staffing?.base !== undefined
+                        ? money(t.staffing.base, t.staffing.currency)
+                        : '—'}
+                    </td>
+                  ))}
+                </tr>
+              )}
               <tr>
                 <th>Extra coverage</th>
                 {runs.map(({ terms: t }) => {
@@ -84,7 +89,7 @@ export function Budget({ plan, update }: { plan: CostPlan; update: (terms: Terms
                     <td key={t.label}>
                       {s ? (
                         <>
-                          {money(s.hours * s.hourly, s.currency)}
+                          {money(extraCost(s), s.currency)}
                           <small>
                             {s.hours}h × {money(s.hourly, s.currency)}
                           </small>
@@ -96,21 +101,30 @@ export function Budget({ plan, update }: { plan: CostPlan; update: (terms: Terms
                   )
                 })}
               </tr>
-              <tr>
-                <th>Monthly total</th>
-                {runs.map(({ terms: t }) => (
-                  <td key={t.label}>
-                    {t.staffing ? money(monthlyCost(t.staffing), t.staffing.currency) : '—'}
-                  </td>
-                ))}
-              </tr>
+              {baseKnown && (
+                <tr>
+                  <th>Monthly total</th>
+                  {runs.map(({ terms: t }) => {
+                    const total = t.staffing && monthlyCost(t.staffing)
+                    return (
+                      <td key={t.label}>
+                        {total !== undefined && t.staffing
+                          ? money(total, t.staffing.currency)
+                          : '—'}
+                      </td>
+                    )
+                  })}
+                </tr>
+              )}
             </tbody>
           </table>
           {gap !== null && offer && (
             <p>
               {gap === 0
                 ? 'Both options have the same estimated cost.'
-                : 'The counteroffer costs ' +
+                : (offer.base === undefined
+                    ? 'Extra coverage for the counteroffer costs '
+                    : 'The counteroffer costs ') +
                   money(Math.abs(gap), offer.currency) +
                   (gap > 0 ? ' more' : ' less') +
                   ' per month than the proposal.'}

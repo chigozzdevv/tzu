@@ -50,7 +50,7 @@ const amount = z.number().min(0).max(1e10)
 export const staffing = z
   .strictObject({
     currency: z.string().regex(/^[A-Z]{3}$/),
-    base: amount,
+    base: amount.optional(),
     hourly: amount,
     hours: amount,
     pool: label.optional(),

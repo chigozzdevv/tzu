@@ -21,7 +21,21 @@ import { period, timestamp } from '@/ui/format'
 function ExpenseLine({ expense, watch }: { expense: Expense; watch: Watch }) {
   const staff = watch.terms?.staffing
   const delta = staff && variance(staff, expense)
-  if (!delta || !staff) return null
+  if (!staff || staff.currency !== expense.currency) return null
+  if (!delta)
+    return (
+      <div className="obligation">
+        <span>
+          <strong>
+            {period(expense.month)} · {money(expense.cost, expense.currency)}
+          </strong>
+          <small>
+            {expense.hours} of {staff.hours} planned extra hours used
+          </small>
+          <small>{expense.reference}</small>
+        </span>
+      </div>
+    )
   const diff =
     delta.cost === 0
       ? 'As estimated'

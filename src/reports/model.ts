@@ -1,5 +1,5 @@
 import { movement } from '@/engine/movement'
-import { monthlyCost } from '@/engine/options'
+import { extraCost, monthlyCost } from '@/engine/options'
 import { roles, statuses, type Tally } from '@/engine/types'
 import { type Forecast, recommended } from '@/forecast/simulate'
 import type { Ready } from '@/shared/invoke'
@@ -142,6 +142,19 @@ export function buildModel(data: Ready, report: Report) {
   const expense = results.flatMap((r) => {
     const s = r.terms.staffing
     if (!s) return []
+    if (s.base === undefined)
+      return [
+        r.terms.label +
+          ' · ' +
+          s.currency +
+          ' ' +
+          extraCost(s) +
+          ' per month in extra coverage only (' +
+          s.hours +
+          ' hours × ' +
+          s.hourly +
+          ').',
+      ]
     return [
       r.terms.label +
         ' · ' +

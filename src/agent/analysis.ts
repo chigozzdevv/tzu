@@ -141,7 +141,7 @@ export async function savedBrief(review: string, run: string) {
 }
 function cost(terms: Terms) {
   const input = terms.staffing
-  return input
+  return input?.base !== undefined
     ? { monthly: monthlyCost(input), currency: input.currency, extraHours: input.hours }
     : undefined
 }

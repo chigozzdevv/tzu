@@ -9,6 +9,7 @@ it('rejects missing amounts, duplicate periods and malformed payroll data before
   const cost = readExpenses(header + line)[0]
   if (!cost) throw Error('Missing row')
   expect(cost.reference).toBe('Bank, confirmed')
+  expect(variance({ hours: 40, hourly: 30, currency: 'USD' }, cost)).toBeUndefined()
   expect(variance({ base: 9000, hours: 40, hourly: 30, currency: 'USD' }, cost)).toEqual({
     estimate: 10200,
     cost: -299.75,

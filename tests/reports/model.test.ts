@@ -15,6 +15,22 @@ const report: Report = {
   settings: { audience: 'Negotiation', detailed: true, evidence: false, charts: true },
 }
 describe('Private report model', () => {
+  it('labels incremental coverage separately and keeps payroll out of negotiation briefs', () => {
+    const partial = example([
+      current,
+      { ...draft, staffing: { currency: 'USD', hours: 6, hourly: 20 } },
+    ])
+    const executive = buildModel(partial, {
+      ...report,
+      run: partial.analysis.id,
+      settings: { ...report.settings, audience: 'Executive' },
+    })
+    expect(JSON.stringify(executive.sections)).toContain('USD 120 per month in extra coverage only')
+    expect(JSON.stringify(executive.sections)).not.toContain('undefined base')
+    expect(
+      JSON.stringify(buildModel(partial, { ...report, run: partial.analysis.id })),
+    ).not.toContain('USD 120')
+  })
   it('keeps the saved summary once in the report and PDF without a separate heading', () => {
     const insight = 'Confirm which public replies qualify.'
     const model = buildModel(exampleState, { ...report, insight })

@@ -139,3 +139,13 @@ it('retains the effective baseline and refuses conflicting team defaults for a n
   expect(conflicts.basis.values.hourly).toBeUndefined()
   expect(conflicts.basis.conflicts).toContain('hourly')
 })
+
+it('uses explicit rates and term hours without requiring payroll or guessing missing hours', () => {
+  const inputs = {
+    document: { values: { hourly: 25, currency: 'USD', proposal: 4 }, conflicts: [] },
+  }
+  const plan = costPlan([run(proposal)], inputs, [], false, false)
+  expect(plan.complete).toBe(true)
+  expect(plan.projected[0]?.terms.staffing).toEqual({ currency: 'USD', hourly: 25, hours: 4 })
+  expect(costPlan(options, inputs, [], false, false).complete).toBe(false)
+})
