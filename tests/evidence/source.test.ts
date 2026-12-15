@@ -70,3 +70,33 @@ it('orders and deduplicates events, honours cutoff and roster', () => {
     'unknown',
   ])
 })
+
+it('keeps Confluence layout text and annotated exclusions and decodes named entities', () => {
+  const [first, next] = passages(
+    '<ac:layout><ac:layout-section><ac:layout-cell><p>Client&rsquo;s terms &ndash; first reply in two hours<ac:inline-comment-marker ac:ref="x">, except Integrations</ac:inline-comment-marker>.</p><p>Acknowledge within 15 minutes</p></ac:layout-cell></ac:layout-section></ac:layout>',
+  )
+  expect(first).toMatchObject({
+    text: 'Client’s terms – first reply in two hours, except Integrations.',
+    state: 'clarify',
+  })
+  expect(next).toMatchObject({ minutes: 15 })
+  expect(passages('<p>Response time: two hours</p>')[0]).toMatchObject({ minutes: 120 })
+  expect(() => passages('<p>&bogus;</p>')).toThrow()
+})
+it('keeps withdrawn wording and opaque fragments out of candidate terms', () => {
+  const rows = passages(
+    '<p><del>First reply within 2 hours</del></p><p><span style="text-decoration: line-through">Respond in 5 hours</span></p><p>First reply within 3 hours <ac:structured-macro /></p><p>Respond in 6 hours</p>',
+  )
+  expect(rows).toHaveLength(2)
+  expect(rows[0]?.blocked).toBe(true)
+  expect(rows[1]?.minutes).toBe(360)
+})
+it('distinguishes row headers and merged columns from ordinary column headings', () => {
+  const rows = passages(
+    '<table><tr><th rowspan="2">Core</th><td>First reply within 2 hours</td></tr><tr><td>Resolve in 6 hours</td></tr><tr><th>Data</th><td>First reply within 4 hours</td></tr><tr><td colspan="2">First reply in 20 hours</td></tr></table>',
+  )
+  expect(rows.map((p) => p.minutes)).toEqual([120, 360, 240, undefined])
+  expect(rows[1]?.text).toContain('Core')
+  expect(rows[2]?.text).not.toContain('Core')
+  expect(rows[3]?.blocked).toBe(true)
+})

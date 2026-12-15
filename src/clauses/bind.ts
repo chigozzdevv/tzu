@@ -7,7 +7,7 @@ const conditions =
 const duration =
   /\b(\d+(?:\.\d+)?|one|two|three|four|five|six|eight|twelve|twenty-four)\s*[- ]?\s*(?:(business|working)\s+)?(hours?|hrs?|h|minutes?|mins?)\b/gi
 const percent = /(\d+(?:\.\d+)?)\s*%/g
-const words: Record<string, number> = {
+export const words: Record<string, number> = {
   one: 1,
   two: 2,
   three: 3,

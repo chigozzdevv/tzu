@@ -10,6 +10,7 @@ export type Passage = {
   target?: number
   metric?: 'resolution'
   workHours?: boolean
+  blocked?: boolean
 }
 export type Intake = {
   documents: { title: string; text: string; kind: 'text' | 'file' }[]

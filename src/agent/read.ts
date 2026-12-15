@@ -44,6 +44,7 @@ export function grounded(value: Reading, passages: Passage[], projects: Project[
     const p = passages.find((p) => p.id === t.passage)
     if (
       !p ||
+      p.blocked ||
       !text(p.text).includes(text(t.quote)) ||
       t.quote === 'Embedded content requires review.'
     )
@@ -128,7 +129,7 @@ export async function interpretSource(
       task: 'Quote one measurable obligation at a time. Bind each target and clock to exactly the same service and metric. Identify explicit commitments in this section. Return an empty terms list for a status page or unrelated material. Separate service deadlines, resolutions, payment schedules, delivery and other obligations. Quote each exactly, including conditions and exclusions. Include the passage ID. Minutes are whole minutes; target is monthly percentage in basis points. Use working only for business hours. Never invent amounts, dates, coverage or current terms. Flag exceptions, incomplete clocks or conflicts in question. Only suggest a project when its exact uppercase key appears in the text. Summarize scope in one sentence.',
       facts: {
         projects: projects.map((p) => [p.key, p.name.slice(0, 60)]),
-        passages: passages.map((p) => [p.id, p.text]),
+        passages: passages.filter((p) => !p.blocked).map((p) => [p.id, p.text]),
       },
       schema: reading,
       validate: (value) => grounded(value, passages, projects),

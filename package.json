@@ -32,6 +32,7 @@
     "@forge/react": "12.6.1",
     "@forge/resolver": "2.0.2",
     "@js-temporal/polyfill": "0.5.1",
+    "entities": "4.5.0",
     "fflate": "0.8.4",
     "jspdf": "4.2.1",
     "lucide-react": "1.91.0",

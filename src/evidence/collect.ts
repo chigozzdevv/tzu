@@ -159,7 +159,9 @@ export async function collect(
   const { scope, passage } = state.settings
   if (
     passage !== 'manual' &&
-    !source.passages.some((p) => p.id === passage && p.text !== 'Embedded content requires review.')
+    !source.passages.some(
+      (p) => p.id === passage && !p.blocked && p.text !== 'Embedded content requires review.',
+    )
   )
     throw new ReviewError('Choose a source passage or enter a manual scenario.')
   if ('settings' in options)
