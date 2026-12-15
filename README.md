@@ -26,6 +26,8 @@ Jira collection, permission checks and monitoring follow paginated results. Larg
 
 ## Payroll and shifts
 
+Use **Impact** to estimate extra coverage. Tzu fills in supported figures and asks for the missing amounts. A monthly staffing base is optional. Without it, the comparison shows the cost of extra coverage alone.
+
 An optional company-run command reads payroll and workforce systems directly. Only signed monthly totals go to the chosen Tzu review. Confluence supplies contract wording. See [setup and scope](docs/engineering.md#payroll-and-shifts).
 
 ## Local preview

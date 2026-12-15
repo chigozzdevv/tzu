@@ -2,13 +2,27 @@
 
 Keep this record with changes to the product. Each entry should name the decision it supports, the evidence it uses, how it can fail, and what was verified. Keep customer wording, Jira records and credentials out of this file.
 
+## 15 December 2026 · Can a reviewer use all five Rovo actions?
+
+On development 2.27.0 the Tzu Contracts agent read version 1 of a fictional review and inspected two first-reply requests from June 2025. Its service identifiers, period, time zone and 95% target matched the saved run. A 1,234-minute simulation for one service changed two misses into one miss and one unverified reply. The optimizer evaluated 90, 180 and 1,234 minutes. None established compliance. The owner confirmed one private negotiation brief. Following the returned link opened revision 2 for the same run. This check exercised all five actions. Live continuation across a large review still needs verification.
+
+## 15 December 2026 · What does extra coverage cost?
+
+Use verified rates, currency, capacity and scenario hours from the saved terms, the contract, Jira, a matching team or an eligible forecast. Confluence staffing tables can supply explicit amounts and units. A quoted price, response deadline or general work log cannot supply extra labor hours. The owner can inspect the source of each figure, change it or cancel.
+
+The estimate checks for signed monthly totals when opened. A matching Gusto payroll establishes USD. The owner must confirm the scope of payroll and dedicated Deputy shifts before using the amounts. Ordinary shifts do not imply spare capacity. Live provider reads remain unverified.
+
+Extra coverage is the hourly cost multiplied by the extra hours. The monthly total also needs a known staffing base. When that base is missing, comparisons use extra coverage only and omit total cost variance against actual expenses. [Pricing tests](../tests/engine/options.test.ts), [source tests](../tests/reviews/estimates.test.ts) and [browser flows](../tests/browser/staffing.spec.ts) cover these distinctions.
+
+Forge development 2.28.0 includes `42179e4`. The isolated build passed 139 automated tests and 23 browser checks. On the fictional review the dialog asked for currency, hourly cost and extra hours. Two hours at GBP 25 showed GBP 50 per month. Cancelling and reopening the dialog cleared the preview and left the review unchanged.
+
 ## 15 December 2026 · What does the development installation verify?
 
-Forge development 2.27.0 runs the app from `34df639`. The installation listed Jira and Confluence as up to date. Verification used fictional reviews. The checks left the existing decisions and alert settings in place.
+Forge development 2.27.0 ran the app from `34df639`. The installation listed Jira and Confluence as up to date. Verification used fictional reviews. The checks left the existing decisions and alert settings in place.
 
 | Question | Evidence | Remaining limit |
 | --- | --- | --- |
-| Can Rovo read a protected review? | The Tzu Contracts agent received a review ID and returned version 1 and the matching first passage. The [adapter](../src/agent/rovo-adapter.ts) uses the Forge principal. | The other four actions and continuation across large reviews have automated coverage only. The CLI returned no separate trace for this read. |
+| Can Rovo read a protected review? | The Tzu Contracts agent received a review ID and returned version 1 and the matching first passage. The [adapter](../src/agent/rovo-adapter.ts) uses the Forge principal. | The CLI returned no separate trace for this initial read. The subsequent five-action check is recorded above. |
 | Does a review lead to its evidence? | In Chrome the saved review showed two misses. View evidence opened the two filtered requests and their event timeline. Counteroffer presented each deadline. Report exposed separate copy, PDF and save actions. | [Browser tests](../tests/browser/sample.spec.ts) exercised changes and PDF generation locally. No live report or decision was saved during this check. |
 | What happens if a comment disappears? | [Browser tests](../tests/browser/review.spec.ts) ran the real workspace bridge against simulated Forge responses. The owner could open a fresh check. A reader saw neither the old result nor the recovery action. [Resolver tests](../tests/reviews/replay.test.ts) verified the permission checks. | Recollection requires a current source, a retained run and renewed Jira access. |
 | Can the importer preserve the meaning of a clause? | [Source tests](../tests/evidence/source.test.ts) covered layouts, named entities, annotated exclusions, withdrawn text and merged headings. The live page picker opened and accepted a search. | The fictional titles had no published match. The original 394-page comparison has not been repeated. |
@@ -106,7 +120,7 @@ Development checks used fictional aggregates. The installed receiver rejected al
 Tzu accepts monthly totals through a [static Forge web trigger](https://developer.atlassian.com/platform/forge/manifest-reference/modules/web-trigger/). The company runs the provider calls on its own machine or scheduled runner. Keep provider access tokens in that runner’s secret manager. The app never needs provider passwords, employee IDs, bank details or pay slips.
 
 1. Use Node 24 and run `npm ci`. Set `TZU_SIGNING_KEY` to a private, persistent file path outside the checkout. Run `npm run operations -- keygen` once per connection. The command creates an Ed25519 private key with mode 600 and prints only the public key.
-2. In **Impact**, open the cost estimate or **Edit assumptions**, then **Payroll and shifts**. An active agreement with staffing also offers this panel. Enter the team and public key, connect, then store the displayed pairing code as `TZU_PAIRING` on the runner. Use one key per review. Confirm that the provider scope belongs to this team.
+2. In **Impact**, open the cost estimate or **Edit assumptions**, then expand **Payroll and capacity** and **Payroll and shifts**. An active agreement with staffing also offers this panel. Enter the team and public key, connect, then store the displayed pairing code as `TZU_PAIRING` on the runner. Use one key per review. Confirm that the provider scope belongs to this team.
 3. Set only the provider variables you need. Run a single source and month without `--send` for a local preview. The preview prints aggregates, so keep logs private. The sending command prints a status only. The runner must supply a current access token for each run.
 4. Add `--send` to deliver a signed summary. Choose **Refresh totals** and verify the period and scope. Applying an estimate or saving a confirmation remains a separate owner action. A later sync replaces the preview for that source. Refresh operating results before changing the month on a recurring runner.
 
@@ -116,7 +130,7 @@ Tzu accepts monthly totals through a [static Forge web trigger](https://develope
 | `npm run operations -- roster 2027-01 --send` | `DEPUTY_HOST` such as `office.au.deputy.com`, `DEPUTY_TOKEN` and `DEPUTY_UNIT` | [Deputy assigned, published shifts](https://developer.deputy.com/docs/getting-shifts) by shift date. Only a work area dedicated to extra coverage can represent the total pool before commitments. Ordinary scheduled work does not establish spare capacity. |
 | `npm run operations -- timesheet 2026-11 --send` | Same Deputy variables, with a dedicated work area for the agreement's extra hours | [Deputy timesheets](https://developer.deputy.com/docs/timesheet) approved for both time and pay. The runner excludes leave and discarded rows. Open or unapproved working time blocks sync. |
 
-Estimates use last month’s payroll and next month’s shift pool in the review time zone. Confirm the rate per extra hour separately. Actuals use closed months wholly after activation. Payroll check dates can diverge from days worked. Reconcile any difference before saving. Tzu keeps missing cost or hours blank and never treats a scheduled hour as worked.
+Estimates use last month’s payroll and next month’s shift pool in the review time zone. Supply a rate only if the evidence does not establish it. Actuals use closed months wholly after activation. Payroll check dates can diverge from days worked. Reconcile any difference before saving. Tzu keeps missing cost or hours blank and never treats a scheduled hour as worked.
 
 The owner can disconnect to clear previews and revoke the connection. Confirmed records remain in history. The endpoint checks the review, connection, owner, signature, expiry and a five-minute timestamp tolerance. Retries with the same content and timestamp are idempotent. Newer receipts supersede older ones. Previews disappear after 30 days. Stored connection data expires with the review or is cleared on disconnect. A failed sync leaves the last accepted totals available with their original timestamp. Review the scope again if the team changes.
 
