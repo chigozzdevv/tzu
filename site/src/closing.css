@@ -55,3 +55,6 @@ footer.closing {
   inset: 0 0 auto auto;
   transform: rotate(180deg);
 }
+.footer__legal {
+  text-wrap: balance;
+}
