@@ -8,7 +8,7 @@ import { access } from '@/server/access'
 import { expired, ReviewError } from '@/server/errors'
 import type { Input } from '@/shared/invoke'
 import { digest } from '@/storage/digest'
-import { claim, day, keyFor, putBlob } from '@/storage/records'
+import { claim, day, keyFor, putBlob, replayUntil } from '@/storage/records'
 
 function resolve(snapshot: Snapshot, results: Run[], input: Input<'correct'>) {
   const ticket = snapshot.tickets.find((t) => t.id === input.ticket)
@@ -75,7 +75,9 @@ export async function correct(actor: string, input: Input<'correct'>) {
   }
   const loaded = await loadRun(actor, { review, run }, true, false, true)
   if (!loaded) expired()
-  const { analysis, results, expires } = loaded.ready
+  const { analysis, results } = loaded.ready
+  const expires = Math.min(loaded.ready.expires, replayUntil(analysis.snapshot.cutoff))
+  if (expires <= Date.now()) expired()
   const { snapshot, settings, scenarios } = analysis
   const { ticket, record } = resolve(snapshot, results, input)
   const id = digest(input)

@@ -1,5 +1,5 @@
 import { ArrowRight, ListPlus, MessageSquareText } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { evaluateMonths } from '@/engine/evaluation'
 import { changeLimit } from '@/engine/optimize'
 import { fits, restoreCoverage, scenariosFor, suggest } from '@/engine/options'
@@ -39,17 +39,34 @@ import { useDesk } from '@/ui/desk'
 import { period, periodRange, requestCount, serviceName, wording } from '@/ui/format'
 import type { Session } from '@/ui/types'
 
-function options(initial: Session) {
+function suggestion(initial: Session) {
   const { snapshot, scenarios } = initial.analysis
-  const { baseline, proposal, offer: recorded } = scenariosFor(scenarios)
+  const { baseline, proposal } = scenariosFor(scenarios)
   const restored = restoreCoverage(proposal, baseline)
   const best = suggest(snapshot, restored)
-  const suggested = {
+  return {
     ...(best ?? (restored !== proposal && fits(snapshot, restored) ? restored : proposal)),
     label: 'Counteroffer',
   }
-  const offer = recorded ?? suggested
-  return { suggested, values: [...(baseline ? [baseline] : []), proposal, offer] }
+}
+function options(initial: Session, archived: boolean) {
+  const { baseline, proposal, offer } = scenariosFor(initial.analysis.scenarios)
+  const proposed =
+    offer ?? (archived ? { ...proposal, label: 'Counteroffer' } : suggestion(initial))
+  return [...(baseline ? [baseline] : []), proposal, proposed]
+}
+function useArchived(until?: number) {
+  const [archived, setArchived] = useState(!!until && until <= Date.now())
+  useEffect(() => {
+    if (!until) return
+    const remaining = until - Date.now()
+    setArchived(remaining <= 0)
+    if (remaining > 0) {
+      const timer = window.setTimeout(() => setArchived(true), remaining)
+      return () => window.clearTimeout(timer)
+    }
+  }, [until])
+  return archived
 }
 export function Service({
   data,
@@ -65,10 +82,14 @@ export function Service({
   const { client, reload, items, saved: savePath, tabs: visited } = useDesk()
   const { snapshot, settings, review } = initial.analysis
   const { source, canEdit } = data
-  const starting = useMemo(() => options(initial), [initial])
   const [session, store] = useState(initial)
-  const [terms, edit] = useState(starting.values)
+  const archived = useArchived(session.editableUntil)
+  const [terms, edit] = useState(() => options(initial, archived))
   const [dirty, mark] = useState(false)
+  const resetOffer = useMemo(
+    () => (dirty && !archived ? suggestion(initial) : undefined),
+    [initial, dirty, archived],
+  )
   const tabs = useTabs(report ? 'Report' : undefined)
   const { tab } = tabs
   const editor = useReportDraft()
@@ -85,18 +106,14 @@ export function Service({
   const { task, error, busy } = useActivity()
   const runs = useMemo(
     () =>
-      terms.map((t, i) =>
-        replay(snapshot, {
-          ...t,
-          label:
-            i === terms.length - 1
-              ? 'Counteroffer'
-              : i === terms.length - 2
-                ? 'Proposal'
-                : 'Current',
-        }),
-      ),
-    [snapshot, terms],
+      terms.map((t, i) => {
+        const label =
+          i === terms.length - 1 ? 'Counteroffer' : i === terms.length - 2 ? 'Proposal' : 'Current'
+        const saved = initial.analysis.scenarios[i] === t ? initial.results[i] : undefined
+        const next = { ...t, label }
+        return saved ? { ...saved, terms: next } : replay(snapshot, next)
+      }),
+    [initial, snapshot, terms],
   )
   const index = runs.length - 2
   const proposal = runs[index] as Run
@@ -121,7 +138,7 @@ export function Service({
   )
   const active = items.find((r) => r.id === review)?.watch ?? data.watch
   const watch = active?.run === session.analysis.id ? active : undefined
-  const locked = !canEdit || !!watch
+  const locked = !canEdit || !!watch || archived
   const forecast = useForecast(
     client,
     session,
@@ -235,8 +252,10 @@ export function Service({
     mark(true)
   }
   async function persist() {
+    if (dirty && archived) throw Error('Refresh results before saving edits.')
+    if (locked) return session
     const scenarios = noOffer ? terms.slice(0, -1) : terms
-    if (!canEdit || (!dirty && session.results.length === scenarios.length)) return session
+    if (!dirty && session.results.length === scenarios.length) return session
     const saved = await client.call('save', { review, snapshot: snapshot.id, scenarios })
     const next = await collectResult(client, review, saved.id)
     store(next)
@@ -407,7 +426,9 @@ export function Service({
             )}
         </>
       }
-      refresh={collect && !dirty && !active && canEdit ? () => collect(session) : undefined}
+      refresh={
+        collect && (!dirty || archived) && !active && canEdit ? () => collect(session) : undefined
+      }
       go={(target) => {
         if (target === 'Evidence') pick({ index })
         go(target)
@@ -432,6 +453,12 @@ export function Service({
             go('Evidence')
           }}
         />
+      )}
+      {archived && canEdit && !active && !report && (
+        <small>
+          This result is read-only. Choose Refresh results in More actions to edit with fresh Jira
+          evidence.
+        </small>
       )}
       {error && <p role="alert">{error}</p>}
       {tab === 'Impact' && (
@@ -536,7 +563,7 @@ export function Service({
             snapshot={snapshot}
             original={original}
             inspect={inspect}
-            suggestion={dirty ? starting.suggested : undefined}
+            suggestion={resetOffer}
             locked={locked}
             busy={busy}
             update={(value) => update([...terms.slice(0, -1), value])}
@@ -567,6 +594,15 @@ export function Service({
           initial={initialChoice}
           watch={watch}
           editable={canEdit}
+          archived={archived}
+          retention={
+            session.editableUntil && session.analysis.source.expires
+              ? {
+                  until: Math.max(session.expires, session.analysis.source.expires),
+                  editableUntil: session.editableUntil,
+                }
+              : undefined
+          }
           description={describe}
           provisional={(choice) =>
             evaluateMonths((choice === 'approve' ? proposal : offer).monthly).unresolved ||

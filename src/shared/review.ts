@@ -133,6 +133,7 @@ export type ReviewData = {
   rules: Effective[]
   runs: string[]
   runDates?: Record<string, number>
+  archivedRuns?: string[]
   reports: ReportEntry[]
   decisions: Decision[]
 }

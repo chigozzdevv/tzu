@@ -144,6 +144,7 @@ export type Api = {
   save: (input: { review: string; snapshot: string; scenarios: Terms[] }) => Saved
   result: (input: { review: string; run: string }) =>
     | (Ready & {
+        editableUntil?: number
         reports: Report[]
         decisions: Decision[]
         brief?: Brief

@@ -11,7 +11,7 @@ import type { Evidence, Input, Ready } from '@/shared/invoke'
 import type { Analysis } from '@/shared/review'
 import { digest } from '@/storage/digest'
 import { verifyRule } from '@/storage/effective'
-import { day, getBlob, keyFor, putBlob } from '@/storage/records'
+import { day, getBlob, keyFor, putBlob, replayUntil } from '@/storage/records'
 
 export async function save(actor: string, { review, snapshot, scenarios }: Input<'save'>) {
   const { review: ref } = await access(review, actor, true)
@@ -33,7 +33,7 @@ export async function storeRun(
       'Set a deadline or explicitly exclude each known service in every scenario.',
     )
   }
-  const expires = Math.min(evidence.expires, ref.expires)
+  const expires = Math.min(evidence.expires, ref.expires, replayUntil(evidence.snapshot.cutoff))
   if (expires <= Date.now()) expired()
   const source = {
     id: ref.id,

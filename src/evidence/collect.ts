@@ -13,7 +13,7 @@ import type { Evidence } from '@/shared/invoke'
 import type { Configuration, Progress } from '@/shared/review'
 import { digest } from '@/storage/digest'
 import { verifyRule } from '@/storage/effective'
-import { day, getBlob, keyFor, putBlob } from '@/storage/records'
+import { getBlob, keyFor, putBlob, replayUntil } from '@/storage/records'
 
 export type Batch = {
   pages?: string[]
@@ -168,11 +168,11 @@ export async function collect(
   )
     throw new ReviewError('Choose a source passage or enter a manual scenario.')
   if ('settings' in options)
-    await registerPeople(review, [...scope.support, ...scope.bots], state.cutoff + 7 * day, true)
+    await registerPeople(review, [...scope.support, ...scope.bots], replayUntil(state.cutoff), true)
   const done = await advanceBatch(state, cutoff + 12500, state.next ? 18 : 5)
   const progress = { collection, total: state.issues.length, done: state.next, gaps: state.gaps }
   if (!done) {
-    await putBlob(key, state, Math.min(Date.now() + 3600000, state.cutoff + 7 * day))
+    await putBlob(key, state, Math.min(Date.now() + 3600000, replayUntil(state.cutoff)))
     return progress
   }
   if (!state.tickets.length)
@@ -199,7 +199,7 @@ export async function collect(
     review,
     settings: state.settings,
     snapshot,
-    expires: state.cutoff + 7 * day,
+    expires: replayUntil(state.cutoff),
   }
   await putBlob(keyFor(review, `evidence:${collection}`), evidence, evidence.expires)
   return { ...progress, snapshot, settings: state.settings }

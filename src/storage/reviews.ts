@@ -12,7 +12,17 @@ import type { Intake, Link, ReaderAccess, Review, ReviewData, Source } from '@/s
 import { digest } from '@/storage/digest'
 import { activeRules } from '@/storage/effective'
 import { serialized } from '@/storage/lock'
-import { claim, day, getBlob, keyFor, list, putBlob, retainBlob, ttl } from '@/storage/records'
+import {
+  claim,
+  day,
+  getBlob,
+  keyFor,
+  list,
+  putBlob,
+  replayUntil,
+  retainBlob,
+  ttl,
+} from '@/storage/records'
 import { composeSource, reviewSource } from '@/storage/source'
 
 export const actorKey = (actor: string) => `actor:${digest(actor)}:`
@@ -157,7 +167,12 @@ async function storeReview(
   return { review: id, installation: installation().installation }
 }
 async function visibleRuns(id: string) {
-  const records = await list<{ id: string; created: number; expires: number }>(keyFor(id, 'run:'))
+  const records = await list<{
+    id: string
+    created: number
+    expires: number
+    editableUntil?: number
+  }>(keyFor(id, 'run:'))
   return records.filter((r) => r.expires > Date.now()).sort((a, b) => b.created - a.created)
 }
 export async function updatedPage(actor: string, input: Input<'updatedPage'>) {
@@ -245,6 +260,9 @@ export async function open(id: string, actor: string, includeHistory = false): P
     rules: !changed && owner === actor ? await activeRules(id) : [],
     runs,
     runDates: Object.fromEntries(history.map((r) => [r.id, r.created])),
+    archivedRuns: history
+      .filter((r) => (r.editableUntil ?? replayUntil(r.created)) <= Date.now())
+      .map((r) => r.id),
     reports:
       includeHistory && !changed && owner === actor
         ? await reportEntries(id, actor, runs, successor ? undefined : watch?.id)

@@ -32,6 +32,7 @@ import type { Bridge, Envelope, Input, Method, Output } from '@/shared/invoke'
 import { audit, recordActivity } from '@/storage/audit'
 import { capacity } from '@/storage/capacity'
 import { serialized } from '@/storage/lock'
+import { replayUntil } from '@/storage/records'
 import {
   create,
   intake,
@@ -142,6 +143,7 @@ export const handler = makeResolver<Bridge>({
     ])
     return {
       ...run.ready,
+      editableUntil: Math.min(run.ready.expires, replayUntil(run.ready.analysis.snapshot.cutoff)),
       ...history,
       ...(roster && { roster }),
       ...(brief && { brief }),

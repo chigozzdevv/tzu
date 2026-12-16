@@ -2,7 +2,7 @@ import { kvs } from '@forge/kvs'
 import { registerPeople } from '@/privacy/cleanup'
 import type { Ready } from '@/shared/invoke'
 import type { Decision, Report } from '@/shared/review'
-import { keyFor, list, putBlob, ttl } from '@/storage/records'
+import { keyFor, list, putBlob, replayUntil, ttl } from '@/storage/records'
 
 type Saved<T> = T & { actor: string; expires: number }
 export async function preserve(ready: Ready, decision: Decision, expires: number) {
@@ -32,5 +32,9 @@ export async function preserve(ready: Ready, decision: Decision, expires: number
   for (let i = 0; i < tasks.length; i += 5)
     await Promise.all(tasks.slice(i, i + 5).map((task) => task()))
   await putBlob(key('ready:' + id), { ...ready, expires }, expires)
-  await kvs.set(key('run:' + id), { id, created, expires }, retention)
+  await kvs.set(
+    key('run:' + id),
+    { id, created, expires, editableUntil: replayUntil(ready.analysis.snapshot.cutoff) },
+    retention,
+  )
 }

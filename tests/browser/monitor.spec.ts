@@ -170,6 +170,16 @@ for (const isPlan of [false, true])
         })
         await expect(app.getByText(/Manual check/)).toBeVisible()
         await expect(app.getByText('Check queued.')).toHaveCount(0)
+        watch.missing = true
+        watch.issue = true
+        watch.checked = Date.now() + 1000
+        await app
+          .locator('body')
+          .evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+        await expect(app.getByRole('alert')).toContainText(
+          'Previously checked requests are missing',
+        )
+        await expect(app.getByText('No matching requests')).toHaveCount(0)
         await app.getByText('Payroll and shifts').click()
         await app.getByRole('button', { name: /Review February 2024/ }).click()
         await expect(app.getByLabel('Operating cost (USD)')).toHaveValue('10350')

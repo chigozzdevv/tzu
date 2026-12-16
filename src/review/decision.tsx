@@ -53,6 +53,8 @@ export function Decision({
   watch,
   plan,
   editable,
+  archived,
+  retention,
   description,
   record,
   activate,
@@ -69,6 +71,8 @@ export function Decision({
   watch?: Watch
   plan?: PlanRecord
   editable: boolean
+  archived?: boolean
+  retention?: { until: number; editableUntil: number }
   description: (choice: Choice) => string
   record: (data: Selection) => Promise<void>
   activate: (config: Enrollment, follow: boolean) => Promise<void>
@@ -81,7 +85,8 @@ export function Decision({
   const { client, reload } = useDesk()
   const defaults: Selection = { choice: noOffer ? 'defer' : 'revise', notify: false, reason: '' }
   const [draft, set] = useState(initial ?? defaults)
-  const [editing, edit] = useState(!initial && !watch)
+  const [editingDraft, edit] = useState(!initial && !watch)
+  const editing = editingDraft && !archived
   const [confirm, show] = useState(false)
   const [limit, setLimit] = useState('')
   const [follow, track] = useState(false)
@@ -93,7 +98,7 @@ export function Decision({
   const selected = editing ? draft.choice : (initial?.choice ?? draft.choice)
   const defer = selected === 'defer'
   const provisional = !!hasGaps?.(selected)
-  const readOnly = !editable || !!watch
+  const readOnly = !editable || !!watch || (archived && !initial)
   function toggle(checked: boolean) {
     if (watch) {
       task(async () => {
@@ -288,7 +293,7 @@ export function Decision({
         <div className="tc-row">
           <Switch
             checked={watch ? enabled : editing ? draft.notify : !!initial?.notify}
-            disabled={busy}
+            disabled={busy || (!!archived && !watch)}
             label={watch ? 'Alerts' : 'Enable alerts when active'}
             onChange={toggle}
           />
@@ -302,6 +307,14 @@ export function Decision({
             </button>
           )}
         </div>
+      )}
+      {editing && editable && !defer && retention && (
+        <small>
+          Evidence and reports stay until{' '}
+          {new Date(retention.until).toLocaleDateString('en-GB', { dateStyle: 'medium' })}. Edits
+          need fresh Jira data after{' '}
+          {new Date(retention.editableUntil).toLocaleDateString('en-GB', { dateStyle: 'medium' })}.
+        </small>
       )}
       {provisional && !defer && !watch && (
         <p>Refresh changed evidence and resolve incomplete months before approval or activation.</p>
@@ -337,7 +350,7 @@ export function Decision({
         </div>
       ) : (
         <div className="actions">
-          {!readOnly && (
+          {!readOnly && !archived && (
             <button
               type="button"
               className="tc-link"

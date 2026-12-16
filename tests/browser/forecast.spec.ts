@@ -6,7 +6,7 @@ import { example } from '@/samples/session'
 import type { Input } from '@/shared/invoke'
 
 const now = Date.parse('2026-12-14T12:00Z')
-async function open(page: Page, short = false) {
+async function open(page: Page, short = false, archived = false) {
   await page.clock.setFixedTime(now)
   const session = example()
   const review = 'a'.repeat(30),
@@ -45,7 +45,21 @@ async function open(page: Page, short = false) {
   Object.assign(session.analysis, { review, id: run, scenarios: [proposal, counter] })
   session.analysis.settings.scope.zone = 'UTC'
   session.results = session.analysis.scenarios.map((t) => replay(snapshot, t))
-  session.expires = now + 3600000
+  session.expires = now + 30 * 86400000
+  session.analysis.source.expires = session.expires
+  session.editableUntil = archived ? now - 86400000 : now + 7 * 86400000
+  if (archived)
+    session.decisions = [
+      {
+        id: 'approved',
+        run,
+        revision: 1,
+        selected: 0,
+        created: now - 8 * 86400000,
+        status: 'approve',
+        reason: 'Confirmed',
+      },
+    ]
   session.staffing = {
     values: { currency: 'USD', base: 2000, hourly: 20, pool: 'Desk', capacity: 60 },
     conflicts: [],
@@ -181,4 +195,29 @@ test('prices the smallest tested shift, flags shared capacity and invalidates th
   await expect(app.getByRole('status', { name: 'Simulating shifts' })).toBeVisible()
   await expect(results.getByRole('row')).toHaveCount(2)
   await expect(app.getByText(/counteroffer costs \$620 less/)).toHaveCount(0)
+})
+
+test('explains retention on decision and keeps the same refresh path for archived results', async ({
+  page,
+}) => {
+  const draft = await open(page, true)
+  await draft.getByRole('tab', { name: 'Decision' }).click()
+  await expect(draft.getByText(/Evidence and reports stay until/)).toContainText('21 Dec 2026')
+  await draft.getByRole('button', { name: 'Defer', exact: true }).click()
+  await expect(draft.getByText(/Evidence and reports stay until/)).toHaveCount(0)
+})
+
+test('preserves signed evidence and routes historical edits through Refresh results', async ({
+  page,
+}) => {
+  const app = await open(page, true, true)
+  await expect(app.getByText(/This result is read-only/)).toBeVisible()
+  await app.getByRole('tab', { name: 'Counteroffer' }).click()
+  await expect(app.getByRole('button', { name: /Increase .* deadline/ })).toHaveCount(0)
+  await app.getByRole('tab', { name: 'Decision' }).click()
+  await expect(app.getByRole('button', { name: 'Edit decision' })).toHaveCount(0)
+  await expect(app.getByRole('button', { name: 'Mark as active' })).toBeVisible()
+  await app.getByRole('button', { name: 'More actions' }).click()
+  await app.getByRole('button', { name: 'Refresh results' }).click()
+  await expect(app.getByRole('heading', { name: 'Refresh results' })).toBeVisible()
 })

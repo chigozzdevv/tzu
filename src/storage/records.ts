@@ -5,6 +5,7 @@ import { expired, ReviewError } from '@/server/errors'
 import { digest } from '@/storage/digest'
 
 export const day = 86400000
+export const replayUntil = (cutoff: number) => cutoff + 7 * day
 export const keyFor = (review: string, suffix: string) => `review:${review}:${suffix}`
 export function ttl(expires: number) {
   if (expires <= Date.now()) expired()

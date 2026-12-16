@@ -16,7 +16,7 @@ import { digest } from '@/storage/digest'
 import { activate } from '@/storage/effective'
 import { serialized } from '@/storage/lock'
 import { preserve } from '@/storage/preserve'
-import { claim, keyFor, list } from '@/storage/records'
+import { claim, keyFor, list, replayUntil } from '@/storage/records'
 
 type Stored<T> = T & { expires: number; actor: string }
 
@@ -103,6 +103,8 @@ export async function decide(actor: string, input: Input<'decide'>) {
     return finish(existing)
   }
   if (existing) throw new ReviewError('This revision already exists. Reopen the review.', 'changed')
+  if (status !== 'active' && replayUntil(data.analysis.snapshot.cutoff) <= Date.now())
+    throw new ReviewError('Refresh the Jira results before changing the decision.')
   const slot = input.enrollment?.allocation
   if (slot && monthStart(slot.month, slot.zone) < Date.now())
     throw new ReviewError('Refresh the shift forecast for a future month.')

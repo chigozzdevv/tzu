@@ -2289,3 +2289,33 @@ it('removes closed support accounts from saved and active mappings after a separ
     expect(result?.results[0]?.monthly[0]?.met).toBe(1)
     expect(db.has('watch:' + review)).toBe(true)
   }))
+
+it('keeps a signed result visible after day seven but requires fresh evidence for edits', () =>
+  fixedDate(async (change) => {
+    const { review, run, args, snapshot } = await savedTerms()
+    await ok('decide', args)
+    change('2026-12-21T11:59Z')
+    const result = await ok('result', { review, run })
+    expect(result?.editableUntil).toBe(Date.parse('2026-12-21T12:00Z'))
+    expect((await ok('open', { review, history: true })).archivedRuns).toEqual([])
+    change('2026-12-22T12:00Z')
+    expect((await ok('open', { review, history: true })).archivedRuns).toContain(run)
+    expect(
+      (await ok('result', { review, run }))?.analysis.snapshot.tickets[0]?.events,
+    ).toHaveLength(2)
+    expect(
+      await invoke('save', { review, snapshot: snapshot.id, scenarios: [confirmed] }),
+    ).toMatchObject({ ok: false, code: 'expired' })
+    expect(await invoke('decide', { ...args, revision: 1, reason: 'Changed' })).toMatchObject({
+      ok: false,
+      code: 'invalid',
+    })
+    const fresh = await ok('start', { review, settings })
+    expect(fresh.snapshot?.id).not.toBe(snapshot.id)
+    if (!fresh.snapshot) throw Error('Missing fresh snapshot')
+    expect(
+      (await ok('save', { review, snapshot: fresh.snapshot.id, scenarios: [confirmed] })).id,
+    ).not.toBe(run)
+    await activateTerms(args)
+    expect((await ok('open', { review })).watch?.run).toBe(run)
+  }))

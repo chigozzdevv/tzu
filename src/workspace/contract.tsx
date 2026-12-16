@@ -62,11 +62,13 @@ export function ReviewHistory({
     run,
     created: runDates?.[run],
     path: reviewPath(review.id, run),
-    label: runDates?.[run]
-      ? 'Service levels'
-      : index === 0
-        ? 'Latest review'
-        : 'Review ' + (runs.length - index),
+    label: data.archivedRuns?.includes(run)
+      ? 'Service levels · Read-only'
+      : runDates?.[run]
+        ? 'Service levels'
+        : index === 0
+          ? 'Latest review'
+          : 'Review ' + (runs.length - index),
     action: 'View results',
   }))
   if (plan)
