@@ -52,7 +52,7 @@ export async function collectOne(
         ? null
         : item.requestTypeId
       : atCreation(scope.serviceField, fields[scope.serviceField], history)
-  const raw = await comments(id)
+  const raw = state.settings.resolutionOnly ? [] : await comments(id)
   const { events, complete } = timeline(raw, scope, item.reporter?.accountId, state.cutoff)
   return {
     id,

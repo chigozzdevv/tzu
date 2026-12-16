@@ -20,7 +20,7 @@ const scope = z
     customerField: z.union([z.literal('project'), field]),
     customer: label,
     serviceField: z.union([z.literal('requestType'), z.literal('priority'), field]),
-    support: z.array(account).min(1).max(50),
+    support: z.array(account).max(50),
     bots: z.array(account).max(50),
     from: month,
     through: month,
@@ -38,13 +38,18 @@ const scope = z
     }
   })
 const ticketKey = z.string().regex(/^[A-Z][A-Z0-9_]{0,30}-\d+$/)
-const settings = z.strictObject({
-  scope,
-  effective: id.optional(),
-  passage: label,
-  assumption: z.string().trim().min(1).max(1200),
-  single: ticketKey.optional(),
-})
+const settings = z
+  .strictObject({
+    scope,
+    resolutionOnly: z.literal(true).optional(),
+    effective: id.optional(),
+    passage: label,
+    assumption: z.string().trim().min(1).max(1200),
+    single: ticketKey.optional(),
+  })
+  .refine(({ scope, resolutionOnly }) =>
+    resolutionOnly ? !scope.support.length && !scope.bots.length : scope.support.length > 0,
+  )
 export const date = z.iso.date()
 const amount = z.number().min(0).max(1e10)
 export const staffing = z

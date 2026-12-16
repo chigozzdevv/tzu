@@ -95,7 +95,9 @@ export async function checkContract(id: string, cursor?: string, origin?: Job['o
       last = await upgradeBaseline(id, watch, expires, last)
       await access(id, review.owner, true)
       if (scope && watch.terms) {
-        if (!scope.support.length) throw new ReviewError('Check the support roster.')
+        const resolutionOnly = watch.terms.metric === 'resolution'
+        if (!resolutionOnly && !scope.support.length)
+          throw new ReviewError('Check the support roster.')
         const binding = digest({ watch, scope })
         const pending = cursor
           ? await getBlob<{ batch: Batch; binding: string }>(keyFor(id, 'observe:' + cursor))
@@ -103,7 +105,15 @@ export async function checkContract(id: string, cursor?: string, origin?: Job['o
         if (pending && pending.binding !== binding) return
         const batch =
           pending?.batch ??
-          begin(id, review.owner, observation(scope, now, watch.started, resume), now)
+          begin(
+            id,
+            review.owner,
+            {
+              ...observation(scope, now, watch.started, resume),
+              ...(resolutionOnly && { resolutionOnly: true as const }),
+            },
+            now,
+          )
         if (batch.actor !== review.owner || batch.review !== id) return
         if (cursor && last && last.checked >= batch.cutoff) return
         const prior = state.seed ? ((await kvs.get<Ledger>(historyKey)) ?? state.seed) : undefined
@@ -132,7 +142,7 @@ export async function checkContract(id: string, cursor?: string, origin?: Job['o
         now = batch.cutoff
         const tickets = batch.tickets.filter((t) => t.created >= watch.started)
         if (!tickets.length) await verifyProject(scope.project)
-        await applyConfirmations(id, watch.id, tickets)
+        if (!resolutionOnly) await applyConfirmations(id, watch.id, tickets)
         const snapshot = {
           id: randomUUID(),
           zone,

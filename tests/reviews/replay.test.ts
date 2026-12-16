@@ -33,6 +33,7 @@ const flags = vi.hoisted(() => ({
   repeated: false,
   denied: false,
   anonymous: false,
+  commentCalls: 0,
   version: 1,
   empty: false,
   closed: false,
@@ -198,7 +199,8 @@ vi.mock('@forge/api', () => {
               ]
             : [],
         })
-      if (url.includes('/comment'))
+      if (url.includes('/comment')) {
+        flags.commentCalls++
         return response({
           start: 0,
           isLastPage: true,
@@ -224,6 +226,7 @@ vi.mock('@forge/api', () => {
                 body: 'Do not retain',
               })),
         })
+      }
       if (url.includes('/request?limit='))
         return response({
           values: [
@@ -391,6 +394,7 @@ beforeEach(() => {
   jobs.length = 0
   flags.count = 1
   flags.anonymous = false
+  flags.commentCalls = 0
   flags.closedAccount = ''
   flags.fastFirst = false
   flags.skip = 0
@@ -1483,6 +1487,54 @@ const activateTerms = (args: Input<'decide'>, actor = 'owner') =>
     },
     actor,
   )
+it('runs, recovers and monitors resolution from Jira dates without authors or comments', () =>
+  fixedDate(async (change) => {
+    flags.anonymous = true
+    const { review } = await ok('intake', {
+      documents: [{ kind: 'text', title: 'Resolution', text: 'Resolve 95% within 3 hours.' }],
+    })
+    const scope = { ...settings.scope, support: [], bots: [] }
+    const input = { ...settings, scope, resolutionOnly: true as const }
+    expect((await invoke('start', { review, settings: { ...settings, scope } })).ok).toBe(false)
+    expect(
+      (await invoke('start', { review, settings: { ...input, scope: settings.scope } })).ok,
+    ).toBe(false)
+    const { snapshot } = await ok('start', { review, settings: input })
+    if (!snapshot) throw Error('Missing resolution history')
+    expect(snapshot.tickets[0]).toMatchObject({
+      events: [],
+      complete: false,
+      resolved: epoch + 60000,
+    })
+    const terms = { ...confirmed, metric: 'resolution' as const }
+    const save = { review, snapshot: snapshot.id }
+    for (const scenarios of [[confirmed], [terms, { ...confirmed, label: 'First reply' }]]) {
+      expect(await invoke('save', { ...save, scenarios })).toMatchObject({
+        ok: false,
+        message: expect.stringMatching(/responders/i),
+      })
+    }
+    const { id: run } = await ok('save', { ...save, scenarios: [terms] })
+    expect((await ok('result', { review, run }))?.results[0]?.rows[0]?.status).toBe('met')
+    expect(await ok('recover', { review, run })).toMatchObject({ resolutionOnly: true, scope })
+    const args = {
+      review,
+      run,
+      selected: 0,
+      reason: 'Confirmed clock',
+      status: 'approve' as const,
+      revision: 0,
+    }
+    await ok('decide', args)
+    await activateTerms(args)
+    flags.created = Date.parse('2026-12-15T09:00Z')
+    change('2026-12-16T12:00Z')
+    await checkContract(review)
+    expect((await ok('live', { review }))?.result.rows[0]?.status).toBe('met')
+    expect(flags.commentCalls).toBe(0)
+    flags.denied = true
+    expect((await invoke('result', { review, run })).ok).toBe(false)
+  }))
 it('distinguishes closed months without requests from incomplete evidence', () =>
   fixedDate(async () => {
     const { args, review, run } = await savedTerms({ ...settings.scope, from: '2026-10' })

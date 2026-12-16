@@ -62,6 +62,8 @@ export type Review = RecordRef & {
 export type Effective = { id: string; terms: Terms; created: number; run: string; passage: string }
 export type Configuration = {
   scope: Scope
+  /** Collect Jira resolution dates without reading or classifying public replies. */
+  resolutionOnly?: true
   passage: string
   assumption: string
   single?: string

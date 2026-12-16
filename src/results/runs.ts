@@ -27,6 +27,12 @@ export async function storeRun(
   scenarios: Analysis['scenarios'],
 ) {
   const review = ref.id
+  if (
+    (evidence.settings.resolutionOnly || !evidence.settings.scope.support.length) &&
+    scenarios.some((terms) => terms.metric !== 'resolution')
+  ) {
+    throw new ReviewError('Choose responders and preview requests again to measure first replies.')
+  }
   const services = servicesIn(evidence.snapshot)
   if (scenarios.some((terms) => missingServices(services, terms).length)) {
     throw new ReviewError(
@@ -79,7 +85,12 @@ export async function recover(actor: string, { review, run }: Input<'recover'>) 
   )
     denied()
   const { scope, passage, assumption } = analysis.settings
-  return { scope, passage, assumption }
+  return {
+    scope,
+    passage,
+    assumption,
+    ...(analysis.settings.resolutionOnly && { resolutionOnly: true as const }),
+  }
 }
 export async function loadRun(
   actor: string,
