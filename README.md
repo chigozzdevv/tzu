@@ -28,6 +28,8 @@ New saved service briefs preserve their wording and figures at the selected revi
 
 For a new service review, the default period is the last complete month in the selected time zone. The time zone controls monthly boundaries and business hours. A 24/7 deadline counts elapsed minutes. Check **Evidence settings** to change how requests are grouped or record a different assumption. When the wording leaves an exception unclear, confirm the assumption before running.
 
+**Review history → Reuse settings** fetches fresh Jira evidence. Tzu can prefill a confirmed mapping when the same clause still specifies the saved target and deadline, the scope and assumptions match, and both collections have the same verified service IDs and names. Review the proposed terms before running the comparison.
+
 Resolution-only reviews skip comment collection. Switching to a first reply in either half of a comparison requires choosing responders and checking the replies before scoring. Jira collection, permission checks and monitoring follow paginated results. Large snapshots use compressed storage and resumable transfers.
 
 ## Payroll and shifts

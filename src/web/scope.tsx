@@ -6,6 +6,7 @@ import type { Configuration, Progress } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { Dialog } from '@/ui/overlay'
 import { RequestCheck } from '@/web/request-check'
+import { confirmedProposal } from '@/web/reuse'
 import { type Draft, Rules } from '@/web/rules'
 import { Team } from '@/web/team'
 import type { ScopeProps } from '@/workspace/review'
@@ -54,6 +55,7 @@ export function ScopeForm({
   } = data
   const [dates, setDates] = useState<{ from: string; through: string }>()
   const [draft, setDraft] = useState<Draft>()
+  const [confirmed, setConfirmed] = useState<ReturnType<typeof confirmedProposal>>()
   const [checking, inspect] = useState(false)
   const [choosing, changePassage] = useState(false)
   const [edited, remember] = useState<Configuration>()
@@ -166,6 +168,7 @@ export function ScopeForm({
       : ''
   function reset() {
     setDraft(undefined)
+    setConfirmed(undefined)
     const saved = progress?.settings
     if (saved) {
       remember(saved)
@@ -191,7 +194,13 @@ export function ScopeForm({
         : await client.call('resume', { review, collection: cursor })
       for (;;) {
         const selected = active?.passage === item.settings?.passage ? active : undefined
+        const reuse =
+          selected || recheck || draft
+            ? undefined
+            : confirmedProposal(prior?.analysis, source, item)
+        if (item.snapshot) setConfirmed(reuse)
         if (
+          !reuse &&
           item.snapshot &&
           data.ai &&
           item.settings?.passage !== 'manual' &&
@@ -260,6 +269,7 @@ export function ScopeForm({
         settings={progress.settings}
         term={active?.passage === progress.settings.passage ? active : undefined}
         context={context}
+        confirmed={confirmed}
         collectionError={error}
         snapshot={progress.snapshot}
         draft={draft}

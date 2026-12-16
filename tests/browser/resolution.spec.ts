@@ -15,6 +15,8 @@ async function setup(page: Page, multiple = false) {
   const run = 'b'.repeat(32)
   const starts: Configuration[] = []
   const saves: Input<'save'>[] = []
+  const source = { page: 'direct', digest: 'original', version: 1 }
+  const matches: string[] = []
   const snapshot = {
     ...sample,
     tickets: [sample.tickets[0], ...(multiple ? [sample.tickets.at(-1)] : [])].flatMap((ticket) =>
@@ -33,6 +35,7 @@ async function setup(page: Page, multiple = false) {
           runs: saves.length ? [run] : [],
           review: { id: review, expires: Date.now() + 600000 },
           source: {
+            ...source,
             title: 'Resolution',
             id: 'direct',
             kind: 'text',
@@ -71,6 +74,9 @@ async function setup(page: Page, multiple = false) {
         }
       case 'authors':
         return [{ id: 'agent', name: 'Verified responder', automated: false }]
+      case 'match':
+        matches.push(method)
+        return { mapping: { question: 'Does this priority correspond to the contract?' } }
       case 'start':
         starts.push(input.settings)
         return {
@@ -93,6 +99,7 @@ async function setup(page: Page, multiple = false) {
           analysis: {
             review,
             id: run,
+            source,
             settings: starts.at(-1),
             snapshot,
             scenarios: saves[0]?.scenarios,
@@ -124,8 +131,31 @@ async function setup(page: Page, multiple = false) {
   const app = page.frameLocator('iframe')
   await expect(app.getByText(question)).toBeVisible()
   await app.getByRole('button', { name: 'Test in Jira' }).click()
-  return { app, starts, saves }
+  return { app, starts, saves, matches }
 }
+
+test('rechecks Jira without asking for the same confirmed service mapping twice', async ({
+  page,
+}) => {
+  const { app, starts, saves, matches } = await setup(page)
+  await app.getByLabel('Customer scope').selectOption('project')
+  await app.getByText('Preview matching requests').click()
+  await app.getByLabel('I verified').check()
+  await app.getByText('Run proposal').click()
+  await expect(app.getByRole('tab', { name: 'Impact' })).toBeVisible()
+  await app.getByRole('button', { name: 'More actions' }).click()
+  await app.getByRole('button', { name: 'Review history' }).click()
+  await app.getByRole('button', { name: 'Reuse settings' }).click()
+  await app.getByText('Preview matching requests').click()
+  await expect(app.getByRole('heading', { name: 'Confirm the terms' })).toBeVisible()
+  await expect(app.getByText(/No additional exceptions applied/)).toBeVisible()
+  await expect(app.getByLabel('Core resolution minutes').last()).toHaveValue('1440')
+  await expect(app.getByLabel('Monthly target percent').last()).toHaveValue('90')
+  await expect(app.getByLabel('I verified')).not.toBeChecked()
+  expect(starts).toHaveLength(2)
+  expect(saves).toHaveLength(1)
+  expect(matches).toHaveLength(0)
+})
 
 test('previews resolution without responder IDs or retyping known terms and confirms exceptions', async ({
   page,

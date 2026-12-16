@@ -23,6 +23,7 @@ type Props = {
   source: Source
   settings: Configuration
   previous?: Terms
+  confirmed?: Terms
   draft?: Draft
   collectionError?: string
   checkReplies: (draft: Draft, form: HTMLFormElement) => void
@@ -37,6 +38,7 @@ export function Rules({
   source,
   settings,
   previous,
+  confirmed,
   draft,
   collectionError,
   checkReplies,
@@ -64,7 +66,8 @@ export function Rules({
     settings.resolutionOnly || (term ? term.kind === 'resolution' : clause?.metric === 'resolution')
   const [proposal, setProposal] = useState<Terms>(
     () =>
-      restored?.proposal ?? {
+      restored?.proposal ??
+      confirmed ?? {
         label: clause ? 'Proposed terms' : 'Manual scenario',
         target: clarify ? -1 : ((term ? term.target : clause?.target) ?? -1),
         ...(resolution && { metric: 'resolution' as const }),
@@ -247,7 +250,7 @@ export function Rules({
               <Team review={review} project={settings.scope.project} client={client} />
             ) : (
               <>
-                {(question || conditional) && <p>{settings.assumption}</p>}
+                {(question || conditional || confirmed) && <p>{settings.assumption}</p>}
                 <label className="tc-check">
                   <input
                     key={JSON.stringify([proposal, using && baseline])}
@@ -258,7 +261,8 @@ export function Rules({
                   {replies
                     ? 'I verified the customer, coverage, public support authors, targets and clock.'
                     : 'I verified the customer, coverage, resolution targets and clock.'}
-                  {(question || conditional) && ' Use the assumptions above for this test.'}
+                  {(question || conditional || confirmed) &&
+                    ' Use the assumptions above for this test.'}
                 </label>
               </>
             )}
