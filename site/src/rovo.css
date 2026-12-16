@@ -1,7 +1,7 @@
 .rovo-layout {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  align-items: center;
+  align-items: start;
   gap: clamp(48px, 8vw, 132px);
 }
 .rovo-lead {

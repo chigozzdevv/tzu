@@ -1,5 +1,7 @@
 # Tzu
 
+[Try the sandbox](https://tzu.web.app/demo.html) · [Set up Tzu](https://tzu.web.app/setup/) · [Privacy](https://tzu.web.app/privacy/)
+
 Tzu lets a team test a proposed contract against past Jira Service Management requests, compare a counteroffer and monitor the terms they put into effect. Teams can also compare recurring lease payments and one-time delivery commitments against a schedule.
 
 Forge hosts the workspace, storage, hourly checks and queues. Install on Confluence and connect Jira on the same site to review Jira Service Management requests. Each installation starts with its own private review history.

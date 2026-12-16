@@ -62,9 +62,9 @@ test('the process connects contract terms to findings without a second workspace
   const flow = section.getByRole('img', { name: /Confluence.*Jira Service Management/ })
   await expect(section.getByRole('heading')).toHaveText([
     'How it works',
-    'Extract',
-    'Correlate',
-    'Simulate & monitor',
+    'Find the terms',
+    'Check Jira requests',
+    'Test the deadline',
   ])
   await expect(section.locator('.process p').last()).toHaveText(
     'Tzu tests proposed terms and tracks active commitments.',
@@ -217,18 +217,10 @@ test('FAQ navigation keeps setup and sandbox links distinct on desktop and mobil
     await expect(faq.getByRole('heading', { level: 3 })).toHaveCount(6)
     await expect(faq.locator('#install')).toBeHidden()
     expect(await faq.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-    if ((await install.getAttribute('href')) === '#install') {
-      await install.click()
-      await expect(page).toHaveURL(/\/#install$/)
-      await expect(faq.locator('#distribution')).toBeInViewport()
-      await expect(faq.locator('details[open] summary')).toHaveText('What does setup require?')
-    } else {
-      await expect(install).toHaveAttribute(
-        'href',
-        /^https:\/\/developer\.atlassian\.com\/console\/install\//,
-      )
-      await expect(faq.locator('#distribution')).toBeHidden()
-    }
+    await expect(install).toHaveAttribute('href', '/setup/')
+    await install.click()
+    await expect(page.getByRole('heading', { name: 'Set up Tzu' })).toBeVisible()
+    await page.goBack()
     await page.getByRole('contentinfo').getByRole('link', { name: 'FAQ' }).click()
     await expect(faq.getByRole('heading', { level: 2 })).toBeInViewport()
     await faq.getByRole('link', { name: /Open the sandbox/ }).click()
@@ -345,4 +337,60 @@ test('manual tour changes leave the page in place and allow scrolling the review
   await expect(page.locator('.tour-step [aria-expanded="true"]')).toHaveText('Review the proposal')
   expect(await page.evaluate(() => window.scrollY)).toBe(origin)
   expect(await title.evaluate((element) => element.getBoundingClientRect().top)).toBeCloseTo(top)
+})
+
+test('setup keeps the rent example available when clipboard access is blocked', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async () => Promise.reject(new Error('blocked')) },
+    })
+  })
+  await page.goto('/setup/')
+  await page.getByRole('button', { name: 'Copy rent summary' }).click()
+  await expect(page.locator('#sample')).toBeVisible()
+  await expect(page.locator('#sample')).toContainText('USD 21,394.51')
+  await page.goto('/setup/#mcp')
+  await expect(page.locator('#mcp p').first()).toBeVisible()
+})
+
+test('the setup guide shows each real review screen, opens full images and links to privacy', async ({
+  page,
+}) => {
+  for (const width of [1440, 1024, 910, 820, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/setup/')
+    const steps = page.locator('.step')
+    await expect(steps).toHaveCount(4)
+    for (const step of await steps.all()) {
+      await step.locator('summary').click()
+      await expect(page.locator('.step[open]')).toHaveCount(1)
+      const picture = step.locator('img')
+      await expect(picture).toBeVisible()
+      await picture.evaluate((el) => (el as HTMLImageElement).decode())
+      expect(
+        await picture.evaluate((el) => {
+          const r = el.getBoundingClientRect()
+          const container = el.closest('.preview')?.getBoundingClientRect()
+          return (
+            container &&
+            r.top >= container.top - 1 &&
+            r.bottom <= container.bottom + 1 &&
+            document.documentElement.scrollWidth <= innerWidth
+          )
+        }),
+      ).toBeTruthy()
+    }
+    await page.getByRole('link', { name: /Enlarge screenshot.*Export/ }).click()
+    const enlarged = page.getByRole('dialog')
+    await expect(enlarged).toBeVisible()
+    await expect(enlarged.locator('img')).toHaveAttribute('src', /report.png$/)
+    await page.keyboard.press('Escape')
+    await expect(enlarged).toBeHidden()
+    await page.locator('header nav').getByRole('link', { name: 'Privacy' }).click()
+    await expect(page.getByRole('heading', { name: 'Privacy policy' })).toBeVisible()
+    await expect(page.locator('#website')).toContainText('Firebase Hosting')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
 })

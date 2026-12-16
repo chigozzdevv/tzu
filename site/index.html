@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tzu | Contract sandbox and monitoring</title>
+<title>Tzu | Test contract terms before you sign</title>
+<link rel="canonical" href="https://tzu.web.app/">
 <meta name="description" content="Compare response times in a Confluence agreement against past Jira Service Management requests. See who loses coverage and test a counteroffer.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Tzu">
-<meta property="og:description" content="Simulate the operational impact of every contract before you sign, then monitor it once it's active.">
-<meta property="og:image" content="/share.jpg">
+<meta property="og:description" content="Check a proposed deadline against past Jira requests. See which ones would have missed it, test a counteroffer and track what you agree to.">
+<meta property="og:image" content="https://tzu.web.app/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#ffffff">
 <meta name="site-kind" content="software">
@@ -50,28 +51,28 @@
  <div class="nav__item"><a class="nav__link" href="/demo.html">Sandbox</a></div>
  <div class="nav__item"><a class="nav__link" href="#faq">FAQ</a></div>
 </nav>
-<div class="nav__actions"><a class="btn btn--primary" href="#install" data-install aria-label="Install Tzu">Install<span class="action-name"> Tzu</span></a></div>
+<div class="nav__actions"><a class="btn btn--primary" href="/setup/" data-install aria-label="Install Tzu">Install<span class="action-name"> Tzu</span></a></div>
 <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
 </div></header>
 <main id="top">
 <section class="hero" data-enter aria-labelledby="hero-h">
  <div class="wrap"><div class="hero-text grid hero__grid">
   <div class="hero__text span-7">
-   <h1 id="hero-h"><span>Agentic contract</span> <span>sandbox &amp; monitoring</span> <span>for enterprise teams.</span></h1>
-   <p class="hero__lead">Simulate the operational impact of every contract before you sign, then monitor it once it's active.</p>
-   <div class="btn-row"><a class="btn btn--primary" href="#install" data-install aria-label="Install Tzu for Atlassian"><img src="/atlassian.svg" alt="" width="24" height="24">Install Tzu<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="/demo.html">Try the sandbox</a></div>
+   <h1 id="hero-h"><span>Test contract terms</span> <span>before you sign.</span></h1>
+   <p class="hero__lead">See which Jira requests would have missed a new deadline. Compare a counteroffer and track the terms you agree to.</p>
+   <div class="btn-row"><a class="btn btn--primary" href="/setup/" data-install aria-label="Install Tzu for Atlassian"><img src="/atlassian.svg" alt="" width="24" height="24">Install Tzu<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="/demo.html">Try the sandbox</a></div>
   </div>
   <figure class="pledge span-5 start-8" aria-label="Support contract review">
    <div class="pledge__sheet">
-    <p class="pledge__title">Support contract</p>
-    <p class="pledge__state">Draft, not signed yet</p>
+    <p class="pledge__title">Example support contract</p>
+    <p class="pledge__state">Draft for review</p>
     <span class="pledge__line" aria-hidden="true"></span><span class="pledge__line" aria-hidden="true"></span>
     <p class="pledge__clause">We will reply to support requests within <mark>2 hours</mark>, 95% of the time.</p>
    </div>
    <figcaption class="pledge__note">
     <img class="pledge__logo" src="/brand/tzu.svg" alt="Tzu" width="40" height="20">
-    <strong class="pledge__verdict">You would break this promise.</strong>
-    <span class="pledge__why">Only 76 of your last 100 replies in Jira were that fast. You need 95.</span>
+    <strong class="pledge__verdict">The team would have missed the target.</strong>
+    <span class="pledge__why">The team replied within 2 hours on 76 of 100 Jira requests. It needed 95.</span>
     <span class="pledge__fix"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="var(--accent)"/><path d="m5.8 10.4 2.9 2.9 5.5-6" fill="none" stroke="var(--accent-ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Ask for 4 hours instead.</strong> That gets you to 95.</span></span>
    </figcaption>
   </figure>
@@ -86,15 +87,15 @@
   <div id="flow"></div>
   <ol class="process" aria-label="How Tzu simulates and monitors contract terms">
    <li>
-    <h3>Extract</h3>
+    <h3>Find the terms</h3>
     <p>Tzu finds deadlines, targets and exceptions in your contract.</p>
    </li>
    <li>
-    <h3>Correlate</h3>
-    <p>It links each term to evidence across Atlassian products.</p>
+    <h3>Check Jira requests</h3>
+    <p>See which Jira requests the deadline would cover.</p>
    </li>
    <li>
-    <h3>Simulate &amp; monitor</h3>
+    <h3>Test the deadline</h3>
     <p>Tzu tests proposed terms and tracks active commitments.</p>
    </li>
   </ol>
@@ -113,7 +114,7 @@
   <div class="span-6 start-7 faq-list">
    <details name="faq">
     <summary><h3>What does setup require?</h3></summary>
-    <p id="install">A site admin installs Tzu in Confluence and connects Jira for service reviews.<span id="distribution"> Public installation isn’t open yet.</span></p>
+    <p id="install">A site admin installs Tzu in Confluence and connects Jira for service reviews. <a class="link" href="/setup/">Read the setup guide</a>.</p>
    </details>
    <details name="faq">
     <summary><h3>How do I add a contract?</h3></summary>
@@ -149,8 +150,8 @@
  <div class="span-6 stack-4"><a class="nav__logo" href="#top"><img loading="lazy" src="/brand/tzu.svg" width="44" height="22" alt="Tzu"></a><p class="footer__lede">Compare first reply terms against your service history.</p></div>
  <div class="span-2 footer__col"><h3>Product</h3><ul><li><a href="#features">Features</a></li><li><a href="#how-it-works">How it works</a></li><li><a href="#rovo">Rovo tools</a></li></ul></div>
  <div class="span-2 footer__col"><h3>Review</h3><ul><li><a href="#features" data-counteroffer>Counteroffer tour</a></li><li><a href="/demo.html">Sandbox</a></li></ul></div>
- <div class="span-2 footer__col"><h3>Setup</h3><ul><li><a href="#faq">FAQ</a></li><li><a href="#install" data-install>Install Tzu</a></li></ul></div>
- </div><div class="wrap footer__legal"><span>© 2026 Tzu</span><span>Tzu is an independent app. Jira, Confluence and Rovo are Atlassian trademarks.</span></div></div>
+ <div class="span-2 footer__col"><h3>Help</h3><ul><li><a href="#faq">FAQ</a></li><li><a href="/setup/" data-install>Install Tzu</a></li><li><a href="/setup/#mcp">Atlassian MCP</a></li><li><a href="/setup/#support">Support</a></li><li><a href="/privacy/">Privacy</a></li></ul></div>
+ </div><div class="wrap footer__legal"><span>© 2026 Tzu</span><span>Tzu is published by Muwa. Jira, Confluence and Rovo are Atlassian trademarks.</span></div></div>
 </footer>
 <script type="module" src="/assets/system.js"></script>
 <script type="module" src="/assets/motion/motion.js"></script>

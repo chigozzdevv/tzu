@@ -36,7 +36,7 @@ describe('landing page support renewal', () => {
       const run = replay(support, terms('First reply', minutes, minutes))
       expect(run.monthly[0]).toMatchObject({ met, covered: 100, missed: 100 - met })
     }
-    expect(page).toContain('Only 76 of your last 100 replies')
+    expect(page).toContain('within 2 hours on 76 of 100 Jira requests')
     expect(page).toContain('Ask for 4 hours instead.</strong> That gets you to 95.')
     expect(proposal.monthly[0]?.met).toBe(76)
     expect(replay(sample, draft).monthly[0]).toMatchObject({ met: 88, covered: 90 })

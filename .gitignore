@@ -16,3 +16,5 @@ test-results/
 *.local.yml
 
 /src/bundle.js
+
+.firebase/
