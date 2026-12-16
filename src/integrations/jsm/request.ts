@@ -14,7 +14,7 @@ const shape = z.object({
     .nullish()
     .catch(undefined),
   createdDate: z.object({ epochMillis: z.int() }),
-  reporter: z.object({ accountId: z.string().optional() }).optional(),
+  reporter: z.object({ accountId: z.string().optional() }).nullish(),
 })
 const list = z.object({
   isLastPage: z.boolean(),

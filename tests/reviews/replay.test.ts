@@ -32,6 +32,7 @@ const flags = vi.hoisted(() => ({
   skip: 0,
   repeated: false,
   denied: false,
+  anonymous: false,
   version: 1,
   empty: false,
   closed: false,
@@ -163,6 +164,9 @@ vi.mock('@forge/api', () => {
                 project: { key: 'HELP' },
                 created: new Date(flags.created + (flags.series ? i * 86400000 : 0)).toISOString(),
                 updated: flags.updated,
+                ...(flags.anonymous && {
+                  resolutiondate: new Date(flags.created + 60000).toISOString(),
+                }),
                 ...(flags.rateFields && fields?.includes('customfield_11')
                   ? {
                       timespent: 5400,
@@ -237,7 +241,7 @@ vi.mock('@forge/api', () => {
         createdDate: {
           epochMillis: flags.created + (flags.series ? (Number(id) - 100) * 86400000 : 0),
         },
-        reporter: { accountId: 'reporter' },
+        reporter: flags.anonymous ? null : { accountId: 'reporter' },
       })
     },
   }
@@ -386,6 +390,7 @@ beforeEach(() => {
   db.clear()
   jobs.length = 0
   flags.count = 1
+  flags.anonymous = false
   flags.closedAccount = ''
   flags.fastFirst = false
   flags.skip = 0
@@ -425,6 +430,20 @@ it('checks request access on demand without retaining author previews or leaking
   expect(await invoke('probe', input)).toMatchObject({ ok: false, code: 'invalid' })
   flags.closed = true
   expect(await invoke('probe', input)).toMatchObject({ ok: false, code: 'forbidden' })
+})
+it('keeps resolution evidence for anonymous Jira imports without inferring a public reply', async () => {
+  flags.anonymous = true
+  flags.empty = true
+  const { review } = await ok('create', { page: '42', version: 1 })
+  expect(await ok('probe', { review, key: 'HELP-1' })).toMatchObject({
+    customer: 0,
+    publicReplies: 0,
+    authors: [],
+  })
+  const { snapshot } = await ok('start', { review, settings })
+  expect(snapshot?.tickets).toMatchObject([
+    { key: 'HELP-1', created: epoch, resolved: epoch + 60000, events: [], complete: false },
+  ])
 })
 it('resumes 5 + 2, queues only identifiers and handles repeated replay delivery', async () => {
   flags.count = 7
