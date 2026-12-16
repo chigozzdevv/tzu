@@ -12,6 +12,7 @@ import { handler, ingest } from '@/index'
 import { type ForecastJob, runForecast } from '@/jobs/forecast'
 import { calculate, type Job } from '@/jobs/replay'
 import { publish } from '@/monitor/health'
+import { coverageLabel, scheduleProblem } from '@/monitor/rules'
 import { checkContract, monitor, schedule } from '@/monitor/worker'
 import { cleanup } from '@/privacy/cleanup'
 import { gatherContext, generateReport, optimize, readContract, simulate } from '@/rovo'
@@ -2343,3 +2344,43 @@ it('keeps a signed result visible after day seven but requires fresh evidence fo
     await activateTerms(args)
     expect((await ok('open', { review })).watch?.run).toBe(run)
   }))
+
+it('uses the contract timezone and month-end payments for partial schedule coverage', () => {
+  const price = { amount: 1000, charge: 0, due: '2027-01-31' }
+  const record: Output<'plan'> = {
+    id: 'lease',
+    created: 0,
+    choice: 'approve',
+    revision: 1,
+    reason: '',
+    notify: true,
+    plan: {
+      kind: 'lease',
+      zone: 'America/Los_Angeles',
+      currency: 'USD',
+      passage: 'p1',
+      proposal: price,
+      offer: price,
+      months: 3,
+      dates: [],
+    },
+  }
+  const started = Date.parse('2027-02-01T02:00Z')
+  expect(scheduleProblem(record, started, '2027-01-31')).toBeUndefined()
+  expect(coverageLabel(record, started, '2027-02-28')).toBe(
+    'Tracking 31 Jan 2027 – 28 Feb 2027 · 1 date outside this period',
+  )
+  const later = Date.parse('2027-02-01T12:00Z')
+  expect(scheduleProblem(record, later, '2027-02-27')).toContain('28 Feb 2027')
+  expect(scheduleProblem(record, later, '2027-02-28')).toBeUndefined()
+  expect(scheduleProblem(record, Date.parse('2027-04-05T12:00Z'), '2027-12-01')).toContain(
+    'no remaining payments',
+  )
+  expect(
+    scheduleProblem(
+      { ...record, plan: { ...record.plan, kind: 'delivery', months: 1 } },
+      later,
+      '2027-03-01',
+    ),
+  ).toContain('today or later')
+})

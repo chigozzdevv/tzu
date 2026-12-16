@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Window } from '@/forecast/allocation'
-import { scheduleProblem } from '@/monitor/rules'
+import { coverageLabel, scheduleProblem } from '@/monitor/rules'
 import {
   type Choice,
   dateLabel,
@@ -122,6 +122,8 @@ export function Decision({
     } else set({ ...draft, notify: checked })
   }
   const dateError = confirm && plan && until ? scheduleProblem(plan, Date.now(), until) : undefined
+  const coverage =
+    confirm && plan && until && !dateError ? coverageLabel(plan, Date.now(), until) : undefined
   if (confirm)
     return (
       <form
@@ -180,10 +182,14 @@ export function Decision({
             {dateError && <small role="alert">{dateError}</small>}
           </label>
         </div>
-        <small>
-          The approved evidence, decision and saved reports stay with the active terms through this
-          date.
-        </small>
+        {plan ? (
+          coverage && <small>{coverage}</small>
+        ) : (
+          <small>
+            The approved evidence, decision and saved reports stay with the active terms through
+            this date.
+          </small>
+        )}
         {slot && (
           <label>
             Team size available for overlapping shifts (optional)

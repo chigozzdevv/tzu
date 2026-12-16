@@ -59,8 +59,8 @@
 .faq-list details[open] summary::after {
   transform: translateY(2px) rotate(225deg);
 }
-.faq-list details[open] summary,
-.faq-list summary:focus-visible {
+.faq-list summary:focus-visible,
+.faq-list details[open] summary {
   color: var(--accent);
 }
 @media (hover: hover) {

@@ -24,7 +24,26 @@ export function scheduleProblem(record: PlanRecord, started: number, until: stri
     if (due > until) return 'Keep terms active through the next payment on ' + dateLabel(due) + '.'
   }
 }
-export function datesFor(watch: Watch) {
+export function coverageLabel(record: PlanRecord, started: number, until: string) {
+  const plan = record.plan
+  const dates = datesFor({ plan: record, started, zone: plan.zone, until })
+  const first = dates[0]?.date
+  const last = dates.at(-1)?.date
+  if (!first || !last) return
+  const excluded = plan.dates.length + plan.months - dates.length
+  if (!excluded && dates.length === 1) return
+  const range = first === last ? dateLabel(first) : dateLabel(first) + ' – ' + dateLabel(last)
+  return (
+    'Tracking ' +
+    range +
+    (excluded
+      ? ' · ' +
+        excluded +
+        (excluded === 1 ? ' date outside this period' : ' dates outside this period')
+      : '')
+  )
+}
+export function datesFor(watch: Pick<Watch, 'plan' | 'started' | 'zone' | 'until'>) {
   if (!watch.plan) return []
   const { plan, choice } = watch.plan
   const start = todayAt(watch.started, watch.zone).toString()

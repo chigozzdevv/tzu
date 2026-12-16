@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { hasConditions } from '@/clauses/bind'
 import { missingServices, servicesIn } from '@/engine/coverage'
 import { dailyMinutes, validCalendar } from '@/engine/schedule'
 import type { Snapshot, Terms } from '@/engine/types'
@@ -34,8 +35,9 @@ export function Rules({
   reset,
 }: Props) {
   const clause = source.passages.find((p) => p.id === settings.passage)
+  const conditional = !!clause && hasConditions(clause.text)
   const mapped =
-    !clause?.businessDays && !term?.question && !context?.mapping?.question
+    !conditional && !clause?.businessDays && !term?.question && !context?.mapping?.question
       ? context?.mapping?.matches
       : undefined
   const services = servicesIn(snapshot)
@@ -43,7 +45,7 @@ export function Rules({
   const [using, enable] = useState(!!previous)
   const [proposal, setProposal] = useState<Terms>(() => ({
     label: clause ? 'Proposed terms' : 'Manual scenario',
-    target: term?.question ? -1 : ((term ? term.target : clause?.target) ?? -1),
+    target: conditional || term?.question ? -1 : ((term ? term.target : clause?.target) ?? -1),
     ...(term
       ? term.kind === 'resolution'
         ? { metric: 'resolution' as const }
@@ -57,7 +59,7 @@ export function Rules({
     limits: services.map((service) => ({
       service,
       minutes:
-        clause?.businessDays || term?.question || context?.mapping?.question
+        conditional || clause?.businessDays || term?.question || context?.mapping?.question
           ? 0
           : mapped
             ? (mapped.find((m) => m.service === service)?.minutes ?? 0)
@@ -102,7 +104,9 @@ export function Rules({
         {snapshot.tickets.length === 1 ? 'request' : 'requests'} · {unknown} uncertain · cutoff{' '}
         {timestamp(snapshot.cutoff, snapshot.zone)} {snapshot.zone}
       </p>
-      {clause && <blockquote>{term?.quote ?? clause.text}</blockquote>}
+      {clause && (
+        <blockquote>{conditional ? clause.text : (term?.quote ?? clause.text)}</blockquote>
+      )}
       {context?.problem && <p>{context.problem}</p>}
       {context?.mapping?.question && <p>{context.mapping.question}</p>}
       {mapped && mapped.length > 0 && (
@@ -121,8 +125,12 @@ export function Rules({
         </p>
       ) : (
         <>
-          {(term ? term.target === undefined : clause?.target === undefined) && (
-            <p>Enter a monthly target for this test.</p>
+          {conditional ? (
+            <p>Check the conditions before entering the target and deadlines.</p>
+          ) : (
+            (term ? term.target === undefined : clause?.target === undefined) && (
+              <p>Enter a monthly target for this test.</p>
+            )
           )}
           <form
             onSubmit={(e) => {
