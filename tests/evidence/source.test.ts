@@ -4,6 +4,21 @@ import { passages, textPassages } from '@/clauses/parse'
 import { atCreation, fieldValue } from '@/evidence/history'
 import { timeline } from '@/evidence/timeline'
 
+it('fills omitted values only when one cited clock and target directly support them', () => {
+  const quote = 'Resolve at least 90% of high priority requests within 24 hours.'
+  const term = { kind: 'resolution' as const, subject: 'High priority', passage: 'p1', quote }
+  expect(bindTime({ ...term, question: 'Which exclusions apply?' }, quote)).toMatchObject({
+    minutes: 1440,
+    target: 9000,
+    question: 'Which exclusions apply?',
+  })
+  expect(bindTime({ ...term, minutes: 60 }, quote).minutes).toBeUndefined()
+  expect(bindTime({ ...term, target: 9500 }, quote).target).toBeUndefined()
+  expect(bindTime({ ...term, quote: 'Resolve at least 90%' }, quote).minutes).toBeUndefined()
+  const dual = 'Resolve 90% in 24 hours or 95% in 48 hours.'
+  expect(bindTime({ ...term, quote: dual }, dual).minutes).toBeUndefined()
+})
+
 it('retains a heading, field names and passage location', () => {
   const rows = passages(
     '<h1>Support</h1><table><tr><th>Plan</th><th>First reply</th><th>Goal</th></tr><tr><td>Core</td><td>2 hours</td><td>95%</td></tr></table>',

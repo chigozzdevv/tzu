@@ -6,16 +6,26 @@ import type { Configuration, Progress } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { Dialog } from '@/ui/overlay'
 import { RequestCheck } from '@/web/request-check'
-import { Rules } from '@/web/rules'
+import { type Draft, Rules } from '@/web/rules'
 import { Team } from '@/web/team'
 import type { ScopeProps } from '@/workspace/review'
 
 const parseIds = (csv: string) => [...new Set(csv.split(/[\s,]+/).filter(Boolean))]
-function lastMonth() {
-  const now = new Date()
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1))
-    .toISOString()
-    .slice(0, 7)
+function defaultAssumption(field: string, service: string, resolutionOnly: boolean) {
+  const group =
+    service === 'priority'
+      ? 'priority at creation'
+      : service === 'requestType'
+        ? 'request type'
+        : 'a custom field'
+  return [
+    field === 'project' ? 'Entire project.' : 'Customer matched by Jira field.',
+    'Grouped by ' + group + '.',
+    resolutionOnly
+      ? 'Measure from creation to recorded resolution in Jira.'
+      : 'Use recorded Jira events.',
+    'No additional exceptions applied.',
+  ].join(' ')
 }
 function position(key: string, update?: string) {
   try {
@@ -42,12 +52,20 @@ export function ScopeForm({
     source,
     review: { id: review },
   } = data
-  const [dates, setDates] = useState('')
+  const [dates, setDates] = useState<{ from: string; through: string }>()
+  const [draft, setDraft] = useState<Draft>()
   const [checking, inspect] = useState(false)
   const [choosing, changePassage] = useState(false)
   const [edited, remember] = useState<Configuration>()
   const prev = edited ?? prior?.analysis.settings ?? recovered
-  const asOf = forecast && !edited && prev ? monthAt(Date.now(), prev.scope.zone) : undefined
+  const [zone, setZone] = useState(
+    prev?.scope.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+  )
+  const [asOf, setAsOf] = useState(() => monthAt(Date.now(), zone))
+  const lastMonth = shiftMonth(asOf, -1)
+  const history = forecast && !edited && prev
+  const from = dates?.from ?? (history ? shiftMonth(asOf, -6) : (prev?.scope.from ?? lastMonth))
+  const through = dates?.through ?? (history ? lastMonth : (prev?.scope.through ?? lastMonth))
   const key = 'tzu.cursor.' + review + (rule?.id ?? '')
   const [cursor, save] = useState(() => position(key))
   const [progress, setProgress] = useState<Progress>()
@@ -66,18 +84,27 @@ export function ScopeForm({
       (candidates.length === 1 ? candidates[0]?.id : candidates.length === 0 ? 'manual' : '') ??
       '',
   )
-  const [project, chooseProject] = useState(prev?.scope.project ?? reading?.reading?.project ?? '')
+  const [project, chooseProject] = useState(
+    prev?.scope.project ??
+      reading?.reading?.project ??
+      (reading?.projects.length === 1 ? reading.projects[0]?.key : undefined) ??
+      '',
+  )
+  const projectName = reading?.projects.find((p) => p.key === project)?.name.trim()
   const [field, setField] = useState(prev?.scope.customerField ?? '')
   const [service, setService] = useState(prev?.scope.serviceField ?? 'requestType')
+  const [manualResolution, setManualResolution] = useState(!!prev?.resolutionOnly)
   const { busy, task, error } = useActivity()
   const stop = useRef(false)
   const formRef = useRef<HTMLFormElement>(null)
-  function refreshDates() {
-    if (!formRef.current) return
-    const form = new FormData(formRef.current)
-    const from = String(form.get('from') || ''),
-      through = String(form.get('through') || '')
-    setDates(from === through ? from : from + ' – ' + through)
+  function changeZone(input: HTMLInputElement) {
+    setZone(input.value)
+    try {
+      setAsOf(monthAt(Date.now(), input.value.trim()))
+      input.setCustomValidity('')
+    } catch {
+      input.setCustomValidity('Enter a time zone such as Africa/Lagos or UTC.')
+    }
   }
   function selectRequest(item: Output<'probe'>) {
     const field = (name: string) => {
@@ -95,9 +122,7 @@ export function ScopeForm({
     chooseProject(item.key.split('-')[0] ?? '')
     field('single').value = item.key
     field('single').closest('details')?.setAttribute('open', '')
-    field('from').value = month
-    field('through').value = month
-    setDates(month)
+    setDates({ from: month, through: month })
   }
   useEffect(
     () => () => {
@@ -108,7 +133,39 @@ export function ScopeForm({
   const clause = source.passages.find((p) => p.id === passage)
   const active = term?.passage === passage ? term : undefined
   const effective = prior?.decisions.filter((d) => d.status === 'active').at(-1)
+  const previous =
+    rule?.terms ??
+    (effective ? prior?.results[effective.selected]?.terms : prior?.results[0]?.terms)
+  const manual = passage === 'manual' && !previous
+  const samePassage = prev?.passage === passage
+  const priorResolution =
+    samePassage &&
+    !!prior?.analysis.scenarios.length &&
+    prior.analysis.scenarios.every((t) => t.metric === 'resolution')
+  const resolution = manual
+    ? manualResolution
+    : active
+      ? active.kind === 'resolution'
+      : (clause?.metric ?? rule?.terms.metric) === 'resolution' ||
+        (samePassage && !!prev.resolutionOnly) ||
+        priorResolution
+  // A current first-reply benchmark also needs evidence, even for a resolution proposal.
+  const resolutionOnly =
+    resolution &&
+    (!previous || previous.metric === 'resolution') &&
+    !(samePassage && prior && !priorResolution)
+  const automatic = defaultAssumption(field, service, resolutionOnly)
+  const savedNote =
+    prev &&
+    prev.passage === passage &&
+    project === prev.scope.project &&
+    prev.scope.customerField === field &&
+    prev.scope.serviceField === service &&
+    prev.assumption !== defaultAssumption(field, service, !!prev.resolutionOnly)
+      ? prev.assumption
+      : ''
   function reset() {
+    setDraft(undefined)
     const saved = progress?.settings
     if (saved) {
       remember(saved)
@@ -116,34 +173,44 @@ export function ScopeForm({
       chooseProject(saved.scope.project)
       setField(saved.scope.customerField)
       setService(saved.scope.serviceField)
+      setDates({ from: saved.scope.from, through: saved.scope.through })
+      setZone(saved.scope.zone)
+      setManualResolution(!!saved.resolutionOnly)
     }
     match(undefined)
     save('')
     position(key, '')
     setProgress(undefined)
   }
-  function collect(input?: Configuration) {
+  function collect(input?: Configuration, recheck?: Draft) {
     stop.current = false
+    if (recheck) setDraft(recheck)
     task(async () => {
       let item = input
         ? await client.call('start', { review, settings: input })
         : await client.call('resume', { review, collection: cursor })
       for (;;) {
-        if (item.snapshot && data.ai && item.settings?.passage !== 'manual' && !stop.current) {
+        const selected = active?.passage === item.settings?.passage ? active : undefined
+        if (
+          item.snapshot &&
+          data.ai &&
+          item.settings?.passage !== 'manual' &&
+          !selected?.question &&
+          !recheck &&
+          !draft &&
+          !stop.current
+        ) {
           check(true)
           try {
-            if (active?.question) match({ problem: active.question })
-            else
-              match(
-                await client.call('match', {
-                  review,
-                  snapshot: item.snapshot.id,
-                  ...(active && {
-                    metric:
-                      active.kind === 'resolution' ? ('resolution' as const) : ('reply' as const),
-                  }),
-                }),
-              )
+            match(
+              await client.call('match', {
+                review,
+                snapshot: item.snapshot.id,
+                ...(item.settings?.resolutionOnly || selected?.kind === 'resolution'
+                  ? { metric: 'resolution' as const }
+                  : selected && { metric: 'reply' as const }),
+              }),
+            )
           } catch {
             match({ problem: 'Check the service deadlines manually.' })
           } finally {
@@ -161,19 +228,15 @@ export function ScopeForm({
     })
   }
   function submit(form: HTMLFormElement) {
+    setDraft(undefined)
     const values = new FormData(form)
     const val = (name: string) => String(values.get(name) ?? '').trim()
     const single = val('single').toUpperCase()
-    const assumption =
-      val('assumption') ||
-      (field === 'project' ? 'Dedicated project. ' : 'Customer matched by its Jira field. ') +
-        (service === 'requestType'
-          ? 'Service by request type.'
-          : 'Service by the selected Jira field.')
     collect({
       passage,
+      ...(resolutionOnly && { resolutionOnly: true }),
       ...(rule ? { effective: rule.id } : {}),
-      assumption,
+      assumption: val('assumption') || automatic,
       ...(single ? { single } : {}),
       scope: {
         project: val('project').toUpperCase(),
@@ -188,20 +251,42 @@ export function ScopeForm({
       },
     })
   }
-  if (progress?.snapshot && progress.settings)
+  if (progress?.snapshot && progress.settings && !busy)
     return (
       <Rules
         client={client}
         review={review}
         source={source}
         settings={progress.settings}
-        term={active}
+        term={active?.passage === progress.settings.passage ? active : undefined}
         context={context}
+        collectionError={error}
         snapshot={progress.snapshot}
-        previous={
-          data.rules?.find((r) => r.id === progress.settings?.effective)?.terms ??
-          (effective ? prior?.results[effective.selected]?.terms : prior?.results[0]?.terms)
-        }
+        draft={draft}
+        checkReplies={(next, form) => {
+          const saved = progress.settings
+          if (!saved) return
+          const values = new FormData(form)
+          const { resolutionOnly: _, ...input } = saved
+          const scope = saved.scope
+          collect(
+            {
+              ...input,
+              assumption:
+                saved.assumption ===
+                defaultAssumption(scope.customerField, scope.serviceField, true)
+                  ? defaultAssumption(scope.customerField, scope.serviceField, false)
+                  : saved.assumption,
+              scope: {
+                ...scope,
+                support: parseIds(String(values.get('support') ?? '')),
+                bots: parseIds(String(values.get('bots') ?? '')),
+              },
+            },
+            next,
+          )
+        }}
+        previous={data.rules?.find((r) => r.id === progress.settings?.effective)?.terms ?? previous}
         reset={reset}
       />
     )
@@ -294,7 +379,6 @@ export function ScopeForm({
             )}
           </div>
         )}
-        {active?.question && <p>{active.question}</p>}
         <div className="tc-fields">
           <label>
             Service project key
@@ -340,67 +424,86 @@ export function ScopeForm({
               />
             </label>
           )}
-          <label>
-            {field === 'project' ? 'Customer name' : 'Customer value or option ID'}
-            <input
-              name="customer"
-              required
-              maxLength={100}
-              defaultValue={prev?.scope.customer ?? reading?.reading?.customer}
-            />
-          </label>
+          {field && (
+            <label>
+              {field === 'project' ? 'Customer name' : 'Customer value or option ID'}
+              <input
+                name="customer"
+                required
+                maxLength={100}
+                key={field + ':' + project}
+                defaultValue={
+                  (prev?.scope.project === project && prev.scope.customerField === field
+                    ? prev.scope.customer
+                    : undefined) ??
+                  reading?.reading?.customer ??
+                  (field === 'project' && projectName && projectName.length <= 100
+                    ? projectName
+                    : '')
+                }
+              />
+            </label>
+          )}
         </div>
-        <details className="adjust date-settings">
+        <details
+          className="adjust date-settings"
+          onInvalid={(event) => {
+            event.currentTarget.open = true
+          }}
+        >
           <summary>
-            Review period ·{' '}
-            {dates ||
-              (asOf
-                ? shiftMonth(asOf, -6) + ' – ' + shiftMonth(asOf, -1)
-                : prev?.scope.from
-                  ? prev.scope.from +
-                    (prev.scope.through !== prev.scope.from ? ' – ' + prev.scope.through : '')
-                  : lastMonth())}
+            Review period · {from === through ? from : from + ' – ' + through} · {zone}
           </summary>
           <div className="tc-fields">
             <label>
               From
               <input
                 type="month"
-                onChange={refreshDates}
+                onChange={(e) => setDates({ from: e.target.value, through })}
                 name="from"
                 required
-                defaultValue={asOf ? shiftMonth(asOf, -6) : (prev?.scope.from ?? lastMonth())}
+                value={from}
               />
             </label>
             <label>
               Through
               <input
                 type="month"
-                onChange={refreshDates}
+                onChange={(e) => setDates({ from, through: e.target.value })}
                 name="through"
                 required
-                defaultValue={asOf ? shiftMonth(asOf, -1) : (prev?.scope.through ?? lastMonth())}
+                value={through}
               />
             </label>
             <label>
               Customer time zone
-              <input
-                name="zone"
-                required
-                defaultValue={prev?.scope.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone}
-              />
+              <input name="zone" required value={zone} onChange={(e) => changeZone(e.target)} />
             </label>
           </div>
         </details>
-        <Team
-          key={project}
-          review={review}
-          project={project}
-          client={client}
-          initial={project === prev?.scope.project ? prev.scope.support : undefined}
-          bots={project === prev?.scope.project ? prev.scope.bots : undefined}
-        />
-        <details className="adjust" open={!!edited?.single || !!active?.question}>
+        {manual && (
+          <label>
+            Measure
+            <select
+              value={manualResolution ? 'resolution' : 'reply'}
+              onChange={(e) => setManualResolution(e.target.value === 'resolution')}
+            >
+              <option value="reply">First public reply</option>
+              <option value="resolution">Jira resolution</option>
+            </select>
+          </label>
+        )}
+        {passage && !resolutionOnly && (
+          <Team
+            key={project}
+            review={review}
+            project={project}
+            client={client}
+            initial={project === prev?.scope.project ? prev.scope.support : undefined}
+            bots={project === prev?.scope.project ? prev.scope.bots : undefined}
+          />
+        )}
+        <details className="adjust" open={!!edited?.single}>
           <summary>Evidence settings</summary>
           {!rule && (
             <button type="button" className="tc-link" onClick={() => inspect(true)}>
@@ -440,13 +543,8 @@ export function ScopeForm({
             <textarea
               name="assumption"
               maxLength={1200}
-              required={!!active?.question}
-              placeholder={
-                active?.question
-                  ? 'Explain how this exception is handled.'
-                  : 'Record any assumptions for this review.'
-              }
-              defaultValue={prev?.assumption}
+              placeholder={automatic}
+              defaultValue={savedNote}
             />
           </label>
         </details>

@@ -11,7 +11,9 @@ import { useActivity } from '@/ui/activity'
 import { type Client, saveRun } from '@/ui/client'
 import { serviceName, timestamp } from '@/ui/format'
 import { TermCard } from '@/ui/terms'
+import { Team } from '@/web/team'
 
+export type Draft = { proposal: Terms; baseline: Terms; using: boolean }
 type Props = {
   term?: Obligation
   context?: Output<'match'>
@@ -21,6 +23,9 @@ type Props = {
   source: Source
   settings: Configuration
   previous?: Terms
+  draft?: Draft
+  collectionError?: string
+  checkReplies: (draft: Draft, form: HTMLFormElement) => void
   reset: () => void
 }
 export function Rules({
@@ -32,6 +37,9 @@ export function Rules({
   source,
   settings,
   previous,
+  draft,
+  collectionError,
+  checkReplies,
   reset,
 }: Props) {
   const clause = source.passages.find((p) => p.id === settings.passage)
@@ -42,51 +50,64 @@ export function Rules({
       : undefined
   const services = servicesIn(snapshot)
   const added = previous ? missingServices(services, previous) : []
-  const [using, enable] = useState(!!previous)
-  const [proposal, setProposal] = useState<Terms>(() => ({
-    label: clause ? 'Proposed terms' : 'Manual scenario',
-    target: conditional || term?.question ? -1 : ((term ? term.target : clause?.target) ?? -1),
-    ...(term
-      ? term.kind === 'resolution'
-        ? { metric: 'resolution' as const }
-        : {}
-      : clause?.metric
-        ? { metric: clause.metric }
-        : {}),
-    ...(term?.working || clause?.workHours
-      ? { calendar: { start: 540, end: 1020, holidays: [] } }
-      : {}),
-    limits: services.map((service) => ({
-      service,
-      minutes:
-        conditional || clause?.businessDays || term?.question || context?.mapping?.question
-          ? 0
-          : mapped
-            ? (mapped.find((m) => m.service === service)?.minutes ?? 0)
-            : term
-              ? (term.minutes ?? 0)
-              : (clause?.minutes ?? 0),
-    })),
-  }))
+  const restored =
+    draft &&
+    draft.proposal.limits.length === services.length &&
+    !missingServices(services, draft.proposal).length
+      ? draft
+      : undefined
+  const [using, enable] = useState(restored?.using ?? !!previous)
+  // A question can concern an exclusion elsewhere. Keep only values verified against
+  // this quote, and never spread an ambiguous commitment across several services.
+  const clarify = conditional || (!!term?.question && services.length !== 1)
+  const resolution =
+    settings.resolutionOnly || (term ? term.kind === 'resolution' : clause?.metric === 'resolution')
+  const [proposal, setProposal] = useState<Terms>(
+    () =>
+      restored?.proposal ?? {
+        label: clause ? 'Proposed terms' : 'Manual scenario',
+        target: clarify ? -1 : ((term ? term.target : clause?.target) ?? -1),
+        ...(resolution && { metric: 'resolution' as const }),
+        ...(term?.working || clause?.workHours
+          ? { calendar: { start: 540, end: 1020, holidays: [] } }
+          : {}),
+        limits: services.map((service) => ({
+          service,
+          minutes:
+            clarify || clause?.businessDays || context?.mapping?.question
+              ? 0
+              : mapped
+                ? (mapped.find((m) => m.service === service)?.minutes ?? 0)
+                : term
+                  ? (term.minutes ?? 0)
+                  : (clause?.minutes ?? 0),
+        })),
+      },
+  )
   const dayMinutes =
     clause?.businessDays && proposal.calendar && validCalendar(proposal.calendar)
       ? clause.businessDays * dailyMinutes(proposal.calendar)
       : 0
-  const [baseline, setBaseline] = useState<Terms>(() =>
-    settings.effective && previous
-      ? previous
-      : previous
-        ? {
-            ...previous,
-            label: added.length ? 'Manual baseline' : 'Previous terms',
-            limits: [...previous.limits, ...added.map((service) => ({ service, minutes: 0 }))],
-          }
-        : { ...proposal, label: 'Manual baseline' },
+  const [baseline, setBaseline] = useState<Terms>(
+    () =>
+      restored?.baseline ??
+      (settings.effective && previous
+        ? previous
+        : previous
+          ? {
+              ...previous,
+              label: added.length ? 'Manual baseline' : 'Previous terms',
+              limits: [...previous.limits, ...added.map((service) => ({ service, minutes: 0 }))],
+            }
+          : { ...proposal, label: 'Manual baseline' }),
   )
   const { task, error, busy } = useActivity()
   const unknown = snapshot.tickets.filter((t) => !t.service || t.uncertainCustomer).length
   const blocked = services.length === 0
   const locked = using && !!settings.effective && added.length > 0
+  const replies = !proposal.metric || (using && !baseline.metric)
+  const needsTeam = replies && settings.resolutionOnly
+  const question = term?.question ?? context?.mapping?.question
   const incomplete =
     (using && (baseline.target < 0 || baseline.limits.some((limit) => limit.minutes === 0))) ||
     proposal.target < 0 ||
@@ -107,8 +128,8 @@ export function Rules({
       {clause && (
         <blockquote>{conditional ? clause.text : (term?.quote ?? clause.text)}</blockquote>
       )}
-      {context?.problem && <p>{context.problem}</p>}
-      {context?.mapping?.question && <p>{context.mapping.question}</p>}
+      {context?.problem && !term?.question && <p>{context.problem}</p>}
+      {question && <p>{question}</p>}
       {mapped && mapped.length > 0 && (
         <details className="adjust">
           <summary>Suggested service matches</summary>
@@ -125,7 +146,7 @@ export function Rules({
         </p>
       ) : (
         <>
-          {conditional ? (
+          {conditional && !question ? (
             <p>Check the conditions before entering the target and deadlines.</p>
           ) : (
             (term ? term.target === undefined : clause?.target === undefined) && (
@@ -135,6 +156,10 @@ export function Rules({
           <form
             onSubmit={(e) => {
               e.preventDefault()
+              if (needsTeam) {
+                checkReplies({ proposal, baseline, using }, e.currentTarget)
+                return
+              }
               if (locked || incomplete) return
               task(() =>
                 saveRun(client, review, snapshot.id, using ? [baseline, proposal] : [proposal]),
@@ -218,19 +243,40 @@ export function Rules({
               )}
               <TermCard snapshot={snapshot} value={proposal} onEdit={setProposal} />
             </div>
-            <label className="tc-check">
-              <input type="checkbox" required disabled={locked || incomplete} />I verified the
-              customer, coverage, public support authors, targets and clock.
-            </label>
+            {needsTeam ? (
+              <Team review={review} project={settings.scope.project} client={client} />
+            ) : (
+              <>
+                {(question || conditional) && <p>{settings.assumption}</p>}
+                <label className="tc-check">
+                  <input
+                    key={JSON.stringify([proposal, using && baseline])}
+                    type="checkbox"
+                    required
+                    disabled={locked || incomplete}
+                  />
+                  {replies
+                    ? 'I verified the customer, coverage, public support authors, targets and clock.'
+                    : 'I verified the customer, coverage, resolution targets and clock.'}
+                  {(question || conditional) && ' Use the assumptions above for this test.'}
+                </label>
+              </>
+            )}
             <div>
               <button type="submit" className="tc-primary" disabled={busy || locked || incomplete}>
-                {busy ? 'Saving…' : using ? 'Run comparison' : 'Run proposal'}
+                {needsTeam
+                  ? 'Check replies'
+                  : busy
+                    ? 'Saving…'
+                    : using
+                      ? 'Run comparison'
+                      : 'Run proposal'}
               </button>
             </div>
           </form>
         </>
       )}
-      {error && <p role="alert">{error}</p>}
+      {(error || collectionError) && <p role="alert">{error || collectionError}</p>}
     </section>
   )
 }

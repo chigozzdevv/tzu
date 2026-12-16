@@ -7,7 +7,7 @@ Tzu lets a team test a proposed contract against past Jira Service Management re
 ## How a review works
 
 1. Start a review with pasted wording, local PDF, DOCX or TXT files, or a published Confluence page.
-2. Confirm a measurable obligation. For service reviews, map the customer, time zone, project, roster and request types. For a schedule, confirm dates, currency and amounts.
+2. Confirm a measurable obligation. For service reviews, choose the Jira project, customer scope and review period. First replies require verified responders. Resolution uses Jira creation and resolution dates. For a schedule, confirm dates, currency and amounts.
 3. **Impact** compares coverage, targets and known costs. **Evidence** shows the source or the underlying requests. **Counteroffer** recalculates alternatives and prepares revised wording.
 4. **Decision** records a choice. The owner separately confirms when agreed terms take effect. **Report** produces a copy or PDF. Saved service reports belong to a specific run.
 5. The dashboard lists reviews owned by the current user. After opt-in, Forge checks active commitments hourly. Notifications go to the owner's Tzu inbox.
@@ -26,7 +26,9 @@ A Jira snapshot can be used for edits for seven days from collection. Accepting 
 
 New saved service briefs preserve their wording and figures at the selected revision. Active monitoring reports use the selected month's verified counts and store aggregate revisions separately from the proposal. Tzu verifies current Jira access before showing a saved statement or detailed service alert. [Monitoring and retention](docs/engineering.md#monitoring-and-retention) covers incomplete checks, older reports and closed accounts.
 
-Jira collection, permission checks and monitoring follow paginated results. Large snapshots use compressed storage and resumable transfers.
+For a new service review, the default period is the last complete month in the selected time zone. The time zone controls monthly boundaries and business hours. A 24/7 deadline counts elapsed minutes. Check **Evidence settings** to change how requests are grouped or record a different assumption. When the wording leaves an exception unclear, confirm the assumption before running.
+
+Resolution-only reviews skip comment collection. Switching to a first reply in either half of a comparison requires choosing responders and checking the replies before scoring. Jira collection, permission checks and monitoring follow paginated results. Large snapshots use compressed storage and resumable transfers.
 
 ## Payroll and shifts
 

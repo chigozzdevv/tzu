@@ -58,14 +58,20 @@ export function bindTime(t: Obligation, passage: string) {
   const minutes = (words[number] ?? Number(number)) * (clock[3]?.startsWith('h') ? 60 : 1)
   const working = !!clock[2] || /\b(?:working|business) hours?\b/.test(part)
   if (
-    !t.minutes ||
-    t.minutes !== minutes ||
+    !Number.isSafeInteger(minutes) ||
+    minutes < 1 ||
+    minutes > 525600 ||
+    (t.minutes !== undefined && t.minutes !== minutes) ||
     !quote.includes(clock[0]) ||
     (t.target !== undefined &&
       (!goal || !quote.includes(goal[0]) || Math.round(Number(goal[1]) * 100) !== t.target)) ||
     (t.working !== undefined && t.working !== working)
   )
     return question('Check the target, deadline and clock against the cited wording.')
+  // The source must supply a single clock and the quote must contain that clock.
+  held.minutes = minutes
+  if (goal && quote.includes(goal[0]) && Number(goal[1]) <= 100)
+    held.target = Math.round(Number(goal[1]) * 100)
   if (working) held.working = true
   return held
 }
