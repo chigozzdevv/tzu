@@ -1,7 +1,7 @@
 import { kvs } from '@forge/kvs'
 import type { Ledger } from '@/forecast/tracking'
 import { healthFor } from '@/monitor/health'
-import { keepUntil } from '@/monitor/rules'
+import { keepUntil, scheduleProblem } from '@/monitor/rules'
 import { registerPeople } from '@/privacy/cleanup'
 import { access, checkMember, verifyTickets } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
@@ -191,6 +191,10 @@ async function commitActivation(
   }
   if (existing)
     throw new ReviewError('These terms are already active. Start a new review for changes.')
+  if (watch.plan) {
+    const problem = scheduleProblem(watch.plan, watch.started, watch.until)
+    if (problem) throw new ReviewError(problem)
+  }
   const next = { watch, expires, ...(scope ? { scope } : {}), ...(seed && { seed }) }
   const old = await replacing(review, next)
   const retain = Math.max(review.expires, expires)

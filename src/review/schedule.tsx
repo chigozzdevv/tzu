@@ -241,6 +241,7 @@ export function Schedule({
           amendment={data.link?.kind === 'amendment'}
           review={review}
           watch={watch}
+          plan={record}
           editable={data.canEdit}
           initial={selection}
           description={(c) =>

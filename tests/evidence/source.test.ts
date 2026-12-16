@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { passages } from '@/clauses/parse'
+import { bindTime } from '@/clauses/bind'
+import { passages, textPassages } from '@/clauses/parse'
 import { atCreation, fieldValue } from '@/evidence/history'
 import { timeline } from '@/evidence/timeline'
 
@@ -119,3 +120,22 @@ it('keeps a business day distinct from a fixed 24-hour duration', () => {
   expect(terms[0]).not.toHaveProperty('minutes')
   expect(terms.slice(1).map((t) => t.state)).toEqual(['clarify', 'clarify', 'clarify'])
 })
+
+it.each(['only if', 'provided   that', 'unless', 'subject to', 'except when'])(
+  'holds deadlines qualified by %s for confirmation in both readers',
+  (condition) => {
+    const quote = 'First reply within 2 hours for 95% of cases'
+    const text = quote + ', ' + condition + ' the customer has premium support.'
+    const plain = textPassages(text, 'Terms')[0]
+    expect(plain?.state).toBe('clarify')
+    expect(plain?.minutes).toBeUndefined()
+    expect(passages('<p>' + text + '</p>')[0]?.state).toBe('clarify')
+    const bound = bindTime(
+      { kind: 'reply', quote, minutes: 120, target: 9500, subject: 'service', passage: 'p1' },
+      text,
+    )
+    expect(bound.question).toBeTruthy()
+    expect(bound.minutes).toBeUndefined()
+    expect(bound.target).toBeUndefined()
+  },
+)

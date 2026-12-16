@@ -1,4 +1,4 @@
-import { words } from '@/clauses/bind'
+import { hasConditions, words } from '@/clauses/bind'
 import { storageRows } from '@/clauses/storage'
 import type { Passage } from '@/shared/review'
 
@@ -23,9 +23,8 @@ function interpret(
     reply === resolution ||
     durations.length !== 1 ||
     !duration ||
-    /\d[.,]\d+\s*(?:(?:business|working)\s+)?(?:h|min|day)|\b(?:except|exclud|unless|no response|not required|not (?:be )?resolved)|\d+\s*(?:[-–]|or|to)\s*\d+/i.test(
-      text,
-    )
+    hasConditions(text) ||
+    /\d[.,]\d+\s*(?:(?:business|working)\s+)?(?:h|min|day)|\d+\s*(?:[-–]|or|to)\s*\d+/i.test(text)
   )
     return { state: 'clarify' }
   const minutes =

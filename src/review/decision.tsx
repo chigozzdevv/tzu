@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import type { Window } from '@/forecast/allocation'
+import { scheduleProblem } from '@/monitor/rules'
 import {
   type Choice,
   dateLabel,
   defaultPolicy,
   type Enrollment,
+  type PlanRecord,
   type Watch,
 } from '@/shared/portfolio'
 import { useActivity } from '@/ui/activity'
@@ -49,6 +51,7 @@ export function Decision({
   slot,
   initial,
   watch,
+  plan,
   editable,
   description,
   record,
@@ -64,6 +67,7 @@ export function Decision({
   slot?: Window
   initial?: Selection
   watch?: Watch
+  plan?: PlanRecord
   editable: boolean
   description: (choice: Choice) => string
   record: (data: Selection) => Promise<void>
@@ -112,11 +116,13 @@ export function Decision({
       })
     } else set({ ...draft, notify: checked })
   }
+  const dateError = confirm && plan && until ? scheduleProblem(plan, Date.now(), until) : undefined
   if (confirm)
     return (
       <form
         onSubmit={(e) => {
           e.preventDefault()
+          if (dateError) return
           task(async () => {
             await activate(
               {
@@ -162,9 +168,11 @@ export function Decision({
               min={renewal || day(1)}
               max={day(1093)}
               required
+              aria-invalid={!!dateError}
               value={until}
               onChange={(e) => retain(e.target.value)}
             />
+            {dateError && <small role="alert">{dateError}</small>}
           </label>
         </div>
         <small>
@@ -212,7 +220,7 @@ export function Decision({
           <button type="button" className="tc-link" disabled={busy} onClick={() => show(false)}>
             Cancel
           </button>
-          <button type="submit" className="tc-primary" disabled={busy}>
+          <button type="submit" className="tc-primary" disabled={busy || !!dateError}>
             Confirm active terms
           </button>
         </div>

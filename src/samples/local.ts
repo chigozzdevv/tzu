@@ -1,7 +1,7 @@
 import { textPassages } from '@/clauses/parse'
 import { replay } from '@/engine/replay'
 import type { Snapshot, Terms } from '@/engine/types'
-import { evaluate } from '@/monitor/rules'
+import { evaluate, scheduleProblem } from '@/monitor/rules'
 import { performanceReport } from '@/reports/monthly'
 import { counter, current, draft, retained, sample } from '@/samples/renewal'
 import { example } from '@/samples/session'
@@ -156,6 +156,10 @@ export function localClient(move: (path: string) => void, seed: boolean | Renewa
     return row
   }
   function enroll(row: Local, watch: Watch) {
+    if (watch.plan) {
+      const problem = scheduleProblem(watch.plan, watch.started, watch.until)
+      if (problem) throw Error(problem)
+    }
     row.entry.watch = watch
     row.detail.watch = watch
     row.entry.notices = evaluate(watch, Date.now()).map((note) => ({

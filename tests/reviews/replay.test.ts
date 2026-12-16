@@ -2032,3 +2032,35 @@ it('extends private drafts only on owner activity and keeps the audit trail sepa
     vi.useRealTimers()
   }
 })
+
+it('requires the chosen delivery, even with other dates, to fall in the activation window', () =>
+  fixedDate(async () => {
+    const { review } = await ok('intake', {
+      documents: [{ title: 'Supply', text: 'Delivery on 15 February 2027', kind: 'text' }],
+    })
+    const price = { amount: 5000, charge: 0, due: '2027-02-15' }
+    const input: Input<'plan'> = {
+      review,
+      plan: {
+        kind: 'delivery',
+        months: 1,
+        currency: 'USD',
+        zone: 'UTC',
+        passage: 'p1',
+        proposal: { ...price, due: '2027-01-20' },
+        offer: price,
+        dates: [{ name: 'Inspection', date: '2027-01-12' }],
+      },
+      revision: 0,
+      choice: 'revise',
+      notify: true,
+      reason: '',
+    }
+    expect((await invoke('plan', { ...input, plan: { ...input.plan, months: 2 } })).ok).toBe(false)
+    const { id } = await ok('plan', input)
+    const confirm = (until: string) =>
+      invoke('confirmPlan', { review, id, enrollment: { policy: defaultPolicy(true), until } })
+    expect(await confirm('2027-01-31')).toMatchObject({ ok: false, code: 'invalid' })
+    expect(db.has('watch:' + review)).toBe(false)
+    expect((await confirm(price.due)).ok).toBe(true)
+  }))

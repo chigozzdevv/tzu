@@ -1,11 +1,29 @@
 import { Temporal } from '@js-temporal/polyfill'
-import type { Journal, LiveResult, Notice, Watch } from '@/shared/portfolio'
+import type { Journal, LiveResult, Notice, PlanRecord, Watch } from '@/shared/portfolio'
 import { dateLabel } from '@/shared/portfolio'
 
 export const todayAt = (now: number, zone: string) =>
   Temporal.Instant.fromEpochMilliseconds(now).toZonedDateTimeISO(zone).toPlainDate()
 export const keepUntil = (date: string, zone: string) =>
   Temporal.PlainDate.from(date).add({ days: 1 }).toZonedDateTime(zone).epochMilliseconds
+export function scheduleProblem(record: PlanRecord, started: number, until: string) {
+  const { plan, choice } = record
+  const first = Temporal.PlainDate.from((choice === 'revise' ? plan.offer : plan.proposal).due)
+  const start = todayAt(started, plan.zone)
+  if (plan.kind === 'delivery') {
+    if (plan.months !== 1 || Temporal.PlainDate.compare(first, start) < 0)
+      return 'Choose a delivery date of today or later in the terms.'
+    if (first.toString() > until)
+      return 'Keep terms active through delivery on ' + dateLabel(first.toString()) + '.'
+  } else {
+    const offset = Math.max(0, (start.year - first.year) * 12 + start.month - first.month)
+    const next =
+      offset + Number(Temporal.PlainDate.compare(first.add({ months: offset }), start) < 0)
+    if (next >= plan.months) return 'The lease has no remaining payments. Check the terms.'
+    const due = first.add({ months: next }).toString()
+    if (due > until) return 'Keep terms active through the next payment on ' + dateLabel(due) + '.'
+  }
+}
 export function datesFor(watch: Watch) {
   if (!watch.plan) return []
   const { plan, choice } = watch.plan

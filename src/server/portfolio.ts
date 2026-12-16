@@ -33,26 +33,28 @@ export const enrollment = z.strictObject({
   until: z.iso.date(),
   allocation: allocation.optional(),
 })
-export const plan = z.strictObject({
-  kind: z.enum(['lease', 'delivery']),
-  currency: z.string().regex(/^[A-Z]{3}$/),
-  months: z.int().min(1).max(600),
-  zone: z
-    .string()
-    .max(80)
-    .refine((zone) => {
-      try {
-        new Intl.DateTimeFormat('en', { timeZone: zone })
-        return !!zone
-      } catch {
-        return false
-      }
-    }),
-  passage: z.string().min(1).max(100),
-  current: price.optional(),
-  proposal: price,
-  offer: price,
-  dates: z
-    .array(z.strictObject({ name: z.string().trim().min(1).max(100), date: z.iso.date() }))
-    .max(30),
-})
+export const plan = z
+  .strictObject({
+    kind: z.enum(['lease', 'delivery']),
+    currency: z.string().regex(/^[A-Z]{3}$/),
+    months: z.int().min(1).max(600),
+    zone: z
+      .string()
+      .max(80)
+      .refine((zone) => {
+        try {
+          new Intl.DateTimeFormat('en', { timeZone: zone })
+          return !!zone
+        } catch {
+          return false
+        }
+      }),
+    passage: z.string().min(1).max(100),
+    current: price.optional(),
+    proposal: price,
+    offer: price,
+    dates: z
+      .array(z.strictObject({ name: z.string().trim().min(1).max(100), date: z.iso.date() }))
+      .max(30),
+  })
+  .refine((value) => value.kind !== 'delivery' || value.months === 1)

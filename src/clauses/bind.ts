@@ -3,7 +3,7 @@ import type { Obligation } from '@/shared/insights'
 const reply = /\b(?:repl(?:y|ies|ied)|respond(?:s|ed)?|responses?|acknowledg(?:e|ement|ment))\b/i
 const resolution = /\b(?:resolve[ds]?|resolution|resolving|time to close)\b/i
 const conditions =
-  /\b(?:unless|except\w*|exclude\w*|excluding|subject to|instead of|not required|no obligation|shall not|must not|pause\w*|waive\w*|otherwise|only if|provided that|supersede\w*)\b/i
+  /\b(?:unless|except\w*|exclud\w*|no response|not (?:be )?resolved|subject to|instead of|not required|no obligation|shall not|must not|pause\w*|waive\w*|otherwise|if|provided (?:that|only)|conditional on|supersede\w*)\b/i
 const duration =
   /\b(\d+(?:\.\d+)?|one|two|three|four|five|six|eight|twelve|twenty-four)\s*[- ]?\s*(?:(business|working)\s+)?(hours?|hrs?|h|minutes?|mins?)\b/gi
 const percent = /(\d+(?:\.\d+)?)\s*%/g
@@ -19,6 +19,9 @@ export const words: Record<string, number> = {
   'twenty-four': 24,
 }
 const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
+export function hasConditions(text: string) {
+  return conditions.test(normalize(text))
+}
 export function bindTime(t: Obligation, passage: string) {
   if (t.kind !== 'reply' && t.kind !== 'resolution') return t
   const held = { ...t }
@@ -31,7 +34,7 @@ export function bindTime(t: Obligation, passage: string) {
   }
   const whole = normalize(passage)
   const quote = normalize(t.quote)
-  if (conditions.test(whole))
+  if (hasConditions(whole))
     return question('Confirm which requests and exceptions this deadline covers.')
   const portions = whole.split(
     /(?:[;.!?]\s+|,\s*(?=(?:and\s+)?(?:resolve|reply|respond|resolution|first response))|\band\s+(?=(?:resolve|reply|respond|resolution|first response|first reply)\b))/i,
