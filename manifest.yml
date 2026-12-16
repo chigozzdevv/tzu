@@ -1,4 +1,8 @@
 app:
+  rovo:
+    tag: tzu
+    description: Test contract deadlines against past Jira requests and find a counteroffer.
+    keywords: [ contracts, SLA, deadlines, counteroffers ]
   runtime:
     name: nodejs24.x
   compatibility:
@@ -83,6 +87,12 @@ modules:
       handler: bundle.optimize
     - key: fn-generate_report
       handler: bundle.generateReport
+    - key: fn-mcp-scope
+      handler: bundle.mcpScope
+    - key: fn-mcp-compare
+      handler: bundle.mcpCompare
+    - key: fn-mcp-deadlines
+      handler: bundle.mcpDeadlines
   llm:
     - key: workspace-llm
       model: [ claude ]
@@ -93,7 +103,79 @@ modules:
       description: Check reply or resolution targets, compare costs and prepare a private negotiation brief.
       prompt: resource:agent-files;prompt.txt
       actions: [ read_contract, gather_context, simulate, optimize, generate_report ]
+  rovo:mcp:
+    - key: tzu-mcp
+      name: Tzu
+      tools: [ tzu_scope, tzu_compare, tzu_deadlines ]
   action:
+    - key: tzu_scope
+      name: Check a Tzu review
+      function: fn-mcp-scope
+      actionVerb: GET
+      description: Check the period, service deadlines, target and evidence gaps in a saved Tzu service review.
+      inputs:
+        result_url:
+          title: Tzu result link
+          description: Link to the saved Tzu service result, including /reviews/ and /runs/.
+          type: string
+          required: true
+        cursor:
+          title: Continue checking access
+          description: Only use the cursor from this tool with the same inputs.
+          type: string
+          required: false
+    - key: tzu_compare
+      name: Test a service deadline
+      function: fn-mcp-compare
+      actionVerb: GET
+      description: Compare a proposed reply or resolution deadline with a saved Tzu result using the same requests.
+      inputs:
+        result_url:
+          title: Tzu result link
+          description: Link to the saved Tzu service result, including /reviews/ and /runs/.
+          type: string
+          required: true
+        service:
+          title: Service
+          description: Use the service key from tzu_scope if more than one service is covered.
+          type: string
+          required: false
+        minutes:
+          title: Deadline in minutes
+          description: Proposed deadline in whole minutes.
+          type: integer
+          required: true
+        cursor:
+          title: Continue checking access
+          description: Only use the cursor from this tool with the same inputs.
+          type: string
+          required: false
+    - key: tzu_deadlines
+      name: Find a Tzu counteroffer
+      function: fn-mcp-deadlines
+      actionVerb: GET
+      description: Find the shortest tested deadline that met the monthly target while keeping existing services covered.
+      inputs:
+        result_url:
+          title: Tzu result link
+          description: Link to the saved Tzu service result, including /reviews/ and /runs/.
+          type: string
+          required: true
+        service:
+          title: Service
+          description: Use the service key from tzu_scope if more than one service is covered.
+          type: string
+          required: false
+        times:
+          title: Deadlines to try
+          description: Up to 20 comma-separated whole minutes. Omit to test standard intervals.
+          type: string
+          required: false
+        cursor:
+          title: Continue checking access
+          description: Only use the cursor from this tool with the same inputs.
+          type: string
+          required: false
     - key: read_contract
       name: Read contract
       function: fn-read_contract

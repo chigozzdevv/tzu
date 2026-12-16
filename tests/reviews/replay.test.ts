@@ -10,7 +10,7 @@ import { grounded } from '@/agent/read'
 import { deputy } from '@/cli/deputy'
 import { gusto } from '@/cli/gusto'
 import { send, signed } from '@/cli/operations'
-import { handler, ingest } from '@/index'
+import { handler, ingest, mcpCompare, mcpDeadlines, mcpScope } from '@/index'
 import { type ForecastJob, runForecast } from '@/jobs/forecast'
 import { calculate, type Job } from '@/jobs/replay'
 import { publish } from '@/monitor/health'
@@ -616,6 +616,56 @@ it('blocks cached results when the viewer loses access to comments only', async 
   flags.closed = true
   expect((await invoke('recover', { review, run })).ok).toBe(false)
 })
+it('replays a saved result through MCP without disclosing requests, costs or raw contract text', async () => {
+  const { review, run } = await fixture()
+  const who = { principal: { accountId: 'owner' } }
+  const url = '/apps/123/reviews/' + review + '/runs/' + run
+  const input = { result_url: 'https://team.atlassian.net' + url }
+  const scope = await mcpScope(input, who)
+  expect(scope).toMatchObject({ observed: 1, url, targetPercent: 95, monthly: [{ missed: 1 }] })
+  const compared = await mcpCompare({ ...input, minutes: 151 }, who)
+  expect(compared).toMatchObject({
+    service: 'Core',
+    testedMinutes: 151,
+    proposal: [{ missed: 1 }],
+    tested: [{ met: 1 }],
+  })
+  expect(await mcpDeadlines({ ...input, times: '149, 151' }, who)).toMatchObject({
+    status: 'needs_input',
+  })
+  const best = await mcpDeadlines({ ...input, service: 'Core', times: '149, 151' }, who)
+  expect(best).toMatchObject({ shortestPassingMinutes: 151, coverageRestored: true })
+  expect(JSON.stringify([scope, compared, best])).not.toMatch(
+    /HELP-|First reply within|staffing|events|tickets|passages|hourly|accountId|comment|currency|payroll/i,
+  )
+  expect(await mcpScope({ result_url: url }, who)).toEqual(scope)
+  expect(chat).not.toHaveBeenCalled()
+})
+it('denies MCP reads after revocation and rejects forbidden inputs and mismatched installations', async () => {
+  const { review, run } = await fixture()
+  const who = { principal: { accountId: 'owner' } }
+  const input = { result_url: '/apps/123/reviews/' + review + '/runs/' + run }
+  expect(await mcpScope({ ...input, context: who }, {})).toMatchObject({ status: 'forbidden' })
+  expect(await mcpScope({ ...input, actor: 'owner' }, who)).toMatchObject({ status: 'invalid' })
+  expect(
+    await mcpScope({ result_url: input.result_url.replace('/123/', '/456/') }, who),
+  ).toMatchObject({ status: 'forbidden' })
+  expect(await mcpScope(input, { principal: { accountId: 'outsider' } })).toMatchObject({
+    status: 'forbidden',
+  })
+  expect(
+    await mcpScope({ result_url: 'https://invalid.example' + input.result_url }, who),
+  ).toMatchObject({ status: 'invalid' })
+  expect(await mcpCompare({ ...input, minutes: 0 }, who)).toMatchObject({ status: 'invalid' })
+  expect(await mcpDeadlines({ ...input, times: '1,'.repeat(20) + '2' }, who)).toMatchObject({
+    status: 'invalid',
+  })
+  expect(await mcpScope({ ...input, operation_id: review }, who)).toMatchObject({
+    status: 'invalid',
+  })
+  flags.denied = true
+  expect(await mcpCompare({ ...input, minutes: 90 }, who)).toMatchObject({ status: 'forbidden' })
+})
 it('validates five native tool results and rejects a forged actor or nested settings', async () => {
   const { review, run } = await fixture()
   const who = { principal: { accountId: 'owner' } }
@@ -1051,6 +1101,15 @@ it('collects all pages, verifies access across resumptions and exports a 241-req
   for (let i = 0; part && 'cursor' in part && i < 16; i++)
     part = await simulate({ ...argsRovo, cursor: part.cursor }, who)
   expect(part).toMatchObject({ observed: 241 })
+  const check = { result_url: '/apps/123/reviews/' + review + '/runs/' + run }
+  let chunk = await mcpScope(check, who)
+  if (!chunk || !('cursor' in chunk)) throw Error('Missing MCP cursor')
+  expect(await mcpCompare({ ...check, minutes: 150, cursor: chunk.cursor }, who)).toMatchObject({
+    status: 'forbidden',
+  })
+  for (let i = 0; chunk && 'cursor' in chunk && i < 16; i++)
+    chunk = await mcpScope({ ...check, cursor: chunk.cursor }, who)
+  expect(chunk).toMatchObject({ observed: 241, monthly: [{ missed: 241 }] })
   const ready = await continued('result', { review, run })
   expect(ready?.results[1]?.monthly[0]).toMatchObject({ covered: 241, missed: 241 })
   const saved = await continued('report', {

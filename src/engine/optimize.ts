@@ -2,6 +2,13 @@ import { evaluateMonths } from '@/engine/evaluation'
 import { replay } from '@/engine/replay'
 import type { Snapshot, Terms } from '@/engine/types'
 
+export function standardDeadlines(cap: number) {
+  return [
+    15, 30, 45, 60, 90, 120, 150, 180, 210, 240, 300, 360, 480, 720, 1440, 2880, 4320, 10080, 20160,
+    43200,
+  ].filter((minutes) => minutes <= cap)
+}
+
 export function changeLimit(terms: Terms, service: string, minutes: number | null): Terms {
   const { staffing: _, ...basis } = terms
   return {

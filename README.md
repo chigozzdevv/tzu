@@ -98,6 +98,18 @@ The backend entry is `src/index.ts`. An esbuild step resolves `@/` imports to th
 - [Engineering record and verification](docs/engineering.md)
 - [Product and simulation rules](tzu.md)
 
+## Atlassian Rovo MCP
+
+Tzu exposes three read-only tools through [Atlassian's Rovo MCP server](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/). In Rovo Studio, add the Tzu tools to an agent. Open a saved service result in Tzu and give the agent its link, including the `/runs/` part.
+
+| Tool | What to ask |
+| --- | --- |
+| `tzu_scope` | Which services, months and targets does this result cover? |
+| `tzu_compare` | How many requests would have met a four-hour deadline each month? |
+| `tzu_deadlines` | Which of two, four or six hours met the target while keeping existing services covered? |
+
+Use whole minutes for deadlines. A comparison changes one covered service on the same snapshot. An empty recommendation means no tested option confirmed the target. The caller needs access to the review and its evidence. A continuation cursor is valid only for the same caller, action and inputs. Tzu returns counts and service rules. Contract wording, request conversations, staffing costs and write actions stay outside these tools. A site administrator controls access from external MCP clients separately.
+
 ## Forge CLI
 
 Set `ATLASSIAN_FORGE` to the Atlassian CLI executable to avoid conflicts with Foundry. After building, run `"$ATLASSIAN_FORGE" lint` and `"$ATLASSIAN_FORGE" deploy --environment development` from the repository root.

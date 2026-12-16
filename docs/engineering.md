@@ -2,6 +2,12 @@
 
 Keep this record with changes to the product. Each entry should name the decision it supports, the evidence it uses, how it can fail, and what was verified. Keep customer wording, Jira records and credentials out of this file.
 
+## 16 December 2026 · What can a connected agent read?
+
+The [MCP adapter](../src/agent/mcp.ts) takes a saved result link as a reference. It never visits a user-supplied address. It checks the installation, Forge principal, review membership, evidence grant and live Jira access before returning aggregate results. The only allowed actions inspect scope, compare deadlines and test counteroffers. They use the same engine as the workspace, without a model call. Tests cover revoked permissions, forged inputs, changed installations, bounded candidate lists and continuation across 241 requests.
+
+The offline Forge validator predates the required app-level Rovo metadata. The local check validates those fields separately and checks the MCP allowlist. Forge CLI validates the original manifest in full.
+
 ## 16 December 2026 · Can a new site install and run a review?
 
 An existing administrator used the shared installation link on a separate Cloud Developer Bundle site. Production 2.0.0 connected to Confluence and Jira and opened an empty dashboard. The test covered a new installation under the same account. It did not exercise an independent administrator, historical Jira data or production Rovo. The [developer bundle lacks Rovo](https://community.developer.atlassian.com/t/rovo-agents-chat-not-appearing-on-new-cloud-developer-bundle-site-cant-test-forge-rovo-agent-rovo-mcp-app-for-codegeist/104157/2). Use a [Rovo-enabled demo site](https://developer.atlassian.com/platform/forge/provision-a-demo-development-site/) for agent checks.

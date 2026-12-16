@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { changeLimit, optimize } from '@/engine/optimize'
+import { changeLimit, optimize, standardDeadlines } from '@/engine/optimize'
 import { extraCost, monthlyCost, restoreCoverage, scenariosFor, suggest } from '@/engine/options'
 import { compare, replay } from '@/engine/replay'
 import { maximumDeadline } from '@/engine/schedule'
@@ -182,12 +182,7 @@ export function rovo(tool: Suggestion['tool']) {
                 status: 'invalid',
                 next_step: 'Choose deadlines within the contract calendar.',
               }
-            const options =
-              allowed ??
-              [
-                15, 30, 45, 60, 90, 120, 150, 180, 210, 240, 300, 360, 480, 720, 1440, 2880, 4320,
-                10080, 20160, 43200,
-              ].filter((n) => n <= cap)
+            const options = allowed ?? standardDeadlines(cap)
             const result = optimize(snapshot, terms, args.service, options)
             return {
               ...base,
