@@ -2,7 +2,7 @@ import { kvs } from '@forge/kvs'
 import { getLive, tracking } from '@/monitor/store'
 import type { Model } from '@/reports/model'
 import { performanceReport } from '@/reports/monthly'
-import { access } from '@/server/access'
+import { access, type Visibility, verifyVisibility, visibility } from '@/server/access'
 import { expired, ReviewError } from '@/server/errors'
 import type { Input } from '@/shared/invoke'
 import type { Report } from '@/shared/review'
@@ -25,10 +25,18 @@ export async function statements(actor: string, { review, month }: Input<'statem
 export async function statement(actor: string, { review, month, report }: Input<'statement'>) {
   await access(review, actor, true)
   const active = await tracking(review)
-  if (!active) expired()
+  if (!active?.scope) expired()
   const saved = await kvs.get<Revision>(root(review, active.watch.id, month) + report)
   if (!saved || saved.expires <= Date.now()) expired()
-  return getBlob<Model>(keyFor(review, 'statement:' + report))
+  const document = await getBlob<{ model: Model; checks: Visibility[] }>(
+    keyFor(review, 'statement:' + report),
+  )
+  if (!document.checks || !document.model)
+    throw new ReviewError(
+      'This report predates Jira access checks. Save a new report from monitoring.',
+    )
+  await verifyVisibility(active.scope.project, document.checks)
+  return document.model
 }
 export async function saveStatement(actor: string, input: Input<'saveStatement'>) {
   const { review, month, snapshot, settings, operation } = input
@@ -46,11 +54,22 @@ export async function saveStatement(actor: string, input: Input<'saveStatement'>
     return already
   }
   const saved = await existing()
-  if (saved) return saved
+  if (saved) {
+    await statement(actor, { review, month, report: id })
+    return saved
+  }
   const live = await getLive(actor, { review })
   if (!live || live.snapshot.id !== snapshot || !live.result.monthly.some((m) => m.month === month))
     throw new ReviewError('The check changed. Reopen the current results.', 'changed')
-  const model = performanceReport(source.title, live, month, settings)
+  const ids = new Set(live.result.rows.filter((row) => row.month === month).map((row) => row.id))
+  const tickets = live.snapshot.tickets.filter((t) => ids.has(t.id))
+  const checks = tickets.map(visibility)
+  const model = performanceReport(
+    source.title,
+    { ...live, snapshot: { ...live.snapshot, tickets } },
+    month,
+    settings,
+  )
   return serialized(
     review,
     async () => {
@@ -62,7 +81,7 @@ export async function saveStatement(actor: string, input: Input<'saveStatement'>
       const revision = 1 + revisions.reduce((n, r) => Math.max(n, r.revision), 0)
       const expires = state.expires
       const row = { id, run: watch, revision, created: Date.now(), settings, expires }
-      await putBlob(keyFor(review, 'statement:' + id), model, expires)
+      await putBlob(keyFor(review, 'statement:' + id), { model, checks }, expires)
       return (await claim(prefix + id, row, expires)).value
     },
     actor,

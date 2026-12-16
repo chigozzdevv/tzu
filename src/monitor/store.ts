@@ -1,9 +1,15 @@
 import { kvs } from '@forge/kvs'
 import type { Ledger } from '@/forecast/tracking'
-import { healthFor } from '@/monitor/health'
+import { healthFor, needsJira } from '@/monitor/health'
 import { keepUntil, scheduleProblem } from '@/monitor/rules'
 import { registerPeople } from '@/privacy/cleanup'
-import { access, checkMember, verifyTickets } from '@/server/access'
+import {
+  access,
+  checkMember,
+  type Visibility,
+  verifyTickets,
+  verifyVisibility,
+} from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
 import type { Input } from '@/shared/invoke'
 import type { Choice, Enrollment, LiveResult, Notice, PlanRecord, Watch } from '@/shared/portfolio'
@@ -28,11 +34,40 @@ export async function planFor(id: string) {
   const rows = await list<PlanRecord>(keyFor(id, 'plan:'))
   return rows.sort((a, b) => b.revision - a.revision)[0]
 }
-export async function notices(id: string) {
-  return (await list<Notice & { expires: number }>(keyFor(id, 'notice:')))
+type StoredNotice = Notice & { expires: number; proof?: string }
+function publicNotice(row: StoredNotice, verified = false): Notice {
+  const { id, review, created, read, event, message, detail } = row
+  const base = { id, review, created, read }
+  if (!verified && needsJira(event))
+    return {
+      ...base,
+      event: 'service',
+      message: 'Service update',
+      detail: 'Open monitoring to check Jira access and results.',
+    }
+  return { ...base, event, message, detail }
+}
+async function notices(id: string) {
+  return (await list<StoredNotice>(keyFor(id, 'notice:')))
     .filter((n) => n.expires > Date.now())
     .sort((a, b) => b.created - a.created)
     .slice(0, 100)
+}
+// The dashboard and read receipts carry no Jira results. Resolve details only for an open inbox.
+export async function alertDetails(actor: string, { review }: Input<'alertDetails'>) {
+  await access(review, actor, true)
+  const state = await tracking(review)
+  if (!state?.scope) return []
+  const rows = (await notices(review)).filter((n) => needsJira(n.event) && n.proof)
+  if (!rows.length) return []
+  const checks = new Map<string, Visibility>()
+  for (const key of [...new Set(rows.map((n) => n.proof))].sort()) {
+    if (!key) continue
+    const batch = await getBlob<Visibility[]>(keyFor(review, key))
+    for (const check of batch) checks.set(digest(check), check)
+  }
+  await verifyVisibility(state.scope.project, [...checks.values()])
+  return rows.map((n) => publicNotice(n, true))
 }
 export async function readAlerts(actor: string, { review, ids }: Input<'readAlerts'>) {
   checkMember(await kvs.get<Review>(keyFor(review, 'info')), actor, true)
@@ -47,7 +82,7 @@ export async function readAlerts(actor: string, { review, ids }: Input<'readAler
     if (ids.includes(notice.id) && (!limited || notice.event === 'health')) {
       const read = { ...notice, read: true }
       await kvs.set(keyFor(review, 'notice:' + notice.id), read, { ttl: ttl(notice.expires) })
-      changed.push(read)
+      changed.push(publicNotice(read))
     }
   }
   return changed
@@ -87,7 +122,7 @@ export async function statusFor(id: string) {
     ...(visible?.decision ? { decision: visible.decision } : {}),
     ...(visible?.plan ? { plan: true } : {}),
     ...(active ? { watch: active } : {}),
-    notices: updates,
+    notices: updates.map((n) => publicNotice(n)),
   }
 }
 export async function activity(
@@ -316,6 +351,8 @@ export async function getLive(actor: string, { review }: Input<'live'>) {
   if (!state || !marker || marker.watch !== state.watch.id || marker.expires <= Date.now())
     return null
   const data = await getBlob<LiveResult>(keyFor(review, 'live'))
+  if (!state.scope) denied()
   if (data.snapshot.tickets.length) await verifyTickets(data.snapshot.tickets)
+  else await verifyVisibility(state.scope.project, [])
   return data
 }

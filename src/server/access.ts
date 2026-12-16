@@ -1,6 +1,7 @@
 import { getAppContext } from '@forge/api'
 import { kvs } from '@forge/kvs'
 import type { Ticket } from '@/engine/types'
+import { verifyProject } from '@/integrations/jira/projects'
 import { verifyIssues } from '@/integrations/jira/search'
 import { staffingScan } from '@/integrations/jira/staffing'
 import { comments, request } from '@/integrations/jsm/request'
@@ -8,6 +9,7 @@ import { denied, expired, ReviewError } from '@/server/errors'
 import { checkPages } from '@/server/transfer'
 import type { ReaderAccess, Review } from '@/shared/review'
 import type { JiraStaffing } from '@/shared/staffing'
+import { digest } from '@/storage/digest'
 import { keyFor } from '@/storage/records'
 import { reviewSource } from '@/storage/source'
 
@@ -45,6 +47,35 @@ export function grantsFor(review: Review, actor: string): ReaderAccess[] {
   if (!review.viewers.includes(actor)) denied()
   return review.permissions?.find((x) => x.account === actor)?.grants ?? ['contract', 'evidence']
 }
+// Saved aggregates need just enough information to recheck request and note visibility.
+export type Visibility = { id: string; keyHash: string; comments: string[] }
+export function visibility(ticket: Ticket): Visibility {
+  return {
+    id: ticket.id,
+    keyHash: digest(ticket.key),
+    comments: ticket.events.map((e) => digest([e.id, e.at, e.kind !== 'internal'])),
+  }
+}
+async function verifyRequest(proof: Visibility) {
+  const live = await request(proof.id)
+  if (live.issueId !== proof.id || digest(live.issueKey) !== proof.keyHash) denied()
+  if (proof.comments.length) {
+    const visible = new Set(
+      (await comments(proof.id)).map((c) => digest([c.id, c.created.epochMillis, c.public])),
+    )
+    if (proof.comments.some((hash) => !visible.has(hash))) denied()
+  }
+  return live
+}
+export async function verifyVisibility(project: string, proofs: Visibility[]) {
+  if (!installation().jira) denied()
+  if (!proofs.length) return verifyProject(project)
+  await checkPages(proofs, async (proof) => {
+    await verifyRequest(proof)
+  })
+  await verifyIssues([...new Set(proofs.map((p) => p.id))])
+}
+
 export async function verifyTickets(
   tickets: Ticket[],
   requestTypes = false,
@@ -53,8 +84,7 @@ export async function verifyTickets(
 ) {
   if (!installation().jira) denied()
   const labels = await checkPages(tickets, async (t, names) => {
-    const live = await request(t.id)
-    if (live.issueId !== t.id || live.issueKey !== t.key) denied()
+    const live = await verifyRequest(visibility(t))
     // Older runs only saved request type IDs.
     if (
       requestTypes &&
@@ -63,19 +93,6 @@ export async function verifyTickets(
       live.requestTypeId === t.service
     )
       names[t.service] = live.requestType.name
-    // Reading the request alone does not grant access to all of its internal notes.
-    if (t.events.length) {
-      const visible = new Map((await comments(t.id)).map((c) => [c.id, c]))
-      for (const event of t.events) {
-        const item = visible.get(event.id)
-        if (
-          !item ||
-          item.created.epochMillis !== event.at ||
-          item.public === (event.kind === 'internal')
-        )
-          denied()
-      }
-    }
   })
   const ids = tickets.map((t) => t.id)
   const scan = costs ? await staffingScan(tickets) : undefined

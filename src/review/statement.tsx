@@ -57,30 +57,32 @@ export function Statement({
 export function SavedStatement({ data, item }: { data: ReviewData; item?: ReportEntry }) {
   const { client } = useDesk()
   const [model, show] = useState<Model>()
-  const [failed, fail] = useState(false)
+  const [error, fail] = useState('')
   const review = data.review.id
-  const report = item?.id
   const month = item?.month
   useEffect(() => {
-    if (!month || !report) return
+    if (!item?.month) return
+    const { month, id: report } = item
     let active = true
+    show(undefined)
+    fail('')
     client
       .call('statement', { review, month, report })
       .then((result) => {
         if (active) show(result)
       })
-      .catch(() => {
-        if (active) fail(true)
+      .catch((e: unknown) => {
+        if (active) fail(e instanceof Error ? e.message : 'This report is unavailable.')
       })
     return () => {
       active = false
     }
-  }, [client, review, month, report])
+  }, [client, review, item])
   return (
     <>
       <Heading title={data.source.title} />
-      {failed || !month || !item ? (
-        <p role="alert">This report is unavailable.</p>
+      {error || !month || !item ? (
+        <p role="alert">{error || 'This report is unavailable.'}</p>
       ) : model ? (
         <ReportView
           monthly

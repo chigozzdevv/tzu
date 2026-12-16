@@ -78,6 +78,7 @@ export type Api = {
     revision: number
     records: Actual[]
   }) => Journal
+  alertDetails: (input: { review: string }) => Notice[]
   readAlerts: (input: { review: string; ids: string[] }) => Notice[]
   saveStatement: (input: {
     review: string

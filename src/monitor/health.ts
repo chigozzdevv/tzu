@@ -1,5 +1,6 @@
 import { kvs } from '@forge/kvs'
 import { monthAt } from '@/engine/clock'
+import { visibility } from '@/server/access'
 import type { LiveResult, Notice, Watch } from '@/shared/portfolio'
 import { digest } from '@/storage/digest'
 import { claim, day, deleteBlob, getBlob, keyFor, putBlob, ttl } from '@/storage/records'
@@ -17,6 +18,8 @@ export type Health = {
   pending?: string // Older checks only retained unresolved request IDs.
 }
 export type Alert = Pick<Notice, 'event' | 'message' | 'detail'> & { key: string }
+export const needsJira = (event: Notice['event']) =>
+  ['risk', 'miss', 'breach', 'forecast'].includes(event)
 export const healthFor = (id: string) => kvs.get<Health>(keyFor(id, 'health'))
 export async function publish(
   id: string,
@@ -24,15 +27,31 @@ export async function publish(
   event: Alert,
   now: number,
   expires: number,
+  live?: LiveResult,
 ) {
   const uuid = digest({ id, watch: watch.id, event: event.event, key: event.key })
   const first = await claim(keyFor(id, 'notified:' + uuid), { created: now }, expires)
   const created = first.value.created
   const end = Math.min(expires, created + 30 * day)
-  if (end <= Date.now()) return
+  const key = keyFor(id, 'notice:' + uuid)
+  if (end <= Date.now() || (!first.created && (await kvs.get(key)))) return
+  const { event: kind, message, detail } = event
+  const proof = needsJira(kind) && live ? 'alert-checks:' + live.snapshot.id : undefined
+  if (live && proof && !(await kvs.get(keyFor(id, proof))))
+    await putBlob(keyFor(id, proof), live.snapshot.tickets.map(visibility), end)
   await claim(
-    keyFor(id, 'notice:' + uuid),
-    { ...event, id: uuid, review: id, created, read: false, expires: end },
+    key,
+    {
+      event: kind,
+      message,
+      detail,
+      ...(proof && { proof }),
+      id: uuid,
+      review: id,
+      created,
+      read: false,
+      expires: end,
+    },
     end,
   )
 }

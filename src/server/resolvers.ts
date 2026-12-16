@@ -13,7 +13,14 @@ import { changeFeed, readFeed } from '@/integrations/operations/feed'
 import { forecast, projection, savedRoster } from '@/jobs/forecast'
 import { actuals, recordActuals } from '@/monitor/actuals'
 import { saveStatement, statement, statements } from '@/monitor/reports'
-import { confirmPlan, getLive, readAlerts, savePlan, updatePolicy } from '@/monitor/store'
+import {
+  alertDetails,
+  confirmPlan,
+  getLive,
+  readAlerts,
+  savePlan,
+  updatePolicy,
+} from '@/monitor/store'
 import { refresh } from '@/monitor/worker'
 import { decide, exportReport, report, revisions } from '@/reports/revisions'
 import { loadRun, recover, requireRun, save } from '@/results/runs'
@@ -98,6 +105,7 @@ export const handler = makeResolver<Bridge>({
   changeFeed: route('changeFeed', changeFeed),
   actuals: route('actuals', actuals),
   recordActuals: route('recordActuals', recordActuals),
+  alertDetails: route('alertDetails', alertDetails),
   readAlerts: route('readAlerts', readAlerts),
   refresh: route('refresh', refresh),
   saveStatement: route('saveStatement', saveStatement),

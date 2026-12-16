@@ -8,6 +8,7 @@ import { advanceBatch, type Batch, begin } from '@/evidence/collect'
 import { applyConfirmations } from '@/evidence/confirm'
 import { compareActual, type Ledger, roll } from '@/forecast/tracking'
 import { asOwner } from '@/integrations/identity'
+import { verifyProject } from '@/integrations/jira/projects'
 import { journalFor } from '@/monitor/actuals'
 import { healthFor, missingRequests, publish, recordCheck, upgradeBaseline } from '@/monitor/health'
 import { evaluate, todayAt } from '@/monitor/rules'
@@ -128,6 +129,7 @@ export async function checkContract(id: string, cursor?: string, origin?: Job['o
         }
         now = batch.cutoff
         const tickets = batch.tickets.filter((t) => t.created >= watch.started)
+        if (!tickets.length) await verifyProject(scope.project)
         await applyConfirmations(id, watch.id, tickets)
         const snapshot = {
           id: randomUUID(),
@@ -177,7 +179,7 @@ export async function checkContract(id: string, cursor?: string, origin?: Job['o
     if (!(await valid())) return
     const journal = watch.plan && !issue ? await journalFor(id, watch.id) : undefined
     const facts = issue ? [] : evaluate(watch, now, live, journal)
-    for (const event of facts) await publish(id, watch, event, now, expires)
+    for (const event of facts) await publish(id, watch, event, now, expires, live)
     if (await valid())
       await recordCheck(id, watch, expires, now, last, live, issue, origin, missing)
   })

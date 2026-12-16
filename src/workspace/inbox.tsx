@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Notice } from '@/shared/portfolio'
 import { useActivity } from '@/ui/activity'
 import { reviewPath } from '@/ui/client'
@@ -8,8 +8,43 @@ export function Inbox() {
   const { client, reload, items } = useDesk()
   const [only, filter] = useState(false)
   const { busy, task, error } = useActivity()
+  const [details, setDetails] = useState<Map<string, Notice>>(new Map())
+  useEffect(() => {
+    let current = true
+    setDetails(new Map())
+    async function verify() {
+      for (const item of items) {
+        if (!current) return
+        if (!item.notices?.some((n) => n.event === 'service')) continue
+        const rows = await client.call('alertDetails', { review: item.id }).catch(() => [])
+        if (current && rows.length)
+          setDetails((previous) => {
+            const next = new Map(previous)
+            for (const row of rows) next.set(row.id, row)
+            return next
+          })
+      }
+    }
+    function hide() {
+      if (!document.hidden) return
+      current = false
+      setDetails(new Map())
+    }
+    if (!document.hidden) void verify()
+    document.addEventListener('visibilitychange', hide)
+    return () => {
+      current = false
+      document.removeEventListener('visibilitychange', hide)
+    }
+  }, [client, items])
   const alerts = items
-    .flatMap((item) => (item.notices ?? []).map((notice) => ({ ...notice, title: item.title })))
+    .flatMap((item) =>
+      (item.notices ?? []).map((notice) => ({
+        ...(details.get(notice.id) ?? notice),
+        read: notice.read,
+        title: item.title,
+      })),
+    )
     .sort((a, b) => b.created - a.created)
   const unread = alerts.filter((n) => !n.read)
   const visible = only ? unread : alerts

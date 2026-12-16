@@ -832,12 +832,14 @@ it('checks new requests only after activation, deduplicates alerts and stops on 
     ).toBe(false)
     expect(live?.result.monthly[0]).toMatchObject({ missed: 3, open: true, passed: null })
     const alerts = (await ok('welcome', {})).recent[0]?.notices
-    expect(alerts?.map((a) => a.event).sort()).toEqual(['health', 'miss', 'risk'])
+    expect(alerts?.map((a) => a.event).sort()).toEqual(['health', 'service', 'service'])
+    expect((await ok('alertDetails', { review })).map((n) => n.event).sort()).toEqual([
+      'miss',
+      'risk',
+    ])
     vi.setSystemTime(Date.UTC(2027, 0, 1))
     await checkContract(review)
-    expect((await ok('welcome', {})).recent[0]?.notices?.some((a) => a.event === 'breach')).toBe(
-      true,
-    )
+    expect((await ok('alertDetails', { review })).some((a) => a.event === 'breach')).toBe(true)
     flags.denied = true
     await checkContract(review)
     expect(await ok('live', { review })).toBeNull()
@@ -880,8 +882,19 @@ it('resumes an hourly check past a worker batch and only publishes the complete 
       await checkContract(review, next.cursor, next.origin)
     }
     expect(steps).toBeGreaterThan(0)
-    expect((await continued('live', { review }))?.result.monthly[0]?.missed).toBe(241)
-    expect((await ok('welcome', {})).recent[0]?.notices?.map((a) => a.event).sort()).toEqual([
+    const live = await continued('live', { review })
+    expect(live?.result.monthly[0]?.missed).toBe(241)
+    if (!live) throw Error('Expected a completed check')
+    const period = { review, month: '2026-12' }
+    const report = await continued('saveStatement', {
+      ...period,
+      snapshot: live.snapshot.id,
+      operation: 'c'.repeat(32),
+      settings: { audience: 'Executive', detailed: false, charts: true, evidence: false },
+    })
+    const doc = await continued('statement', { ...period, report: report.id })
+    expect(doc.sections[0]?.chart?.rows[0]?.missed).toBe(241)
+    expect((await continued('alertDetails', { review })).map((a) => a.event).sort()).toEqual([
       'miss',
       'risk',
     ])
@@ -1513,9 +1526,9 @@ it('follows a pending December request through a February deadline and publishes
     await checkContract(review)
     await checkContract(review)
     expect((await ok('live', { review }))?.result.rows[0]?.status).toBe('missed')
-    expect(
-      (await ok('welcome', {})).recent[0]?.notices?.filter((n) => n.event === 'breach'),
-    ).toHaveLength(1)
+    expect((await ok('alertDetails', { review })).filter((n) => n.event === 'breach')).toHaveLength(
+      1,
+    )
   }))
 it('keeps a private health alert visible when the source changes or access is lost', () =>
   fixedDate(async (change) => {
@@ -2134,4 +2147,73 @@ it('recovers a complete legacy baseline and does not treat an empty replacement 
     change('2026-12-18T13:00Z')
     await checkContract(review, undefined, 'scheduled')
     expect(await ok('live', { review })).toBeNull()
+  }))
+
+it('rechecks requests and notes for saved statements and inbox results even before the next check', () =>
+  fixedDate(async (change) => {
+    const { review, live } = await activeExample(change)
+    const request = {
+      review,
+      month: '2026-12',
+      operation: 'a'.repeat(32),
+      snapshot: live.snapshot.id,
+      settings: { audience: 'Operations' as const, detailed: true, charts: true, evidence: false },
+    }
+    const doc = await ok('saveStatement', request)
+    const input = { review, month: request.month, report: doc.id }
+    const details = await ok('alertDetails', { review })
+    expect(details.find((n) => n.event === 'risk')?.detail).toContain('3 missed')
+    expect(JSON.stringify(details)).not.toMatch(/"key"|"proof"|HELP-/)
+    expect((await invoke('alertDetails', { review }, 'reader')).ok).toBe(false)
+    flags.empty = true
+    expect(await invoke('statement', input)).toMatchObject({ ok: false, code: 'forbidden' })
+    expect(await invoke('alertDetails', { review })).toMatchObject({ ok: false, code: 'forbidden' })
+    flags.empty = false
+    flags.denied = true
+    expect(await invoke('saveStatement', request)).toMatchObject({ ok: false, code: 'forbidden' })
+    expect(await invoke('statement', input)).toMatchObject({ ok: false, code: 'forbidden' })
+    expect(await invoke('alertDetails', { review })).toMatchObject({ ok: false, code: 'forbidden' })
+    const receipts = await ok('readAlerts', { review, ids: details.map((n) => n.id) })
+    expect(receipts.every((n) => n.event === 'service' && n.read)).toBe(true)
+    change('2026-12-15T13:00Z')
+    await checkContract(review, undefined, 'scheduled')
+    const inbox = (await ok('welcome', {})).recent[0]?.notices
+    expect(JSON.stringify([inbox, receipts])).not.toMatch(/"key"|"proof"|3 missed|target at risk/)
+    expect(inbox?.some((n) => n.event === 'health')).toBe(true)
+    expect(await invoke('statement', input)).toMatchObject({ ok: false, code: 'forbidden' })
+    flags.denied = false
+    change('2026-12-18T12:00Z')
+    const model = await ok('statement', input)
+    expect(model.sections[0]?.chart?.rows[0]?.missed).toBe(3)
+    expect(
+      (await ok('alertDetails', { review })).find((n) => n.event === 'risk')?.detail,
+    ).toContain('3 missed')
+    await putBlob(keyFor(review, 'statement:' + doc.id), model, Date.parse('2027-02-01T00:00Z'))
+    expect(await invoke('statement', input)).toMatchObject({ ok: false, code: 'invalid' })
+  }))
+
+it('requires access to the mapped Jira project even for an empty statement', () =>
+  fixedDate(async (change) => {
+    const { review, args } = await savedTerms()
+    await ok('decide', args)
+    await activateTerms(args)
+    flags.count = 0
+    change('2026-12-15T12:00Z')
+    await checkContract(review, undefined, 'scheduled')
+    const live = await ok('live', { review })
+    if (!live) throw Error('Expected an empty service month')
+    const month = '2026-12'
+    const doc = await ok('saveStatement', {
+      review,
+      month,
+      operation: 'b'.repeat(32),
+      snapshot: live.snapshot.id,
+      settings: { audience: 'Executive', detailed: false, charts: false, evidence: false },
+    })
+    flags.denied = true
+    expect(await invoke('live', { review })).toMatchObject({ ok: false, code: 'forbidden' })
+    expect(await invoke('statement', { review, month, report: doc.id })).toMatchObject({
+      ok: false,
+      code: 'forbidden',
+    })
   }))

@@ -422,6 +422,8 @@ export function localClient(move: (path: string) => void, seed: boolean | Renewa
         watch.policy = (p as Param<'alerts'>).policy
         return watch
       }
+      case 'alertDetails':
+        return row.entry.notices ?? []
       case 'readAlerts': {
         const touched =
           row.entry.notices?.filter((n) => (p as Param<'readAlerts'>).ids.includes(n.id)) ?? []

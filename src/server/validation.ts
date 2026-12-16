@@ -161,6 +161,7 @@ export const schemas = {
       .min(1)
       .max(36),
   }),
+  alertDetails: z.strictObject(ref),
   readAlerts: z.strictObject({ ...ref, ids: z.array(id).min(1).max(100) }),
   saveStatement: z.strictObject({
     ...ref,

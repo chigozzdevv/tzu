@@ -39,7 +39,11 @@ export async function connect(onLock: (message: string) => void) {
           continue
         }
         if (name === 'result' && result.code === 'forbidden' && onResultDenied) onResultDenied()
-        else if (['forbidden', 'changed', 'expired'].includes(result.code)) onLock(result.message)
+        else if (
+          name !== 'alertDetails' &&
+          ['forbidden', 'changed', 'expired'].includes(result.code)
+        )
+          onLock(result.message)
         throw Error(result.message)
       }
     },

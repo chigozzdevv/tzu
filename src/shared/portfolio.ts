@@ -35,7 +35,7 @@ export type Enrollment = {
 export type Notice = {
   id: string
   review: string
-  event: EventKind | 'health' | 'overdue'
+  event: EventKind | 'health' | 'overdue' | 'service'
   created: number
   read: boolean
   message: string
