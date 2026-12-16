@@ -166,7 +166,9 @@ vi.mock('@forge/api', () => {
                 created: new Date(flags.created + (flags.series ? i * 86400000 : 0)).toISOString(),
                 updated: flags.updated,
                 ...(flags.anonymous && {
-                  resolutiondate: new Date(flags.created + 60000).toISOString(),
+                  resolutiondate: new Date(
+                    flags.created + (flags.series ? i * 86400000 : 0) + 60000,
+                  ).toISOString(),
                 }),
                 ...(flags.rateFields && fields?.includes('customfield_11')
                   ? {
@@ -1534,6 +1536,74 @@ it('runs, recovers and monitors resolution from Jira dates without authors or co
     expect(flags.commentCalls).toBe(0)
     flags.denied = true
     expect((await invoke('result', { review, run })).ok).toBe(false)
+  }))
+it('forecasts six months of Jira resolutions without comments and updates the forecast after activation', () =>
+  fixedDate(async (change) => {
+    flags.anonymous = flags.series = true
+    flags.count = 183
+    flags.created = Date.parse('2026-06-01T09:00Z')
+    const { review } = await ok('intake', {
+      documents: [{ kind: 'text', title: 'Resolution', text: 'Resolve 95% within 30 minutes.' }],
+    })
+    const scope = { ...settings.scope, from: '2026-06', support: [], bots: [] }
+    let step = await ok('start', { review, settings: { ...settings, scope, resolutionOnly: true } })
+    while (!step.snapshot) step = await ok('resume', { review, collection: step.collection })
+    expect(step.snapshot.tickets).toHaveLength(183)
+    expect(step.snapshot.tickets.every((t) => !t.complete && !t.events.length)).toBe(true)
+    const { id: run } = await continued('save', {
+      review,
+      snapshot: step.snapshot.id,
+      scenarios: [
+        {
+          label: 'Proposal',
+          metric: 'resolution',
+          limits: [{ service: 'Core', minutes: 30 }],
+          target: 9500,
+        },
+      ],
+    })
+    await calculate({ review, id: run })
+    jobs.length = 0
+    const plan = {
+      goal: 90,
+      shifts: [{ days: [1, 2, 3, 4, 5, 6, 7], start: 540, end: 600, people: 1 }],
+      closed: [],
+      handling: [{ service: 'Core', minutes: 20 }],
+    }
+    const { id } = await continued('forecast', { review, run, plan })
+    await runForecast(jobs[0] as ForecastJob)
+    const outcome = await continued('projection', { review, run, id })
+    expect(outcome.output).toMatchObject({
+      result: {
+        demand: { month: '2027-01', requests: { median: 31 } },
+        rows: [{ options: [{ successes: 1000 }] }],
+      },
+    })
+    const args = {
+      review,
+      run,
+      selected: 0,
+      reason: 'Confirmed clock',
+      status: 'approve' as const,
+      revision: 0,
+      notify: true,
+    }
+    await continued('decide', args)
+    await continued('decide', {
+      ...args,
+      status: 'active',
+      revision: 1,
+      follow: { id },
+      enrollment: { policy: defaultPolicy(true), until: '2027-12-01' },
+    })
+    flags.count = 31
+    flags.created = Date.parse('2026-12-01T09:00Z')
+    change('2027-01-01T12:00Z')
+    await checkContract(review, undefined, 'scheduled')
+    const live = await continued('live', { review })
+    expect(live?.snapshot.tickets).toHaveLength(17)
+    expect(live?.forecast?.next).toMatchObject({ month: '2027-02', volume: { median: 28 } })
+    expect(flags.commentCalls).toBe(0)
   }))
 it('distinguishes closed months without requests from incomplete evidence', () =>
   fixedDate(async () => {

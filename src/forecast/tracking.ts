@@ -8,6 +8,7 @@ import {
   project,
   type Range,
   shiftMonth,
+  verifiedArrival,
   version,
 } from '@/forecast/demand'
 
@@ -31,8 +32,13 @@ export type Progress = {
 }
 const expected = (d: Demand): Expected => ({ month: d.month, volume: d.requests })
 
-export function initialize(snapshot: Snapshot, now: number, regular?: Range): Ledger | undefined {
-  const data = prepare(snapshot, now)
+export function initialize(
+  snapshot: Snapshot,
+  now: number,
+  regular?: Range,
+  resolutionOnly = false,
+): Ledger | undefined {
+  const data = prepare(snapshot, now, resolutionOnly)
   if ('problem' in data) return
   return {
     version,
@@ -49,6 +55,7 @@ export function roll(
   zone: string,
   closed: Ticket[],
   gaps: string[],
+  resolutionCutoff?: number,
 ): Ledger {
   if (asOf <= ledger.asOf) return ledger
   const month = shiftMonth(asOf, -1)
@@ -57,8 +64,7 @@ export function roll(
     [version, 'workload-3', 'weekly-1', 'workload-2'].includes(ledger.version)
       ? ledger.history
       : []
-  const complete =
-    !gaps.length && !closed.some((t) => t.uncertainCustomer || !t.service || !t.complete)
+  const complete = !gaps.length && closed.every((t) => verifiedArrival(t, resolutionCutoff))
   const limit = shiftMonth(asOf, -24)
   const history = complete
     ? [

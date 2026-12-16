@@ -19,7 +19,7 @@ export function useForecast(
   const [response, show] = useState<Result>()
   const input = useMemo(() => {
     if (!enabled || settings.single) return
-    const prepared = prepare(snapshot, Date.now())
+    const prepared = prepare(snapshot, Date.now(), settings.resolutionOnly)
     if ('problem' in prepared) return prepared
     if (session.staffing?.changed || snapshot.tickets.some((t) => !t.updated))
       return { problem: 'Collect fresh Jira evidence to verify the forecast.' }

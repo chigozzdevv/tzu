@@ -166,6 +166,7 @@ export async function checkContract(id: string, cursor?: string, origin?: Job['o
                 (t) => t.created >= monthStart(through, zone, -1) && t.created < boundary,
               ),
               batch.gaps,
+              resolutionOnly ? batch.cutoff : undefined,
             )
           }
           live.forecast = compareActual(learned ?? prior, snapshot, live.result, watch.started)

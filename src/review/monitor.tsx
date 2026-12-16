@@ -408,7 +408,9 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
                             ? 'Incomplete evidence'
                             : latest.rate === null
                               ? latest.pending
-                                ? 'Waiting for replies'
+                                ? watch.terms.metric === 'resolution'
+                                  ? 'Waiting for resolution'
+                                  : 'Waiting for replies'
                                 : 'No covered requests'
                               : percent(latest.rate) + ' on time')}
                 </h2>

@@ -1,5 +1,6 @@
 import { Temporal } from '@js-temporal/polyfill'
 import { monthAt, monthStart, months } from '@/engine/clock'
+import { verifiedResolution } from '@/engine/first-reply'
 import type { Snapshot, Ticket } from '@/engine/types'
 
 export const trials = 1000
@@ -238,7 +239,18 @@ export function project(history: Day[], asOf: string): Projection {
 
 export type Prepared =
   { demand: Demand; draws: number[][]; history: Day[]; tickets: Ticket[] } | { problem: string }
-export function prepare(snapshot: Snapshot, now: number): Prepared {
+// A resolution collection deliberately has no comment timeline. Only a verified
+// resolution date or an explicit open status can replace that evidence.
+export function verifiedArrival(ticket: Ticket, resolutionCutoff?: number) {
+  return (
+    !!ticket.service &&
+    !ticket.uncertainCustomer &&
+    (resolutionCutoff === undefined
+      ? ticket.complete
+      : verifiedResolution(ticket, resolutionCutoff))
+  )
+}
+export function prepare(snapshot: Snapshot, now: number, resolutionOnly = false): Prepared {
   const { from, through, zone, gaps, cutoff } = snapshot
   const asOf = monthAt(now, zone)
   const end = monthStart(asOf, zone)
@@ -250,7 +262,9 @@ export function prepare(snapshot: Snapshot, now: number): Prepared {
   const tickets = snapshot.tickets.filter((t) => t.created < end)
   if (
     new Set(tickets.map((t) => t.id)).size !== tickets.length ||
-    tickets.some((t) => t.created < start || !t.service || t.uncertainCustomer || !t.complete)
+    tickets.some(
+      (t) => t.created < start || !verifiedArrival(t, resolutionOnly ? cutoff : undefined),
+    )
   )
     return {
       problem: 'Resolve incomplete requests and unknown services before forecasting.',

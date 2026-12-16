@@ -61,7 +61,11 @@ export function simulate(
   const timeout = {
     problem: 'This simulation exceeded the processing window. Test a smaller roster.',
   }
-  const input = prepare(snapshot, now)
+  const input = prepare(
+    snapshot,
+    now,
+    terms.every((t) => t.metric === 'resolution'),
+  )
   if ('problem' in input) return { problem: input.problem }
   const { demand, draws, history, tickets } = input
   if (demand.repeat)

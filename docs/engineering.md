@@ -2,6 +2,12 @@
 
 Keep this record with changes to the product. Each entry should name the decision it supports, the evidence it uses, how it can fail, and what was verified. Keep customer wording, Jira records and credentials out of this file.
 
+## 16 December 2026 · Can resolution history support a staffing forecast?
+
+Resolution reviews skip comment collection. Requiring a complete comment timeline prevented valid resolution history from reaching the staffing simulator. Collection, simulation and monthly monitoring now accept an explicit open status or a recorded resolution between creation and the observation cutoff. First reply still requires complete comment evidence. Either path withholds the forecast for gaps, uncertain customer scope or missing service types.
+
+The [resolver test](../tests/reviews/replay.test.ts) follows 183 requests through a six-month collection, simulation, approval, activation and the next monthly update without reading comments. [Browser tests](../tests/browser/forecast.spec.ts) exercise both metrics. In a separate replay of 1,324 historical helpdesk cases, the May 2011 median was 127 requests with 134 observed. That comparison checks demand only. The [staffing simulation](../src/forecast/simulate.ts) depends on the supplied shifts and handling times.
+
 ## 15 December 2026 · Can a reviewer use all five Rovo actions?
 
 On development 2.27.0 the Tzu Contracts agent read version 1 of a fictional review and inspected two first-reply requests from June 2025. Its service identifiers, period, time zone and 95% target matched the saved run. A 1,234-minute simulation for one service changed two misses into one miss and one unverified reply. The optimizer evaluated 90, 180 and 1,234 minutes. None established compliance. The owner confirmed one private negotiation brief. Following the returned link opened revision 2 for the same run. This check exercised all five actions. Live continuation across a large review still needs verification.

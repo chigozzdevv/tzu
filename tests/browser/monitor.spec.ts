@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { replay } from '@/engine/replay'
 import { type Actual, defaultPolicy, type Journal, type Watch } from '@/shared/portfolio'
 
 const review = 'a'.repeat(36)
@@ -45,6 +46,7 @@ for (const isPlan of [false, true])
             ...common,
             terms: {
               label: 'Proposal',
+              metric: 'resolution',
               target: 9500,
               limits: [{ service: 'Desk', minutes: 45 }],
               staffing: { currency: 'USD', base: 9000, hours: 40, hourly: 30 },
@@ -52,6 +54,7 @@ for (const isPlan of [false, true])
           }
       const journal: Journal = { revision: 0, records: [] }
       let linked = ''
+      let pending = false
       const source = {
         id: 'direct',
         title,
@@ -114,6 +117,29 @@ for (const isPlan of [false, true])
               watch.origin = 'manual'
               return { queued: true }
             case 'live':
+              if (pending && watch.terms) {
+                const cutoff = Date.parse('2026-12-16T10:00Z')
+                const snapshot = {
+                  id: 'december',
+                  cutoff,
+                  zone: 'UTC',
+                  gaps: [],
+                  from: '2026-12',
+                  through: '2026-12',
+                  tickets: [
+                    {
+                      id: '1',
+                      key: 'HELP-1',
+                      service: 'Desk',
+                      created: cutoff - 60000,
+                      resolved: null,
+                      events: [],
+                      complete: false,
+                    },
+                  ],
+                }
+                return { snapshot, result: replay(snapshot, watch.terms) }
+              }
               return {
                 result: { monthly: [] },
                 snapshot: { tickets: [], gaps: [], from: '2026-12', through: '2026-12' },
@@ -170,6 +196,15 @@ for (const isPlan of [false, true])
         })
         await expect(app.getByText(/Manual check/)).toBeVisible()
         await expect(app.getByText('Check queued.')).toHaveCount(0)
+        pending = true
+        watch.checked = Date.now() + 500
+        watch.origin = 'scheduled'
+        await app
+          .locator('body')
+          .evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+        await expect(app.getByRole('heading', { name: 'Waiting for resolution' })).toBeVisible()
+        await expect(app.getByText('1 unresolved')).toBeVisible()
+        pending = false
         watch.missing = true
         watch.issue = true
         watch.checked = Date.now() + 1000

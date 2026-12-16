@@ -91,6 +91,32 @@ it('withholds a forecast on gaps, duplicates, sparse, stale or incomplete data',
     ),
   ).toMatchObject({ problem: expect.stringContaining('unpredictable') })
 })
+it('checks the right evidence for resolution and reply forecasts', () => {
+  const tickets = history.tickets.map((t) => ({
+    ...t,
+    complete: false,
+    resolved: t.created + 60000,
+  }))
+  const snapshot = { ...history, tickets }
+  const resolution = { ...strict, metric: 'resolution' as const }
+  expect(prepare(snapshot, now)).toHaveProperty('problem')
+  expect(simulate(snapshot, now, [strict], plan, [])).toHaveProperty('problem')
+  expect(simulate(snapshot, now, [resolution], plan, [])).toHaveProperty('result')
+  const open = tickets.map((t) => ({ ...t, resolved: null }))
+  expect(prepare({ ...snapshot, tickets: open }, now, true)).toHaveProperty('demand')
+  for (const change of [
+    { resolved: undefined },
+    { resolved: first - 1 },
+    { resolved: now + 1 },
+    { resolved: Number.NaN },
+    { uncertainCustomer: true },
+    { service: null },
+  ]) {
+    const changed = tickets.map((t, i) => (i === 0 ? { ...t, ...change } : t))
+    expect(prepare({ ...snapshot, tickets: changed }, now, true)).toHaveProperty('problem')
+  }
+  expect(prepare({ ...snapshot, gaps: ['page missing'] }, now, true)).toHaveProperty('problem')
+})
 it('pairs burst arrivals across offers, keeps excluded work, and counts paid shifts', () => {
   const forecast = simulate(history, now, [strict, loose], plan, [])
   if ('problem' in forecast) throw Error(forecast.problem)

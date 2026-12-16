@@ -82,7 +82,7 @@ export async function forecast(actor: string, input: Input<'forecast'>) {
   const { review, run, plan, offer } = input
   const { ready, effort, month } = await authorized(actor, input)
   const { expires, analysis } = ready
-  const eligible = prepare(analysis.snapshot, Date.now())
+  const eligible = prepare(analysis.snapshot, Date.now(), analysis.settings.resolutionOnly)
   if ('problem' in eligible) throw new ReviewError(eligible.problem)
   if (eligible.demand.repeat)
     throw new ReviewError('Monthly demand alone cannot establish staffing needs.')
@@ -252,7 +252,7 @@ export async function baseline(
     const option = matches.length === 1 ? matches[0] : undefined
     if (option) selectedPlan = { hours: option.hours, rate: option.rate }
   }
-  const seed = initialize(snapshot, Date.now(), range)
+  const seed = initialize(snapshot, Date.now(), range, ready.analysis.settings.resolutionOnly)
   if (!seed) throw new ReviewError('Refresh the demand forecast before tracking it.')
   if (selectedPlan && seed.predictions[0]) seed.predictions[0].selected = selectedPlan
   return seed

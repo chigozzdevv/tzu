@@ -2,6 +2,20 @@ import { monthAt } from '@/engine/clock'
 import { dueAt } from '@/engine/schedule'
 import type { Terms, Ticket, Verdict } from '@/engine/types'
 
+export function verifiedResolution(
+  ticket: Ticket,
+  cutoff: number,
+): ticket is Ticket & { resolved: number | null } {
+  const { resolved, created } = ticket
+  return (
+    resolved === null ||
+    (resolved !== undefined &&
+      Number.isFinite(resolved) &&
+      resolved >= created &&
+      resolved <= cutoff)
+  )
+}
+
 export function firstReply(ticket: Ticket, terms: Terms, cutoff: number, zone: string): Verdict {
   const { id, created, service } = ticket
   const month = monthAt(created, zone)
@@ -14,13 +28,10 @@ export function firstReply(ticket: Ticket, terms: Terms, cutoff: number, zone: s
     return { id, month, status: 'excluded', reason: 'This service is explicitly excluded.' }
   const deadline = dueAt(created, rule.minutes, zone, terms.calendar)
   if (terms.metric === 'resolution') {
-    const { resolved } = ticket
     const base = { id, month, deadline }
-    if (
-      resolved === undefined ||
-      (resolved !== null && (!Number.isFinite(resolved) || resolved < created || resolved > cutoff))
-    )
+    if (!verifiedResolution(ticket, cutoff))
       return { ...base, status: 'unknown', reason: 'Resolution time is unverified.' }
+    const { resolved } = ticket
     if (resolved === null)
       return cutoff <= deadline
         ? { ...base, status: 'pending', reason: 'Resolution is still due.' }
