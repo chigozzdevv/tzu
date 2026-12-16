@@ -32,6 +32,7 @@ import { getBlob, keyFor, list, putBlob } from '@/storage/records'
 const db = vi.hoisted(() => new Map<string, unknown>())
 const flags = vi.hoisted(() => ({
   environment: 'DEVELOPMENT',
+  license: undefined as { active: boolean; isEvaluation?: boolean } | undefined,
   closedAccount: '',
   fastFirst: false,
   skip: 0,
@@ -268,6 +269,7 @@ vi.mock('@forge/api', () => {
     },
     getAppContext: () => ({
       environmentType: flags.environment,
+      license: flags.license,
       installationAri: { installationId: '123' },
       installation: { contexts: ['ari:cloud:jira:test'] },
     }),
@@ -396,6 +398,7 @@ async function fixture() {
 }
 beforeEach(() => {
   flags.environment = 'DEVELOPMENT'
+  flags.license = undefined
   vi.stubEnv('TZU_AI', '')
   vi.mocked(chat).mockReset()
   db.clear()
@@ -1468,6 +1471,34 @@ it('rejects invented citations, invented scores, unknown services and unapproved
 })
 const budgetHead = 'ai:dev:budget:head'
 const productionHead = 'ai:prod:budget:head'
+it('uses one trial allowance, then only refills confirmed paid sites each UTC month', () =>
+  fixedDate(async (change) => {
+    vi.stubEnv('TZU_AI', 'marketplace')
+    flags.environment = 'PRODUCTION'
+    await expect(reserve()).rejects.toThrow('AI is off')
+    flags.license = { active: false, isEvaluation: false }
+    await expect(reserve()).rejects.toThrow('AI is off')
+    flags.license = { active: true, isEvaluation: true }
+    for (let i = 0; i < 5; i++) await reserve()
+    change('2027-01-31T23:59:50Z')
+    flags.license = { active: true }
+    await expect(reserve()).rejects.toThrow('budget')
+    flags.license = { active: true, isEvaluation: false }
+    const settle = await reserve()
+    for (let i = 1; i < 20; i++) await reserve()
+    await expect(reserve()).rejects.toThrow('budget')
+    change('2027-02-01T00:00:01Z')
+    await reserve()
+    await settle({ input_tokens: 2500, output_tokens: 100 })
+    expect(db.get('ai:paid:2027-01:head')).toMatchObject({ used: 1_906_000 })
+    expect(db.get('ai:paid:2027-02:head')).toMatchObject({ used: 100_000 })
+    expect(db.get('ai:trial:budget:head')).toMatchObject({ used: 500_000 })
+    expect(db.has(productionHead)).toBe(false)
+    flags.license = { active: true, isEvaluation: true }
+    await expect(reserve()).rejects.toThrow('budget')
+    flags.environment = 'DEVELOPMENT'
+    await expect(reserve()).rejects.toThrow('AI is off')
+  }))
 it('requires matching environment and AI configuration before sending any text', async () => {
   const { review } = await ok('create', { page: '42', version: 1 })
   for (const [environment, setting] of [

@@ -8,15 +8,25 @@ export const maxOutput = 1600
 export const maxBytes = 28000
 
 // Amounts are in millionths of a dollar.
-// Forge KVS is scoped to one installation. Keep the ledger across releases
-// and review deletions. Neither ledger has an expiry or a calendar reset.
+// KVS is scoped to one installation. The judge and development ledgers
+// survive releases and deletions, with no calendar reset.
 const development = { prefix: 'ai:dev:budget:', limit: 10_000_000 }
 const production = { prefix: 'ai:prod:budget:', limit: 2_000_000 }
-function configuredBudget() {
+const trial = { prefix: 'ai:trial:budget:', limit: 500_000 }
+type Budget = { prefix: string; limit: number; monthly?: boolean }
+function configuredBudget(): Budget | undefined {
   const mode = process.env.TZU_AI
   if (mode === 'development' && getAppContext().environmentType === 'DEVELOPMENT')
     return development
   if (mode === 'production' && getAppContext().environmentType === 'PRODUCTION') return production
+  if (mode === 'marketplace') {
+    const { environmentType, license } = getAppContext()
+    if (environmentType !== 'PRODUCTION' || license?.active !== true) return
+    // Never grant a recurring allowance without a confirmed paid license.
+    if (license.isEvaluation !== false) return trial
+    const cycle = new Date().toISOString().slice(0, 7)
+    return { prefix: 'ai:paid:' + cycle + ':', limit: 2_000_000, monthly: true }
+  }
 }
 export function enabled() {
   return configuredBudget() !== undefined
@@ -38,7 +48,9 @@ async function previous(prefix: string): Promise<Balance> {
 }
 
 // The head can lag behind the last committed revision.
-async function update(prefix: string, change: (balance: Balance) => Balance | undefined) {
+async function update(budget: Budget, change: (balance: Balance) => Balance | undefined) {
+  const { prefix } = budget
+  const expiry = budget.monthly ? { ttl: { unit: 'DAYS' as const, value: 65 } } : {}
   let balance = await previous(prefix)
   for (let i = 0; i < 16; i++) {
     const next = change(balance)
@@ -50,14 +62,14 @@ async function update(prefix: string, change: (balance: Balance) => Balance | un
     }
     const key = prefix + 'entry:' + next.revision
     try {
-      await kvs.set(key, next, { keyPolicy: 'FAIL_IF_EXISTS' })
+      await kvs.set(key, next, { keyPolicy: 'FAIL_IF_EXISTS', ...expiry })
     } catch (error) {
       const winner = await kvs.get<Balance>(key)
       if (!winner || winner.revision !== next.revision) throw error
       balance = winner
       continue
     }
-    await kvs.set(prefix + 'head', next)
+    await kvs.set(prefix + 'head', next, expiry)
     return next.revision
   }
   throw new Unavailable('AI is busy. Retry shortly.')
@@ -65,9 +77,9 @@ async function update(prefix: string, change: (balance: Balance) => Balance | un
 export async function reserve() {
   const budget = configuredBudget()
   if (!budget) throw new Unavailable('AI is off for this workspace.')
-  const { prefix, limit } = budget
-  const id = await update(prefix, ({ revision, used, pending }) => {
-    if (!Number.isSafeInteger(used) || used < 0 || used + reserveCost > limit) return undefined
+  const id = await update(budget, ({ revision, used, pending }) => {
+    if (!Number.isSafeInteger(used) || used < 0 || used + reserveCost > budget.limit)
+      return undefined
     return { revision: revision + 1, used: used + reserveCost, pending: [...pending, revision + 1] }
   })
   if (!id)
@@ -86,7 +98,8 @@ export async function reserve() {
       return
     const actual = input * inputRate + output * outputRate
     if (!Number.isSafeInteger(actual)) return
-    await update(prefix, ({ revision, used, pending }) =>
+    // Settle against the original reservation even across a UTC month boundary.
+    await update(budget, ({ revision, used, pending }) =>
       pending.includes(id)
         ? {
             revision: revision + 1,
