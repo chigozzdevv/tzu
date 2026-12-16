@@ -1,7 +1,7 @@
 app:
   rovo:
     tag: tzu
-    description: Test contract deadlines against past Jira requests and find a counteroffer.
+    description: Check contract terms against Jira delivery and service history and compare counteroffers.
     keywords: [ contracts, SLA, deadlines, counteroffers ]
   runtime:
     name: nodejs24.x
@@ -100,7 +100,7 @@ modules:
     - key: tzu-negotiator
       name: Tzu
       icon: resource:brand;tzu-icon.svg
-      description: Check reply or resolution targets, compare costs and prepare a private negotiation brief.
+      description: Check project delivery, service targets and costs against evidence from your Tzu review.
       prompt: resource:agent-files;prompt.txt
       actions: [ read_contract, gather_context, simulate, optimize, generate_report ]
   rovo:mcp:
@@ -112,7 +112,7 @@ modules:
       name: Check a Tzu review
       function: fn-mcp-scope
       actionVerb: GET
-      description: Check the period, service deadlines, target and evidence gaps in a saved Tzu service review.
+      description: Check project delivery history or the period, targets and gaps for a saved service result.
       inputs:
         result_url:
           title: Tzu result link
@@ -180,7 +180,7 @@ modules:
       name: Read contract
       function: fn-read_contract
       actionVerb: GET
-      description: Read a pinned source version and identify candidate response obligations.
+      description: Read a pinned contract version and identify commitments and relevant passages.
       inputs:
         review_id:
           title: review id
@@ -196,7 +196,7 @@ modules:
       name: Inspect evidence
       function: fn-gather_context
       actionVerb: GET
-      description: Return the observation period, scope and evidence gaps for a saved run.
+      description: Check project delivery history or the observation period, scope and evidence gaps of a service run.
       inputs:
         review_id:
           title: review id

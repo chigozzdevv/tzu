@@ -3,6 +3,7 @@ import { changeLimit, optimize, standardDeadlines } from '@/engine/optimize'
 import { extraCost, monthlyCost, restoreCoverage, scenariosFor, suggest } from '@/engine/options'
 import { compare, replay } from '@/engine/replay'
 import { maximumDeadline } from '@/engine/schedule'
+import { deliveryContext } from '@/investigation/run'
 import { reviewFilter, serviceSelection } from '@/privacy/agent'
 import { report } from '@/reports/revisions'
 import { requireRun } from '@/results/runs'
@@ -75,6 +76,10 @@ export function rovo(tool: Suggestion['tool']) {
               url,
             }
           const run = args.run_id
+          if (!run && tool === 'gather_context') {
+            const assessment = await deliveryContext(actor, review)
+            if (assessment) return { ...assessment, url }
+          }
           if (!run) return { status: 'needs_input', next_step: 'Choose a saved run in Tzu.', url }
           const link = `${url}/runs/${run}`
           if (tool === 'generate_report') {

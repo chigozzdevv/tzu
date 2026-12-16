@@ -21,7 +21,7 @@ const actions: Partial<Record<Method, string>> = {
   saveStatement: 'Saved performance report',
   invite: 'Updated review access',
   alerts: 'Changed alerts',
-  changeFeed: 'Updated payroll connection',
+  changeFeed: 'Updated evidence connection',
   recordActuals: 'Recorded actuals',
   refresh: 'Requested a check',
 }

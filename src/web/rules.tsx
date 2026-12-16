@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { hasConditions } from '@/clauses/bind'
 import { missingServices, servicesIn } from '@/engine/coverage'
+import { replay } from '@/engine/replay'
 import { dailyMinutes, validCalendar } from '@/engine/schedule'
 import type { Snapshot, Terms } from '@/engine/types'
 import { ClockFields } from '@/review/clock-fields'
@@ -9,7 +10,7 @@ import type { Output } from '@/shared/invoke'
 import type { Configuration, Passage, Source } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { type Client, saveRun } from '@/ui/client'
-import { serviceName, timestamp } from '@/ui/format'
+import { goal, pct, period, serviceName, timestamp } from '@/ui/format'
 import { TermCard } from '@/ui/terms'
 import { Team } from '@/web/team'
 
@@ -17,6 +18,7 @@ export type Draft = { proposal: Terms; baseline: Terms; using: boolean }
 type Props = {
   term?: Obligation
   assisted?: boolean
+  automatic?: boolean
   context?: Output<'match'>
   client: Client
   review: string
@@ -33,6 +35,7 @@ type Props = {
 export function Rules({
   term,
   assisted,
+  automatic,
   context,
   client,
   review,
@@ -130,6 +133,98 @@ export function Rules({
     (using && (baseline.target < 0 || baseline.limits.some((limit) => limit.minutes === 0))) ||
     proposal.target < 0 ||
     proposal.limits.some((l) => l.minutes === 0)
+  const [customize, custom] = useState(false)
+  const measured = useMemo(() => {
+    if (
+      !automatic ||
+      customize ||
+      using ||
+      !term ||
+      !mapped ||
+      question ||
+      conditional ||
+      unknown ||
+      incomplete ||
+      blocked ||
+      needsTeam ||
+      proposal.calendar ||
+      snapshot.gaps.length ||
+      snapshot.from !== snapshot.through ||
+      settings.single ||
+      !term.minutes ||
+      mapped.length !== services.length ||
+      mapped.some((m) => m.minutes !== term.minutes || m.passage !== term.passage)
+    )
+      return
+    try {
+      const [month] = replay(snapshot, proposal).monthly
+      if (month && month.rate !== null && month.passed !== null && !month.provisional) return month
+    } catch {
+      return
+    }
+  }, [
+    automatic,
+    customize,
+    using,
+    term,
+    mapped,
+    question,
+    conditional,
+    unknown,
+    incomplete,
+    blocked,
+    needsTeam,
+    proposal,
+    snapshot,
+    settings,
+    services.length,
+  ])
+  if (measured)
+    return (
+      <section className="tc-card">
+        <h2>
+          {measured.passed ? 'Target met' : 'Below target'} · {pct(measured.rate)}
+        </h2>
+        <p>
+          {measured.met} of {measured.covered} requests met the deadline in {period(measured.month)}
+          . The target was {goal(proposal.target)}.
+        </p>
+        <blockquote>{term?.quote}</blockquote>
+        <details className="adjust">
+          <summary>Review evidence</summary>
+          <p>
+            {settings.scope.project} · {settings.scope.customer} · {snapshot.zone}
+          </p>
+          <p>{settings.assumption}</p>
+          {mapped?.map((m) => (
+            <p key={m.service}>
+              {serviceName(m.service, snapshot)} · {m.reason}
+            </p>
+          ))}
+          <button
+            type="button"
+            className="tc-link"
+            onClick={() => reset({ proposal, baseline, using })}
+          >
+            Change mapping
+          </button>
+        </details>
+        <div className="tc-actions">
+          <button
+            type="button"
+            disabled={busy}
+            className="tc-primary"
+            onClick={() => task(() => saveRun(client, review, snapshot.id, [proposal]))}
+          >
+            Save and view results
+          </button>
+          <button type="button" disabled={busy} className="tc-link" onClick={() => custom(true)}>
+            Adjust terms
+          </button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+      </section>
+    )
   return (
     <section className="tc-card">
       <div className="tc-row">

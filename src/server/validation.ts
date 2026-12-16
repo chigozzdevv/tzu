@@ -121,6 +121,16 @@ export const reportSettings = z.strictObject({
   detailed: z.boolean(),
 })
 export const schemas = {
+  investigate: z.strictObject({
+    ...ref,
+    inquiry: id,
+    confirmed: z.boolean().optional(),
+    preview: z.boolean().optional(),
+    project: project.optional(),
+    type: page.optional(),
+    days: z.int().positive().max(3650).optional(),
+    quantity: z.int().positive().max(100000).optional(),
+  }),
   interpret: z.strictObject({ ...ref, offset: z.int().min(0).max(1000) }),
   match: z.strictObject({
     ...ref,

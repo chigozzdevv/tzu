@@ -38,7 +38,9 @@ export default defineConfig({
           const id = path.replaceAll('\\', '/')
           if (
             id.includes('/@forge/') ||
-            /\/src\/(app|web|storage|server|integrations|privacy|results|jobs|evidence)\//.test(id)
+            /\/src\/(app|web|storage|server|integrations|investigation|privacy|results|jobs|evidence)\//.test(
+              id,
+            )
           )
             this.error(
               'The fictional public demo cannot include protected application code: ' + path,

@@ -41,6 +41,9 @@ export type Ready = {
 export type Saved = { id: string; ready: boolean }
 export type IndexItem = { id: string; page: string; version: number; created: number }
 export type Api = {
+  investigate: (
+    input: import('@/shared/investigation').Question,
+  ) => import('@/shared/investigation').Investigation
   linkReview: (input: {
     review: string
     kind: 'obligation' | 'amendment'

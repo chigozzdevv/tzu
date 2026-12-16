@@ -4,6 +4,7 @@ import { restoreCoverage, scenariosFor } from '@/engine/options'
 import { replay } from '@/engine/replay'
 import { maximumDeadline } from '@/engine/schedule'
 import type { Tally } from '@/engine/types'
+import { deliveryContext } from '@/investigation/run'
 import { reviewFilter, serviceSelection } from '@/privacy/agent'
 import { requireRun } from '@/results/runs'
 import { access, installation } from '@/server/access'
@@ -90,6 +91,10 @@ function tool(key: keyof typeof schemas) {
       const link = selection(args.result_url)
       const { review } = link
       const run = link.run ?? (await onlyRun(review, actor))
+      if (!run && key === 'scope' && !args.cursor) {
+        const assessment = await deliveryContext(actor, review)
+        if (assessment) return { ...assessment, url: link.url }
+      }
       if (!run)
         return { status: 'needs_input', next_step: 'Choose a saved result in Tzu.', url: link.url }
       const url = link.url + '/runs/' + run

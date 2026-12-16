@@ -5,7 +5,7 @@ import type { Output } from '@/shared/invoke'
 import type { Configuration, Progress } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { Dialog } from '@/ui/overlay'
-import { customerMatch, JiraPicker, useOrganizations } from '@/web/jira-picker'
+import { customerMatch, customerMatches, JiraPicker, useOrganizations } from '@/web/jira-picker'
 import { RequestCheck } from '@/web/request-check'
 import { canRestoreDraft, confirmedProposal, sameScope } from '@/web/reuse'
 import { type Draft, Rules } from '@/web/rules'
@@ -135,6 +135,52 @@ export function ScopeForm({
       live = false
     }
   }, [review, client, findingProjects])
+  const [locating, locate] = useState(false)
+  const checkedProjects = useRef(false)
+  useEffect(() => {
+    const customer = reading?.reading?.customer
+    if (
+      !reading?.automatic ||
+      !customer ||
+      project ||
+      known ||
+      picked.current ||
+      checkedProjects.current ||
+      projects.length < 2 ||
+      projects.length > 8
+    )
+      return
+    let live = true
+    locate(true)
+    async function find() {
+      const matching: string[] = []
+      for (let i = 0; i < projects.length; i += 3) {
+        const group = projects.slice(i, i + 3)
+        const results = await Promise.all(
+          group.map((p) => client.call('organizations', { review, project: p.key })),
+        )
+        if (!live || results.some((d) => !d)) return
+        for (const [n, directory] of results.entries()) {
+          const key = group[n]?.key
+          if (!key || !directory) return
+          const matches = customerMatches(directory.organizations, customer)
+          if (matches.length > 1) return
+          if (matches.length === 1) matching.push(key)
+        }
+      }
+      if (live && !picked.current && matching.length === 1) chooseProject(matching[0] ?? '')
+    }
+    void find()
+      .catch(() => undefined)
+      .finally(() => {
+        if (!live) return
+        checkedProjects.current = true
+        locate(false)
+      })
+    return () => {
+      live = false
+    }
+  }, [reading, project, known, projects, client, review])
   const projectChoices = projects.map(({ key, name }) => ({ id: key, name: name.trim() }))
   const selectedProject = projectChoices.find((p) => p.id === project)
   const savedProject = !!project && !projects.length && project === known?.project && !client.local
@@ -374,11 +420,76 @@ export function ScopeForm({
       },
     })
   }
+  const attempted = useRef(false)
+  const investigate = !!(
+    reading?.automatic &&
+    term &&
+    active === term &&
+    !term.question &&
+    !term.working &&
+    term.minutes &&
+    term.target !== undefined &&
+    !known &&
+    !prior &&
+    !rule &&
+    !recovered &&
+    !data.runs.length &&
+    !choosing &&
+    !cursor &&
+    !progress &&
+    !busy &&
+    !error &&
+    !attempted.current
+  )
+  const waiting = locating || (investigate && !!project && directory === undefined && !field)
+  useEffect(() => {
+    if (
+      !investigate ||
+      waiting ||
+      !resolutionOnly ||
+      !selectedProject ||
+      !customerField ||
+      stale ||
+      attempted.current ||
+      picked.current ||
+      customerChanged ||
+      dates ||
+      !clause ||
+      !reading?.reading
+    )
+      return
+    if (
+      !selectedCustomer &&
+      (!reading.reading.projectScope || field !== 'project' || project !== reading.reading.project)
+    )
+      return
+    attempted.current = true
+    collect({
+      passage,
+      resolutionOnly: true,
+      assumption: automatic,
+      scope: {
+        project,
+        customer:
+          selectedCustomer?.name ?? reading.reading.customer ?? selectedProject.name.slice(0, 100),
+        customerField,
+        ...(selectedCustomer && { organization: selectedCustomer.id }),
+        serviceField: service,
+        from,
+        through,
+        zone,
+        support: [],
+        bots: [],
+      },
+    })
+  })
+  if (waiting) return <p role="status">Finding matching Jira requests…</p>
   if (progress?.snapshot && progress.settings && !busy)
     return (
       <Rules
         client={client}
         assisted={data.ai}
+        automatic={!!reading?.automatic && !!term && !edited && !prev && !prior && !rule && !known}
         review={review}
         source={source}
         settings={progress.settings}
@@ -422,7 +533,21 @@ export function ScopeForm({
     )
   return (
     <section className="tc-card setup">
-      <h2>{rule || prior || recovered ? 'Refresh results' : 'Choose Jira requests'}</h2>
+      <h2>
+        {rule || prior || recovered
+          ? 'Refresh results'
+          : reading?.automatic && term
+            ? busy
+              ? 'Checking Jira requests'
+              : !project
+                ? 'Choose a Jira project'
+                : !customerField
+                  ? 'Which requests are covered?'
+                  : !resolutionOnly
+                    ? 'Who counts as support?'
+                    : 'Review evidence'
+            : 'Choose Jira requests'}
+      </h2>
 
       {(busy || cursor) && (
         <div className="tc-record">

@@ -51,3 +51,19 @@ export async function getPage(id: string, version?: number): Promise<Source> {
     passages: parsed,
   }
 }
+const matches = z.object({
+  results: z.array(z.object({ id: z.string().regex(/^\d{1,32}$/), title: z.string() })),
+  _links: z.object({ next: z.string().optional() }).optional(),
+})
+export async function namedPlan(title: string) {
+  const data = matches.parse(
+    await read(() =>
+      caller().requestConfluence(route`/wiki/api/v2/pages?title=${title}&status=current&limit=2`),
+    ),
+  )
+  const [candidate] = data.results
+  if (data._links?.next || data.results.length !== 1 || !candidate || candidate.title !== title)
+    return
+  const plan = await getPage(candidate.id)
+  if (plan.title === title) return plan
+}

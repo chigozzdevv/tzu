@@ -7,13 +7,25 @@ import {
 } from 'node:crypto'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { bitbucket } from '@/cli/bitbucket'
 import { deputy } from '@/cli/deputy'
 import { gusto } from '@/cli/gusto'
 import { assert, type Call, credential, InputError } from '@/cli/provider'
-import { delivery, type Pairing, pairing, type SourceData } from '@/shared/operations'
+import {
+  delivery,
+  type Pairing,
+  pairing,
+  type RepositoryData,
+  type SourceData,
+} from '@/shared/operations'
 
 const publicKey = (key: KeyObject) => createPublicKey(key).export({ format: 'jwk' }).x
-export function signed(data: SourceData, config: Pairing, key: KeyObject, issued = Date.now()) {
+export function signed(
+  data: SourceData | RepositoryData,
+  config: Pairing,
+  key: KeyObject,
+  issued = Date.now(),
+) {
   const { connection, review } = pairing.parse(config)
   assert(
     key.asymmetricKeyType === 'ed25519' && publicKey(key) === config.publicKey,
@@ -23,7 +35,12 @@ export function signed(data: SourceData, config: Pairing, key: KeyObject, issued
   const signature = sign(null, Buffer.from(payload), key).toString('base64url')
   return JSON.stringify({ payload, signature })
 }
-export async function send(data: SourceData, config: Pairing, key: KeyObject, call: Call = fetch) {
+export async function send(
+  data: SourceData | RepositoryData,
+  config: Pairing,
+  key: KeyObject,
+  call: Call = fetch,
+) {
   const body = signed(data, config, key)
   for (const delay of [0, 500, 1500]) {
     if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
@@ -57,11 +74,16 @@ async function run(args: string[], env: NodeJS.ProcessEnv) {
     return
   }
   assert(
-    (source === 'gusto' || source === 'roster' || source === 'timesheet') &&
-      month &&
-      /^20\d\d-(0[1-9]|1[0-2])$/.test(month) &&
+    source === 'bitbucket' || source === 'gusto' || source === 'roster' || source === 'timesheet',
+    'Use keygen, bitbucket PROJECT [--send] or gusto|roster|timesheet YYYY-MM [--send].',
+  )
+  assert(
+    month &&
+      (source === 'bitbucket'
+        ? /^[A-Z][A-Z0-9_]{0,30}$/.test(month)
+        : /^20\d\d-(0[1-9]|1[0-2])$/.test(month)) &&
       (args.length === 2 || (args.length === 3 && flag === '--send')),
-    'Use keygen or gusto|roster|timesheet YYYY-MM [--send].',
+    'Use keygen, bitbucket PROJECT [--send] or gusto|roster|timesheet YYYY-MM [--send].',
   )
   let target: { config: Pairing; key: KeyObject } | undefined
   if (flag) {
@@ -79,7 +101,12 @@ async function run(args: string[], env: NodeJS.ProcessEnv) {
     )
     target = { config, key }
   }
-  const data = source === 'gusto' ? await gusto(month, env) : await deputy(source, month, env)
+  const data =
+    source === 'bitbucket'
+      ? await bitbucket(month, env)
+      : source === 'gusto'
+        ? await gusto(month, env)
+        : await deputy(source, month, env)
   if (!target) {
     console.log('Preview only', JSON.stringify(data))
     return

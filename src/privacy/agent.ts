@@ -44,7 +44,7 @@ export function modelInput(review: string, facts: unknown, source?: Passage[]) {
       return JSON.parse(
         JSON.stringify(data, (key, value) => {
           if (typeof value !== 'string') return value
-          return ['quote', 'customer', 'projectScope', 'service'].includes(key)
+          return ['quote', 'customer', 'projectScope', 'planTitle', 'service'].includes(key)
             ? filter.resolve(value)
             : value
         }),

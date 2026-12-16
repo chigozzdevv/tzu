@@ -10,6 +10,7 @@ import { authors, examples, organizations, probe, projects } from '@/evidence/pr
 import { getPage } from '@/integrations/confluence/page'
 import { discover } from '@/integrations/confluence/search'
 import { changeFeed, readFeed } from '@/integrations/operations/feed'
+import { investigate } from '@/investigation/run'
 import { forecast, projection, savedRoster } from '@/jobs/forecast'
 import { actuals, recordActuals } from '@/monitor/actuals'
 import { saveStatement, statement, statements } from '@/monitor/reports'
@@ -94,6 +95,7 @@ function route<K extends Method>(
   }
 }
 export const handler = makeResolver<Bridge>({
+  investigate: route('investigate', investigate),
   interpret: route('interpret', interpretSource),
   match: route('match', matchServices),
   forecast: route('forecast', forecast),

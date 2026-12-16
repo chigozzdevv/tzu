@@ -43,6 +43,7 @@ export function Review({ scope: ScopeForm, client, review, run, report, mode }: 
   const [term, choose] = useState<Obligation>()
   const [schedule, startSchedule] = useState(false)
   const [setup, configure] = useState(false)
+  const [dismissed, dismiss] = useState(false)
   const [data, load] = useState<ReviewData>()
   const reading = useReading(
     client,
@@ -190,8 +191,26 @@ export function Review({ scope: ScopeForm, client, review, run, report, mode }: 
   if (!data || (run && !ready && !data.changed)) return <Spinner label={message} />
   const { source, canEdit, changed } = data
   const watch = items.find((r) => r.id === review)?.watch ?? data.watch
-  const overview = !setup && !prior && !rule
   const hasResults = data.runs.length > 0 || !!data.plan
+  const terms = reading.page?.reading?.terms
+  const first = terms?.length === 1 ? terms[0] : undefined
+  const automatic = !!(
+    ScopeForm &&
+    !dismissed &&
+    !setup &&
+    !mode &&
+    !hasResults &&
+    !prior &&
+    !rule &&
+    !watch &&
+    !data.amendment &&
+    data.jira &&
+    data.canEdit &&
+    reading.page?.automatic &&
+    first &&
+    (first.kind === 'reply' || first.kind === 'resolution')
+  )
+  const overview = !automatic && !setup && !prior && !rule
   if (!changed) {
     if (mode === 'statement')
       return (
@@ -417,19 +436,25 @@ export function Review({ scope: ScopeForm, client, review, run, report, mode }: 
               View active terms
             </button>
           )}
-          {!data.jira && !hasResults && (
-            <p>
-              {client.local
-                ? 'Open Tzu in Atlassian to test service levels against Jira requests.'
-                : 'Connect Jira to test service levels against request history.'}
-            </p>
-          )}
-          {ScopeForm && canEdit && data.jira && (setup || prior || rule) && (
+          {!data.jira &&
+            !hasResults &&
+            (!data.ai ||
+              reading.page?.reading?.terms.some(
+                (t) => t.kind === 'reply' || t.kind === 'resolution',
+              )) && (
+              <p>
+                {client.local
+                  ? 'Open Tzu in Atlassian to test service levels against Jira requests.'
+                  : 'Connect Jira to test service levels against request history.'}
+              </p>
+            )}
+          {ScopeForm && canEdit && data.jira && (setup || automatic || prior || rule) && (
             <ScopeForm
               data={data}
-              term={term}
+              term={automatic ? first : term}
               reading={reading.page}
               cancel={() => {
+                dismiss(true)
                 configure(false)
                 choose(undefined)
                 refresh(undefined)

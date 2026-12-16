@@ -6,7 +6,7 @@ const resolution = /\b(?:resolve[ds]?|resolution|resolving|time to close)\b/i
 const conditions =
   /\b(?:unless|except\w*|exclud\w*|no response|not (?:be )?resolved|subject to|instead of|not required|no obligation|shall not|must not|pause\w*|waive\w*|otherwise|if|provided (?:that|only)|conditional on|supersede\w*)\b/i
 const withdrawn =
-  /\b(?:no longer|does not apply|do not apply|not applicable|not binding|non[- ]?binding|not (?:an? )?(?:commitment|obligation|target|requirement)|not guaranteed|(?:cannot|can['’]t|does not|do not|will not|shall not|won['’]t|must not) (?:guarantee|commit|promise|apply|require|respond|reply|resolve|acknowledge)|no (?:guarantee|commitment|obligation)|rescinded|withdrawn|revoked|cancelled|canceled|discontinued|superseded|replaced by|was removed|is removed|for illustration only|example only|historical only)\b/i
+  /\b(?:no longer|does not apply|do not apply|not applicable|not binding|non[- ]?binding|not (?:an? )?(?:commitment|obligation|target|requirement)|not guaranteed|(?:cannot|can['’]t|does not|do not|will not|shall not|won['’]t|must not) (?:guarantee|commit|promise|apply|require|respond|reply|resolve|acknowledge|deliver|complete|ship|merge)|no (?:guarantee|commitment|obligation)|rescinded|withdrawn|revoked|cancelled|canceled|discontinued|superseded|replaced by|was removed|is removed|for illustration only|example only|historical only)\b/i
 const percent = /(\d+(?:\.\d+)?)\s*%/g
 export function withdrawnWording(text: string) {
   return withdrawn.test(text.replace(/\s+/g, ' '))
@@ -71,6 +71,13 @@ export function reconcile(terms: Obligation[]) {
   const variants = new Map<string, Set<string>>()
   const key = (t: Obligation) => t.kind + ' ' + normalize(t.subject)
   for (const t of terms) {
+    if (t.work) {
+      const k = key(t)
+      const seen = variants.get(k) ?? new Set()
+      seen.add(JSON.stringify([t.work.unit, t.work.quantity, t.work.days, t.due, t.work.project]))
+      variants.set(k, seen)
+      continue
+    }
     if (!t.minutes) continue
     const k = key(t)
     const seen = variants.get(k) ?? new Set()
@@ -79,6 +86,13 @@ export function reconcile(terms: Obligation[]) {
   }
   return terms.map((t) => {
     if ((variants.get(key(t))?.size ?? 0) < 2) return t
+    if (t.work) {
+      const { inquiry: _, work: __, ...other } = t
+      return {
+        ...other,
+        question: 'Several clauses give different delivery terms. Check which applies.',
+      }
+    }
     const { minutes: _, target: __, working: ___, ...rest } = t
     return {
       ...rest,

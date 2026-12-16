@@ -2,18 +2,18 @@
 
 [Try the sandbox](https://tzu.web.app/demo.html) · [Set up Tzu](https://tzu.web.app/setup/) · [Privacy](https://tzu.web.app/privacy/)
 
-Tzu lets a team test a proposed contract against past Jira Service Management requests, compare a counteroffer and monitor the terms they put into effect. Teams can also compare recurring lease payments and one-time delivery commitments against a schedule.
+Tzu checks proposed contracts against a team’s delivery history, service records and costs. Compare a different deadline or price, see the evidence behind the result and monitor agreed service and payment terms.
 
-Forge hosts the workspace, storage, hourly checks and queues. Install on Confluence and connect Jira on the same site to review Jira Service Management requests. Each installation starts with its own private review history.
+Forge hosts the workspace, storage, hourly checks and queues. Install on Confluence and connect Jira on the same site to check project work and service requests. Each installation starts with its own private review history.
 
-In **Test in Jira**, Tzu lists the service projects you can access. For service desk agents, it reads the selected project’s customer organizations and preselects a unique name match from the contract. Check the selection before previewing requests. Choose **Entire project** only when the contract covers everyone in that project. You can also match an existing customer field.
+For service deadlines, Tzu looks for an exact customer match in the service projects you can access. A clear resolution target can go straight to a preview. Use **Review evidence** to check the selection. If there are several deadlines, choose **Test in Jira** beside one. Choose **Entire project** only when the contract covers everyone in that project. You can also match an existing customer field.
 
 Existing installations need an admin to approve the Forge upgrade for the read-only `read:servicedesk.organization:jira-service-management` permission. Tzu uses it as the signed-in reviewer. Monitoring checks the organization ID on each request without reading the directory.
 
 ## How a review works
 
 1. Start a review with pasted wording, local PDF, DOCX or TXT files, or a published Confluence page.
-2. Confirm a measurable obligation. For service reviews, choose the Jira project, customer scope and review period. First replies require verified responders. Resolution uses Jira creation and resolution dates. For a schedule, confirm dates, currency and amounts.
+2. Tzu identifies the commitments and checks the evidence it can find. Resolve any missing terms or ambiguous sources. First replies require verified responders. Resolution uses Jira creation and resolution dates. For a schedule, confirm dates, currency and amounts.
 3. **Impact** compares coverage, targets and known costs. **Evidence** shows the source or the underlying requests. **Counteroffer** recalculates alternatives and prepares revised wording.
 4. **Decision** records a choice. The owner separately confirms when agreed terms take effect. **Report** produces a copy or PDF. Saved service reports belong to a specific run.
 5. The dashboard lists reviews owned by the current user. After opt-in, Forge checks active commitments hourly. Notifications go to the owner's Tzu inbox.
@@ -42,11 +42,25 @@ For a new service review, the default period is the last complete month in the s
 
 Resolution-only reviews skip comment collection. Switching to a first reply in either half of a comparison requires choosing responders and checking the replies before scoring. Jira collection, permission checks and monitoring follow paginated results. Large snapshots use compressed storage and resumable transfers.
 
+## Project delivery
+
+When a clause calls for 15 features in six weeks, Tzu looks for the project and work type in Jira. If the clause names a Confluence plan, a unique, accessible page with that title can supply a reference such as `Jira project APP`. The owner can inspect or change the comparison under **Review evidence**. Tzu rechecks access and reads fresh evidence when you reopen the review, test an alternative or export a PDF.
+
+Tzu compares up to 12 complete periods of equal length in the last 182 UTC days. It needs at least three periods, recorded completions and usable dates to assess the deadline. Work of the same type already in progress or due within the window counts once toward demand. Other work appears separately. Estimates, completion times, sprint points and linked pull requests appear when available. A merge counts as delivery only for a commitment to merge pull requests. The comparison assumes similar work and staffing. It does not activate monitoring.
+
+### Direct Bitbucket evidence
+
+Tzu can check linked development activity in Jira without a separate connection. For repository totals, use a company runner with read access to Bitbucket Cloud.
+
+1. Run `npm run operations -- keygen` on the runner. Keep the private key there. In **Connect evidence sources**, enter the public key and team. Store the pairing code on the runner as `TZU_PAIRING`.
+2. Set `BITBUCKET_REPOSITORY` to `workspace/repository`. For private repositories set `BITBUCKET_TOKEN` to a read-only bearer token with pull request access.
+3. Preview with `npm run operations -- bitbucket APP`, replacing `APP` with the project key. Add `--send` to sign and send the daily merge counts and open total to the paired review. Schedule this daily after midnight UTC. Tzu uses only snapshots covering the last complete UTC day. Repository names, authors and code stay off the review.
+
 ## Payroll and shifts
 
 In **Impact**, Tzu uses saved staffing figures and the shift forecast to price each option it can. **Test staffing** estimates hours when there is enough history. Use **Enter planned hours** for a manual estimate. A dash means the cost is unknown. Monthly payroll is optional and should exclude extra hours. Enter the team’s available extra hours before commitments so Tzu can subtract hours reserved for other contracts once.
 
-An optional company-run command reads payroll and workforce systems directly. Only signed monthly totals go to the chosen Tzu review. Confluence supplies contract wording.
+Delivery comparisons can use signed Gusto payroll and Deputy hours for the same month to estimate labour costs when Jira estimates are complete. An optional company-run command reads payroll and workforce systems directly. Only signed monthly totals go to the chosen Tzu review. Confluence supplies contract wording.
 
 ## Local preview
 
@@ -92,6 +106,7 @@ The [checks workflow](.github/workflows/checks.yml) runs these commands on pull 
 | `src/forecast` | Demand backtests, working shifts, request queues and monthly forecast comparisons |
 | `src/monitor` | Activation, payment and delivery confirmations, operating costs, hourly monitoring and private alerts |
 | `src/engine`, `src/clauses` | Deterministic calculations and cited passage extraction |
+| `src/investigation` | Source-bound delivery plans, evidence selection, owner choices and access checks |
 | `src/integrations`, `src/evidence` | Authenticated reads, historical fields, event classification and resumable batches |
 | `src/server`, `src/shared` | Server validation, caller access and typed transport |
 | `src/storage`, `src/results`, `src/jobs`, `src/privacy` | Scoped records, saved runs, queue handling and lifecycle |
@@ -103,15 +118,15 @@ The backend entry is `src/index.ts`. An esbuild step resolves `@/` imports to th
 
 ## Atlassian Rovo MCP
 
-Tzu exposes three read-only tools through [Atlassian's Rovo MCP server](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/). In Rovo Studio, add the Tzu tools to an agent. Open a saved service result in Tzu and give the agent its link, including the `/runs/` part.
+Tzu exposes three read-only tools through [Atlassian's Rovo MCP server](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/). In Rovo Studio, add the Tzu tools to an agent. For service comparisons, give the agent a saved result link including the `/runs/` part. For a review with one checked project commitment and no saved service run, the owner can give the agent the review link. `tzu_scope` and the Rovo **Inspect evidence** action then recheck the delivery history.
 
 | Tool | What to ask |
 | --- | --- |
-| `tzu_scope` | Which services, months and targets does this result cover? |
+| `tzu_scope` | How often did the team deliver this much work in the proposed time? Which services, months and targets does this result cover? |
 | `tzu_compare` | How many requests would have met a four-hour deadline each month? |
 | `tzu_deadlines` | Which of two, four or six hours met the target while keeping existing services covered? |
 
-Use whole minutes for deadlines. A comparison changes one covered service on the same snapshot. An empty recommendation means no tested option confirmed the target. The caller needs access to the review and its evidence. A continuation cursor is valid only for the same caller, action and inputs. Tzu returns counts and service rules. Contract wording, request conversations, staffing costs and write actions stay outside these tools. A site administrator controls access from external MCP clients separately.
+Use whole minutes for deadlines. A comparison changes one covered service on the same snapshot. An empty recommendation means no tested option confirmed the target. The caller needs access to the review and its evidence. A continuation cursor is valid only for the same caller, action and inputs. Tzu returns delivery comparisons, counts and service rules. Contract wording, request conversations, staffing costs and write actions stay outside these tools. A site administrator controls access from external MCP clients separately.
 
 ## Forge CLI
 

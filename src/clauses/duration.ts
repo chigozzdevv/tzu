@@ -23,14 +23,14 @@ const units = [
   'nineteen',
 ]
 const tens = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
-const words: Record<string, number> = Object.fromEntries([
+export const words: Record<string, number> = Object.fromEntries([
   ...units.map((word, i) => [word, i]),
   ...tens.flatMap((word, i) => [
     [word, (i + 2) * 10],
     ...units.slice(1, 10).map((digit, n) => [word + '-' + digit, (i + 2) * 10 + n + 1]),
   ]),
 ])
-const number = Object.keys(words).reverse().join('|').replaceAll('-', '[- ]')
+export const number = Object.keys(words).reverse().join('|').replaceAll('-', '[- ]')
 const duration = new RegExp(
   '(?<![\\w.,+\\-])([0-9]+(?:\\.[0-9]+)?|' +
     number +

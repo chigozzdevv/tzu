@@ -5,9 +5,11 @@ import type { Client } from '@/ui/client'
 type Choice = { id: string; name: string }
 const normalize = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
 
+export function customerMatches(choices: Choice[], customer?: string) {
+  return customer ? choices.filter((item) => normalize(item.name) === normalize(customer)) : []
+}
 export function customerMatch(choices: Choice[], customer?: string) {
-  if (!customer) return
-  const exact = choices.filter((item) => normalize(item.name) === normalize(customer))
+  const exact = customerMatches(choices, customer)
   return exact.length === 1 ? exact[0] : undefined
 }
 

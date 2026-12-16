@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { reconcile } from '@/clauses/bind'
+import { InvestigationPanel } from '@/review/investigation'
 import { time } from '@/review/summary'
 import type { Brief, Finding, Obligation, PageReading } from '@/shared/insights'
 import type { ReviewData } from '@/shared/review'
@@ -20,7 +21,8 @@ export function useReading(client: Client, id: string, enabled: boolean) {
       for (;;) {
         const part = await client.call('interpret', { review: id, offset })
         if (!live) return
-        if (offset === 0) merged.projects = part.projects
+        if (part.projects.length) merged.projects = part.projects
+        if (offset === 0) merged.automatic = part.automatic
         if (part.problem) {
           merged.problem = part.problem
           // An unread page might supersede a term found earlier.
@@ -39,7 +41,10 @@ export function useReading(client: Client, id: string, enabled: boolean) {
       }
       if (merged.reading) {
         merged.reading.terms = reconcile(merged.reading.terms)
-        if (offset > 0) delete merged.reading.projectScope
+        if (offset > 0) {
+          delete merged.reading.projectScope
+          merged.automatic = false
+        }
       }
       show(merged)
     }
@@ -116,15 +121,20 @@ export function Reading({
       {reading && (
         <>
           <h2>
-            {reading.terms.length ? 'What would you like to review?' : 'No commitment identified'}
+            {reading.terms.some((t) => t.inquiry)
+              ? 'Contract assessment'
+              : reading.terms.length
+                ? 'What would you like to review?'
+                : 'No commitment identified'}
           </h2>
           {reading.terms.length !== 1 && <p>{reading.summary}</p>}
           {reading.terms.map((t, i) => {
             const timing = t.kind === 'resolution' || t.kind === 'reply'
+            const inquiry = t.inquiry && t.work && data.canEdit ? t.inquiry : undefined
             const supported = timing ? data.jira : t.kind !== 'other'
             return (
               <div className="obligation" key={t.passage + String(i)}>
-                <div>
+                <div className={inquiry ? 'work-check' : undefined}>
                   <strong>{t.subject}</strong>
                   {timing && (
                     <small>
@@ -140,8 +150,31 @@ export function Reading({
                   )}
                   <p>{t.quote}</p>
                   {t.question && <small>{t.question}</small>}
+                  {inquiry && (
+                    <InvestigationPanel
+                      key={inquiry}
+                      review={data.review.id}
+                      inquiry={inquiry}
+                      term={t}
+                    />
+                  )}
+                  {t.kind === 'lease' &&
+                    t.amount !== undefined &&
+                    t.currency &&
+                    t.months &&
+                    !t.question && (
+                      <strong>
+                        {t.currency}{' '}
+                        {(
+                          ((Math.round(t.amount * 100) + Math.round((t.charge ?? 0) * 100)) *
+                            t.months) /
+                          100
+                        ).toLocaleString('en')}{' '}
+                        over {t.months} months
+                      </strong>
+                    )}
                 </div>
-                {supported ? (
+                {inquiry && !t.due && t.amount === undefined ? null : supported ? (
                   <button
                     className={reading.terms.length === 1 ? 'tc-primary' : undefined}
                     type="button"

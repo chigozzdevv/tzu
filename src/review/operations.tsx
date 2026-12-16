@@ -71,6 +71,7 @@ type Props = {
   review: string
   zone: string
   team?: string
+  delivery?: boolean
   children?: (feed: Feed) => ReactNode
 }
 
@@ -78,6 +79,7 @@ export function PayrollSettings({
   review,
   zone,
   team,
+  delivery,
   state,
   children,
 }: Props & { state: ReturnType<typeof usePayroll> }) {
@@ -106,7 +108,7 @@ export function PayrollSettings({
           void refresh()
       }}
     >
-      <summary>Payroll and shifts</summary>
+      <summary>{delivery ? 'Connect evidence sources' : 'Payroll and shifts'}</summary>
       {open && feed === null && (
         <form
           onSubmit={(e) => {
@@ -122,8 +124,9 @@ export function PayrollSettings({
           }}
         >
           <p>
-            Connect Gusto or Deputy through your company’s sync runner. Only totals reach this
-            review.
+            {delivery
+              ? 'Use your company runner for Bitbucket, Gusto or Deputy. Only totals reach this review.'
+              : 'Connect Gusto or Deputy through your company’s sync runner. Only totals reach this review.'}
           </p>
           <div className="tc-fields">
             <label>
@@ -158,7 +161,19 @@ export function PayrollSettings({
               Refresh totals
             </button>
           </div>
-          {!feed.receipts.length && (
+          {feed.repository && delivery && (
+            <small>
+              Bitbucket · {feed.repository.data.project} · Synced{' '}
+              {timestamp(feed.repository.issued, zone)}
+            </small>
+          )}
+          {delivery && (
+            <small>
+              Run <code>npm run operations -- bitbucket {team || 'PROJECT'} --send</code> on the
+              paired runner. Keep the repository token there.
+            </small>
+          )}
+          {!feed.receipts.length && !feed.repository && (
             <small>
               Waiting for the first sync. Set TZU_PAIRING on the runner using this code.
             </small>
@@ -167,7 +182,7 @@ export function PayrollSettings({
             <Source key={receipt.data.source} receipt={receipt} zone={zone} />
           ))}
           {feed.receipts.length > 0 && children?.(feed)}
-          <details open={!feed.receipts.length}>
+          <details open={!feed.receipts.length && !feed.repository}>
             <summary>Connection settings</summary>
             <label>
               Pairing code

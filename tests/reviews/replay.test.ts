@@ -32,6 +32,7 @@ import { digest } from '@/storage/digest'
 import { getBlob, keyFor, list, putBlob } from '@/storage/records'
 
 const db = vi.hoisted(() => new Map<string, unknown>())
+const workJira = vi.hoisted(() => vi.fn<(url: string, body?: string) => unknown>())
 const flags = vi.hoisted(() => ({
   environment: 'DEVELOPMENT',
   license: undefined as { active: boolean; isEvaluation?: boolean } | undefined,
@@ -49,6 +50,7 @@ const flags = vi.hoisted(() => ({
   count: 1,
   rateFields: false,
   organizations: 'off',
+  namedPlan: false,
   series: false,
   failRates: false,
   fieldCalls: 0,
@@ -121,23 +123,36 @@ vi.mock('@forge/api', () => {
     requestConfluence: async (url: string) =>
       flags.closed
         ? denied
-        : response({
-            id: '42',
-            spaceId: '10',
-            title: 'Private title',
-            status: 'current',
-            version: { number: url.includes('&version=1') ? 1 : flags.version },
-            body: {
-              storage: {
-                value:
-                  url.includes('&version=1') || flags.version === 1
-                    ? '<p>First reply within 2 hours</p>'
-                    : '<p>First reply within 4 hours</p>',
-              },
-            },
-          }),
+        : flags.namedPlan && url.includes('/pages?title=Roadmap')
+          ? response({ results: [{ id: '82', title: 'Roadmap' }] })
+          : flags.namedPlan && url.includes('/pages/82?')
+            ? response({
+                id: '82',
+                spaceId: '10',
+                title: 'Roadmap',
+                status: 'current',
+                version: { number: 2 },
+                body: { storage: { value: '<p>Jira project APP</p><p>Confidential strategy</p>' } },
+              })
+            : response({
+                id: '42',
+                spaceId: '10',
+                title: 'Private title',
+                status: 'current',
+                version: { number: url.includes('&version=1') ? 1 : flags.version },
+                body: {
+                  storage: {
+                    value:
+                      url.includes('&version=1') || flags.version === 1
+                        ? '<p>First reply within 2 hours</p>'
+                        : '<p>First reply within 4 hours</p>',
+                  },
+                },
+              }),
     requestJira: async (url: string, options?: { body: string }) => {
       if (flags.denied) return denied
+      const work = workJira(url, options?.body)
+      if (work !== undefined) return response(work)
       if (url.includes('/rest/servicedeskapi/servicedesk?')) {
         const next = url.includes('start=1')
         return response({
@@ -433,6 +448,8 @@ async function fixture() {
   return { review, run, input }
 }
 beforeEach(() => {
+  flags.namedPlan = false
+  workJira.mockReset()
   flags.environment = 'DEVELOPMENT'
   flags.license = undefined
   vi.stubEnv('TZU_AI', '')
@@ -3103,4 +3120,317 @@ it('uses a paid AI action for natural chat after access checks and verifies dead
   expect((await invoke('chat', input)).ok).toBe(false)
   expect((await invoke('chat', { ...input, prompt: 'Resolve within three hours' })).ok).toBe(false)
   expect(chat).toHaveBeenCalledTimes(4)
+})
+async function deliveryContract(
+  quote: string,
+  work: NonNullable<import('@/shared/insights').Obligation['work']>,
+  extra: Record<string, unknown> = {},
+) {
+  vi.stubEnv('TZU_AI', 'development')
+  const { review } = await ok('intake', {
+    documents: [{ kind: 'file', title: 'Agreement.pdf', text: quote }],
+  })
+  mockTool('read_contract', {
+    summary: 'Delivery window.',
+    terms: [
+      { kind: 'delivery', subject: 'Project delivery', passage: 'p1', quote, work, ...extra },
+    ],
+  })
+  const result = await ok('interpret', { review, offset: 0 })
+  expect(result.problem).toBeUndefined()
+  const inquiry = result.reading?.terms[0]?.inquiry
+  if (!inquiry) throw Error('Delivery inquiry missing')
+  return { review, inquiry }
+}
+const workDay = 86400000
+const today = () => Math.floor(Date.now() / workDay) * workDay
+function projectFixture(mode = 'complete') {
+  const dates = [160, 118, 87, 74, 16, 2, 1]
+  const readings: string[] = []
+  workJira.mockImplementation((url, body) => {
+    if (url.includes('/project/search'))
+      return {
+        isLast: true,
+        startAt: 0,
+        values: [
+          { id: '1', key: 'APP', name: 'Product delivery', projectTypeKey: 'software' },
+          { id: '3', key: 'OPS', name: 'Business operations', projectTypeKey: 'business' },
+          { id: '9', key: 'HELP', name: 'Help desk', projectTypeKey: 'service_desk' },
+        ],
+      }
+    if (url.includes('/issuetype/project?projectId=1'))
+      return [
+        { id: '8', name: mode === 'stories' ? 'Story' : 'Feature', subtask: false },
+        { id: '9', name: 'Bug', subtask: false },
+        { id: '10', name: 'Subtask', subtask: true },
+      ]
+    if (url.endsWith('/field'))
+      return [
+        { id: 'customfield_1', name: 'Story Points' },
+        {
+          id: 'customfield_2',
+          name: 'Sprint',
+          schema: { custom: 'com.pyxis.greenhopper.jira:gh-sprint' },
+        },
+      ]
+    if (!url.includes('/search/jql')) return
+    const { jql, fields, nextPageToken } = JSON.parse(body ?? '{}')
+    readings.push(jql)
+    if (
+      fields.some((f: string) =>
+        ['summary', 'description', 'assignee', 'reporter', 'comment'].includes(f),
+      )
+    )
+      throw Error('Private Jira text requested')
+    if (jql.includes('issuetype != 8'))
+      return {
+        isLast: true,
+        issues: [
+          {
+            id: '117',
+            key: 'APP-117',
+            fields: {
+              project: { key: 'APP' },
+              issuetype: { id: '9', subtask: false },
+              status: { statusCategory: { key: 'indeterminate' } },
+              timeestimate: 14400,
+            },
+          },
+        ],
+      }
+    if (jql.includes('development[')) return { issues: [{ id: '1', key: 'APP-1' }], isLast: true }
+    const rows = dates.map((d, i) => {
+      const completed = today() - d * workDay
+      const at = (offset: number) => new Date(completed + offset * workDay).toISOString()
+      return {
+        id: String(i + 1),
+        key: 'APP-' + (i + 1),
+        fields: {
+          project: { key: 'APP' },
+          issuetype: { id: '8' },
+          created: at(-10),
+          status: {
+            name: i === 5 ? 'Cancelled' : 'Closed',
+            statusCategory: { key: i === 6 ? 'indeterminate' : 'done' },
+          },
+          resolutiondate: i === 6 ? null : at(0),
+          timeoriginalestimate: 3600,
+          timeestimate: 7200,
+          customfield_1: 3,
+          customfield_2: [{ id: i + 1, state: 'closed', startDate: at(-12), completeDate: at(1) }],
+          assignee: { displayName: 'Secret staff' },
+          summary: 'Private Jira story',
+        },
+      }
+    })
+    if (mode === 'incomplete') return { issues: rows, isLast: false }
+    if (mode === 'wrong') return { issues: [{ ...rows[0], key: 'OTHER-1' }] }
+    return nextPageToken
+      ? { issues: rows.slice(3), isLast: true }
+      : { issues: rows.slice(0, 3), isLast: false, nextPageToken: 'second' }
+  })
+  return readings
+}
+it('routes a contract to project history, sprint and code evidence, with a live permission check for Rovo and MCP', async () => {
+  const input = await deliveryContract('Deliver 15 features in project APP within six weeks.', {
+    unit: 'feature',
+    days: 42,
+    quantity: 15,
+    project: 'APP',
+    code: true,
+  })
+  expect(workJira).not.toHaveBeenCalled()
+  const requests = projectFixture()
+  const result = await ok('investigate', input)
+  expect(result).toMatchObject({
+    quantity: 15,
+    days: 42,
+    project: { key: 'APP' },
+    type: { id: '8' },
+    code: { linked: 1, open: 1 },
+    cancelled: 1,
+    result: {
+      reserved: 1,
+      completed: 5,
+      met: 0,
+      estimatedHours: 15,
+      remainingHours: 2,
+      velocity: { points: 3 },
+      status: 'short',
+    },
+  })
+  expect(result.result?.periods).toHaveLength(4)
+  expect(result.samples).toHaveLength(5)
+  expect(requests).toHaveLength(5)
+  expect(result.other).toEqual({ count: 1, hours: 4 })
+  expect(requests.every((q) => q.startsWith('project = "APP" AND issuetype '))).toBe(true)
+  const who = { principal: { accountId: 'owner' } }
+  const context = await gatherContext({ review_id: input.review }, who)
+  const mcp = await mcpScope({ result_url: '/apps/123/reviews/' + input.review }, who)
+  expect(context).toMatchObject({ mode: 'delivery', unit: 'feature', quantity: 15, days: 42 })
+  expect(mcp).toMatchObject({ mode: 'delivery', result: { status: 'short' } })
+  expect(JSON.stringify([mcp, context])).not.toMatch(
+    /APP-1|Product delivery|Secret staff|Private Jira story/,
+  )
+  expect(chat).toHaveBeenCalledTimes(1)
+  expect(await invoke('investigate', input, 'someone')).toMatchObject({
+    ok: false,
+    code: 'forbidden',
+  })
+  expect(await invoke('investigate', { ...input, inquiry: 'c'.repeat(64) })).toMatchObject({
+    ok: false,
+  })
+  expect(await invoke('investigate', { ...input, project: 'APP OR 1=1' })).toMatchObject({
+    ok: false,
+  })
+  flags.denied = true
+  expect(await invoke('investigate', input)).toMatchObject({ ok: false, code: 'forbidden' })
+  expect(await gatherContext({ review_id: input.review }, who)).toMatchObject({
+    status: 'forbidden',
+  })
+})
+it('resolves only necessary choices, remembers the scope and keeps alternatives out of the saved assessment', async () => {
+  const input = await deliveryContract('Deliver fifteen features within six weeks.', {
+    unit: 'feature',
+    days: 42,
+    quantity: 15,
+    code: true,
+  })
+  const reads = projectFixture('stories')
+  const select = await ok('investigate', input)
+  expect(select.projects?.map((p) => p.key)).toEqual(['APP', 'OPS'])
+  expect(select.result).toBeUndefined()
+  const chooseType = await ok('investigate', { ...input, project: 'APP' })
+  expect(chooseType.issue).toMatch(/work type/)
+  expect(chooseType.types?.map((t) => t.id)).toEqual(['8', '9'])
+  expect(reads).toHaveLength(0)
+  const chosen = await ok('investigate', { ...input, project: 'APP', type: '8' })
+  expect(chosen.result?.status).toBe('short')
+  expect(
+    (await ok('investigate', { ...input, quantity: 1, days: 40, preview: true })).quantity,
+  ).toBe(1)
+  expect(await ok('investigate', input)).toMatchObject({
+    type: { id: '8' },
+    project: { key: 'APP' },
+    quantity: 15,
+    days: 42,
+  })
+  for (const mode of ['wrong', 'incomplete']) {
+    projectFixture(mode)
+    expect((await invoke('investigate', input)).ok).toBe(false)
+  }
+})
+it('keeps signed Bitbucket evidence bound to the review, project and UTC date and separates payroll totals', async () => {
+  const input = await deliveryContract('Merge 12 pull requests in project APP within six weeks.', {
+    unit: 'pull request',
+    quantity: 12,
+    days: 42,
+    project: 'APP',
+  })
+  const review = input.review
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519')
+  const feed = await ok('changeFeed', {
+    review,
+    connect: { team: 'Engineering', publicKey: publicKey.export({ format: 'jwk' }).x as string },
+    previous: null,
+  })
+  if (!feed) throw Error('Expected a connection')
+  const target = pairing.parse(JSON.parse(Buffer.from(feed.pairing, 'base64url').toString()))
+  const post = (body: string) => ingest({ method: 'POST', body })
+  const data = {
+    source: 'bitbucket' as const,
+    counts: Array<number>(182).fill(1),
+    through: today(),
+    open: 2,
+    project: 'APP',
+  }
+  const time = Date.now()
+  expect(
+    await post(signed({ ...data, through: today() - workDay }, target, privateKey, time)),
+  ).toEqual({ outputKey: 'rejected' })
+  expect(await post(signed(data, target, privateKey, time).replace('APP', 'OPS'))).toEqual({
+    outputKey: 'rejected',
+  })
+  expect(await post(signed({ ...data, project: 'OTHER' }, target, privateKey, time))).toEqual({
+    outputKey: 'accepted',
+  })
+  expect((await ok('investigate', input)).result).toBeUndefined()
+  expect(await post(signed(data, target, privateKey, time + 1))).toEqual({ outputKey: 'accepted' })
+  expect(
+    await post(
+      signed(
+        { source: 'roster', month: '2027-01', count: 4, hours: 128 },
+        target,
+        privateKey,
+        time,
+      ),
+    ),
+  ).toEqual({ outputKey: 'accepted' })
+  expect(await ok('investigate', input)).toMatchObject({
+    result: { met: 4, status: 'consistent' },
+    work: { team: 'Engineering', shifts: { hours: 128 } },
+    repository: { merged: 182, open: 2 },
+  })
+  expect(workJira).not.toHaveBeenCalled()
+  expect((await ok('readFeed', { review }))?.receipts).toHaveLength(1)
+  await ok('changeFeed', { review, previous: feed.connection })
+  expect((await ok('investigate', input)).result).toBeUndefined()
+})
+it('reads only an explicitly cited Confluence plan, rechecks its visibility and keeps its content out of model and tools', async () => {
+  flags.namedPlan = true
+  const input = await deliveryContract(
+    'Deliver 15 features within six weeks per Confluence plan Roadmap.',
+    { unit: 'feature', quantity: 15, days: 42, planTitle: 'Roadmap' },
+  )
+  projectFixture()
+  const result = await ok('investigate', input)
+  expect(result).toMatchObject({
+    reference: { id: '82', title: 'Roadmap', version: 2 },
+    project: { key: 'APP' },
+    result: { completed: 5 },
+  })
+  expect(JSON.stringify([result, vi.mocked(chat).mock.calls])).not.toContain(
+    'Confidential strategy',
+  )
+  flags.closed = true
+  const locked = await ok('investigate', input)
+  expect(locked.reference).toBeUndefined()
+  expect(locked.result).toBeUndefined()
+  expect(locked.issue).toContain('project')
+})
+it('skips invented project plans and refuses ambiguous or superseded delivery evidence', async () => {
+  flags.namedPlan = true
+  const input = await deliveryContract('Deliver 15 features within six weeks.', {
+    unit: 'feature',
+    quantity: 25,
+    days: 42,
+    planTitle: 'Roadmap',
+  })
+  const reply = await ok('investigate', input)
+  expect(reply.days).toBe(42)
+  expect(reply.quantity).toBeUndefined()
+  expect(workJira).not.toHaveBeenCalled()
+  projectFixture()
+  const checked = await ok('investigate', { ...input, quantity: 15 })
+  expect(checked.reference).toBeUndefined()
+  expect(checked.result).toBeUndefined()
+  const text = 'The supplier shall not deliver 15 features in six weeks.'
+  expect(
+    grounded(
+      {
+        summary: '',
+        terms: [
+          {
+            kind: 'delivery',
+            quote: text,
+            subject: 'Delivery',
+            passage: 'p1',
+            work: { quantity: 15, unit: 'feature', days: 42 },
+          },
+        ],
+      },
+      [{ id: 'p1', text, location: 'contract', state: 'candidate' }],
+      [],
+    ).terms,
+  ).toHaveLength(0)
 })

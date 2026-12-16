@@ -1,10 +1,13 @@
 import { z } from 'zod'
 import { enabled, problem, reason, sentence, Unavailable } from '@/agent/model'
 import { bindTime, hasConditions, reconcile, withdrawnWording } from '@/clauses/bind'
+import { bindWork } from '@/clauses/work'
 import { serviceProjects } from '@/integrations/jira/projects'
+import { planWork } from '@/investigation/plan'
 import { access, installation, verifyTickets } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
 import type { Mapping, PageReading, Project, Reading } from '@/shared/insights'
+import { units } from '@/shared/investigation'
 import type { Evidence, Input } from '@/shared/invoke'
 import type { Passage } from '@/shared/review'
 import { getBlob, keyFor } from '@/storage/records'
@@ -28,6 +31,19 @@ const obligation = z.strictObject({
   charge: z.number().nonnegative().max(1e10).optional(),
   due: z.iso.date().optional(),
   months: z.int().positive().max(600).optional(),
+  work: z
+    .strictObject({
+      unit: z.enum(units),
+      quantity: z.int().positive().max(100000).optional(),
+      days: z.int().positive().max(3650).optional(),
+      project: z
+        .string()
+        .regex(/^[A-Z][A-Z0-9_]{0,30}$/)
+        .optional(),
+      code: z.boolean().optional(),
+      planTitle: short.optional(),
+    })
+    .optional(),
 })
 const reading = z.strictObject({
   summary: sentence,
@@ -96,7 +112,7 @@ export function grounded(value: Reading, passages: Passage[], projects: Project[
         if (t.months !== undefined && !new RegExp('\\b' + t.months + '\\s+months?\\b').test(quote))
           delete verified.months
       }
-      return bindTime(verified, p.text)
+      return bindWork(bindTime(verified, p.text), p.text)
     })
     .filter((t) => available.some((p) => p.id === t.passage))
   // A model suggestion alone cannot establish project access or scope.
@@ -139,8 +155,7 @@ export async function interpretSource(
   { review, offset }: Input<'interpret'>,
 ): Promise<PageReading> {
   const { source, review: ref } = await access(review, actor, true)
-  const projects =
-    offset === 0 && installation().jira ? await serviceProjects().catch(() => []) : []
+  let projects: Project[] = []
   if (!enabled()) return { projects, problem: 'AI is off for this workspace.' }
   const passages: Passage[] = []
   let size = 0
@@ -174,6 +189,7 @@ export async function interpretSource(
       task: [
         'Read passages in context. Extract only explicit current or proposed obligations. Apply amendments and exceptions, including those in amendments supplied for context only. Never extract cancelled, superseded, historical, optional, disclaimed, illustrative or negated promises. If none apply, return an empty list.',
         'Quote one measurable obligation at a time from passages. Separate first public reply from resolution, lease, delivery and other commitments. Bind each clock, percentage and service to the same promise. Include qualifications verbatim. Use passage IDs only in the passage field. Minutes are whole minutes. Monthly percentages are basis points. Use working only for business hours.',
+        'Plan evidence per obligation. For measurable project work use delivery and include work with its singular unit, explicit quantity, elapsed calendar days (weeks times seven) or absolute due date, and exact Jira project key if stated. Include work even if quantity or time is missing. If the clause names a Confluence delivery plan, copy its exact page title into planTitle. Use code=true for software delivery that warrants repository checks. A merged pull request is a distinct unit, never substitute it for a feature. Use other for unsupported commitments. Omit work on payments, support, and physical deliveries.',
         'Resolve details supplied anywhere in the text. Never invent amounts, dates, scope or exceptions. Ask one short question only for a material conflict or missing condition that would change the result. Do not request confirmation of facts already stated.',
         'Only suggest a project with a matching uppercase key. Supply projectScope as an exact quote only if ALL requests in that project are explicitly covered. Omit unknown optional fields. Summarize scope in one sentence.',
       ].join(' '),
@@ -182,9 +198,24 @@ export async function interpretSource(
         amendments,
       },
       schema: reading,
-      validate: (value) => grounded(value, passages, projects),
+      validate: (value) => {
+        grounded(value, passages, [])
+        return value
+      },
     })
-    return { projects, reading: result, ...(end < source.passages.length ? { next: end } : {}) }
+    if (
+      installation().jira &&
+      result.terms.some((t) => t.kind === 'reply' || t.kind === 'resolution')
+    )
+      projects = await serviceProjects().catch(() => [])
+    const verified = grounded(result, passages, projects)
+    await planWork(ref, source, verified)
+    return {
+      projects,
+      automatic: true,
+      reading: verified,
+      ...(end < source.passages.length ? { next: end } : {}),
+    }
   } catch (error) {
     return { projects, problem: problem(error) }
   }

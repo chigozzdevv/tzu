@@ -22,7 +22,7 @@ const batch = z.object({
 export type Issue = z.infer<typeof issue>
 const date = (t: number) => new Date(t).toISOString().slice(0, 10)
 
-async function jiraSearch(body: string) {
+export async function jiraSearch(body: string) {
   return read(() =>
     caller().requestJira(route`/rest/api/3/search/jql`, {
       method: 'POST',

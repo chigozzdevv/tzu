@@ -467,3 +467,22 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+
+.desk .work-check {
+  width: 100%;
+  min-width: 0;
+}
+.desk .investigation {
+  margin-top: 16px;
+}
+.desk .investigation details > div,
+.desk .investigation label {
+  margin-top: 12px;
+}
+.desk .investigation .tc-actions {
+  margin-block: 6px;
+  flex-wrap: wrap;
+}
+.desk .investigation .adjust {
+  margin-block: 6px 0;
+}

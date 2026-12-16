@@ -12,6 +12,8 @@ export type Obligation = {
   currency?: string
   due?: string
   months?: number
+  work?: import('@/shared/investigation').Work
+  inquiry?: string
 }
 export type Project = { key: string; name: string }
 export type Reading = {
@@ -24,6 +26,7 @@ export type Reading = {
 export type PageReading = {
   reading?: Reading
   projects: Project[]
+  automatic?: boolean
   next?: number
   problem?: string
 }
