@@ -89,6 +89,8 @@ test('trace a quoted commitment through nine service types into missed deadlines
               ],
             },
           }
+        case 'organizations':
+          return null
         case 'authors':
           return [
             { id: 'agent', name: 'Support agent' },
@@ -148,7 +150,7 @@ test('trace a quoted commitment through nine service types into missed deadlines
   const app = page.frameLocator('iframe')
   await expect(app.getByText(quote, { exact: true }).first()).toBeVisible()
   await app.getByRole('button', { name: 'Test in Jira' }).click()
-  await expect(app.getByLabel('Service project key')).toHaveValue('HELP')
+  await expect(app.getByText('Juniper Help', { exact: true })).toBeVisible()
   await expect(app.getByLabel('Customer scope')).toHaveValue('project')
   await expect(app.getByLabel('Customer name')).toHaveValue('Juniper')
   await expect(app.getByLabel('Auto · App')).toBeDisabled()

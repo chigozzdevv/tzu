@@ -6,6 +6,10 @@ Tzu lets a team test a proposed contract against past Jira Service Management re
 
 Forge hosts the workspace, storage, hourly checks and queues. Install on Confluence and connect Jira on the same site to review Jira Service Management requests. Each installation starts with its own private review history.
 
+In **Test in Jira**, Tzu lists the service projects you can access. For service desk agents, it reads the selected project’s customer organizations and preselects a unique name match from the contract. Check the selection before previewing requests. Choose **Entire project** only when the contract covers everyone in that project. You can also match an existing customer field.
+
+Existing installations need an admin to approve the Forge upgrade for the read-only `read:servicedesk.organization:jira-service-management` permission. Tzu uses it as the signed-in reviewer. Monitoring checks the organization ID on each request without reading the directory.
+
 ## How a review works
 
 1. Start a review with pasted wording, local PDF, DOCX or TXT files, or a published Confluence page.

@@ -1,5 +1,6 @@
 import { serviceProjects } from '@/integrations/jira/projects'
 import { recentKeys, verifyIssues } from '@/integrations/jira/search'
+import { projectOrganizations } from '@/integrations/jsm/organizations'
 import { comments, recentRequests, request } from '@/integrations/jsm/request'
 import { access, installation } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
@@ -13,6 +14,11 @@ async function verifyOwner(actor: string, review: string) {
 export async function projects(actor: string, { review }: Input<'projects'>) {
   await verifyOwner(actor, review)
   return serviceProjects()
+}
+
+export async function organizations(actor: string, { review, project }: Input<'organizations'>) {
+  await verifyOwner(actor, review)
+  return projectOrganizations(project)
 }
 
 async function available(key: string) {

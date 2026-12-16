@@ -112,6 +112,10 @@ export type Api = {
   confirmPlan: (input: { review: string; id: string; enrollment: Enrollment }) => Watch
   find: (input: { query: string }) => Discovery[]
   projects: (input: { review: string }) => Project[]
+  organizations: (input: {
+    review: string
+    project: string
+  }) => { field: string; organizations: { id: string; name: string }[] } | null
   authors: (input: {
     review: string
     project: string

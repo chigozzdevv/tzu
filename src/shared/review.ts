@@ -31,6 +31,7 @@ export type Scope = {
   project: string
   customerField: string
   customer: string
+  organization?: string
   serviceField: string
   support: string[]
   bots: string[]

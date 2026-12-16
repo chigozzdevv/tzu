@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { monthAt } from '@/engine/clock'
 import type { Ticket } from '@/engine/types'
-import { atCreation, changedField } from '@/evidence/history'
+import { atCreation, changedField, organizationAtCreation } from '@/evidence/history'
 import { timeline } from '@/evidence/timeline'
 import { changes } from '@/integrations/jira/history'
 import { type Issue, remember, searchPage, verifyIssues } from '@/integrations/jira/search'
+import { verifyOrganization } from '@/integrations/jsm/organizations'
 import { comments, request } from '@/integrations/jsm/request'
 import { registerPeople } from '@/privacy/cleanup'
 import { access, installation } from '@/server/access'
@@ -41,8 +42,15 @@ export async function collectOne(
       ? changedField(history, ['project'])
         ? null
         : scope.customer
-      : atCreation(scope.customerField, fields[scope.customerField], history)
-  if (customer !== null && customer !== scope.customer) return null
+      : scope.organization
+        ? organizationAtCreation(
+            scope.customerField,
+            fields[scope.customerField],
+            history,
+            scope.organization,
+          )
+        : atCreation(scope.customerField, fields[scope.customerField], history)
+  if (customer !== null && customer !== (scope.organization ?? scope.customer)) return null
   const item = await request(id)
   if (item.createdDate.epochMillis !== Date.parse(fields.created) || item.issueKey !== key)
     throw new ReviewError('A request changed during import. Restart collection.', 'changed')
@@ -150,7 +158,10 @@ export async function collect(
 ): Promise<Progress> {
   const { source } = await access(review, actor, true)
   if (!installation().jira) throw new ReviewError('Connect Jira on this site to collect requests.')
-  if ('settings' in options) await verifyRule(review, options.settings)
+  if ('settings' in options) {
+    await verifyRule(review, options.settings)
+    await verifyOrganization(options.settings.scope)
+  }
   const collection = 'collection' in options ? options.collection : randomUUID()
   const key = keyFor(review, `batch:${collection}`)
   const cutoff = Date.now()

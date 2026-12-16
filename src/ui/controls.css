@@ -244,22 +244,81 @@
   gap: 14px;
   padding: 0 0 0 14px;
   border-left: 2px solid var(--accent);
-  margin-block: 20px;
+  margin-block: 8px 10px;
 }
 .desk .chosen-term p {
   margin: 0;
+}
+.desk .chosen-term .tc-link {
+  flex: none;
+  white-space: nowrap;
 }
 .desk .setup {
   max-width: 690px;
   margin-inline: auto;
 }
+.desk .setup form {
+  gap: 8px;
+}
+.desk .setup .actions {
+  margin-top: 12px;
+}
 .desk .setup .adjust,
+.desk .setup .team {
+  margin: 0;
+  padding: 0;
+}
+.desk .jira-selection {
+  justify-content: flex-start;
+  font-size: 14px;
+  min-height: 36px;
+  overflow-wrap: anywhere;
+}
+.desk .jira-selection > span {
+  min-width: 92px;
+  color: var(--sub);
+}
+.desk .jira-selection .tc-link {
+  margin-left: auto;
+}
+.desk .jira-options {
+  max-height: 240px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.desk .jira-options input {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+}
+.desk .jira-options td {
+  padding: 0;
+}
+.desk .jira-options button.bare {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 42px;
+  padding: 6px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.desk .jira-options button.bare:hover {
+  background: var(--paper);
+}
+.desk :is(.jira-options, .jira-selection) small {
+  display: inline;
+  margin: 0 0 0 8px;
+  font-weight: 450;
+  color: var(--sub);
+}
+.desk .jira-customers .tc-actions {
+  margin-top: 8px;
+}
 .desk .manual-start {
   margin: 15px 0;
   padding: 0;
-}
-.desk .setup .team {
-  padding: 6px 0;
 }
 .desk .setup .team h3 {
   font-size: 14px;

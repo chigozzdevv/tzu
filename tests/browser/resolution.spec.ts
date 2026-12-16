@@ -8,7 +8,7 @@ test.use({ timezoneId: 'Africa/Lagos' })
 const quote = 'Resolve 90% of high priority requests within 24 hours each month.'
 const question = 'The contract mentions exclusions without defining them.'
 
-async function setup(page: Page, multiple = false) {
+async function setup(page: Page, multiple = false, customers: string[] = []) {
   // The last complete month is November in Lagos, but still October in UTC.
   await page.clock.setFixedTime(new Date('2026-11-30T23:30:00Z'))
   const review = 'a'.repeat(32)
@@ -23,7 +23,8 @@ async function setup(page: Page, multiple = false) {
       ticket ? [{ ...ticket, resolved: ticket.created + 3600000 }] : [],
     ),
   }
-  await page.exposeFunction('testCall', (method: string, input: Input<'start'> & Input<'save'>) => {
+  type Call = Input<'start'> & Input<'save'> & Input<'organizations'>
+  await page.exposeFunction('testCall', (method: string, input: Call) => {
     switch (method) {
       case 'welcome':
         return { jira: true, installation: 'local', recent: [] }
@@ -59,6 +60,7 @@ async function setup(page: Page, multiple = false) {
           ],
           reading: {
             summary: quote,
+            ...(customers.length && { customer: 'Northwind' }),
             terms: [
               {
                 subject: 'High priority',
@@ -71,6 +73,12 @@ async function setup(page: Page, multiple = false) {
               },
             ],
           },
+        }
+      case 'organizations':
+        if (!customers.length || input.project !== 'HELP') return null
+        return {
+          field: 'customfield_17',
+          organizations: customers.map((name, i) => ({ name, id: String(i + 1) })),
         }
       case 'authors':
         return [{ id: 'agent', name: 'Verified responder', automated: false }]
@@ -181,7 +189,7 @@ test('previews resolution without responder IDs or retyping known terms and conf
   page,
 }) => {
   const { app, starts, saves } = await setup(page)
-  await expect(app.getByLabel('Service project key')).toHaveValue('HELP')
+  await expect(app.getByText('Help Desk', { exact: true })).toBeVisible()
   await expect(app.getByLabel('Customer scope')).toHaveValue('')
   await app.getByLabel('Customer scope').selectOption('project')
   await expect(app.getByLabel('Customer name')).toHaveValue('Help Desk')
@@ -278,8 +286,7 @@ test('keeps customer filters explicit and leaves unresolved multi-service assign
   page,
 }) => {
   const { app, starts } = await setup(page, true)
-  await expect(app.getByLabel('Service project key')).toHaveValue('')
-  await app.getByLabel('Service project key').fill('HELP')
+  await app.getByRole('button', { name: /Help Desk.*HELP/ }).click()
   await app.getByLabel('Customer scope').selectOption('project')
   await expect(app.getByLabel('Customer name')).toHaveValue('Help Desk')
   await app.getByLabel('Customer scope').selectOption('custom')
@@ -296,4 +303,72 @@ test('keeps customer filters explicit and leaves unresolved multi-service assign
   await app.getByText('Change mapping').click()
   await expect(app.getByLabel('Assumptions')).toHaveValue(starts[0]?.assumption ?? '')
   await expect(app.getByLabel('Support account IDs')).toHaveCount(0)
+})
+
+test('uses a unique contract customer without exposing field IDs and reuses it on edit', async ({
+  page,
+}) => {
+  const { app, starts } = await setup(page, false, ['Northwind Logistics', 'Northwind'])
+  await expect(app.getByText('Northwind', { exact: true })).toBeVisible()
+  await expect(app.getByLabel('Customer scope')).toHaveCount(0)
+  await expect(app.getByLabel('Customer field', { exact: true })).toHaveCount(0)
+  await app.getByText('Preview matching requests').click()
+  await app.getByText('Change mapping').click()
+  await expect(app.getByText('Northwind', { exact: true })).toBeVisible()
+  expect(starts[0]?.scope).toMatchObject({
+    customer: 'Northwind',
+    organization: '2',
+    customerField: 'customfield_17',
+  })
+  await app.getByRole('button', { name: 'Change customer' }).click()
+  await app.getByRole('button', { name: 'Northwind Logistics' }).click()
+  await app.getByText('Preview matching requests').click()
+  await expect.poll(() => starts[1]?.scope.organization).toBe('1')
+})
+
+test('requires a fresh choice after a saved organization changes its name', async ({ page }) => {
+  const customers = ['Northwind']
+  const { app, starts } = await setup(page, false, customers)
+  await app.getByText('Preview matching requests').click()
+  await app.getByLabel('I verified').check()
+  await app.getByText('Run proposal').click()
+  await expect(app.getByRole('tab', { name: 'Impact' })).toBeVisible()
+  customers[0] = 'Northwind Logistics'
+  await app.getByRole('button', { name: 'More actions' }).click()
+  await app.getByRole('button', { name: 'Review history' }).click()
+  await app.getByRole('button', { name: 'Reuse settings' }).click()
+  await expect(app.getByText(/saved organization changed/)).toBeVisible()
+  await expect(app.getByText('Preview matching requests')).toBeDisabled()
+  await app.getByRole('button', { name: 'Northwind Logistics' }).click()
+  await app.getByText('Preview matching requests').click()
+  await expect.poll(() => starts[1]?.scope.customer).toBe('Northwind Logistics')
+})
+
+test('asks for ambiguous customer names and drops the selection on project change', async ({
+  page,
+}) => {
+  const { app, starts } = await setup(page, true, [
+    'Northwind',
+    'Northwind',
+    'West',
+    'East',
+    'South',
+    'Central',
+  ])
+  await app.getByRole('button', { name: /Help Desk.*HELP/ }).click()
+  const table = app.getByRole('table', { name: 'Customer' })
+  await expect(table).toBeVisible()
+  await expect(app.getByText('Preview matching requests')).toBeDisabled()
+  await app.getByLabel('Search customer').fill('north')
+  await expect(table.getByRole('button')).toHaveCount(2)
+  await table.getByRole('button', { name: /Northwind.*ID 2/ }).click()
+  await app.getByRole('button', { name: 'Change Jira project' }).click()
+  await app.getByRole('button', { name: /Operations.*OPS/ }).click()
+  await expect(app.getByLabel('Customer scope')).toHaveValue('')
+  await expect(app.getByText('Preview matching requests')).toBeDisabled()
+  await app.getByLabel('Customer scope').selectOption('project')
+  await app.getByText('Preview matching requests').click()
+  await expect.poll(() => starts.length).toBe(1)
+  expect(starts[0]?.scope).toMatchObject({ project: 'OPS', customerField: 'project' })
+  expect(starts[0]?.scope.organization).toBeUndefined()
 })

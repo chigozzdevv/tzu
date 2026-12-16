@@ -19,6 +19,7 @@ export function sameScope(before: Scope, after: Scope) {
   return (
     before.project === after.project &&
     before.customer === after.customer &&
+    before.organization === after.organization &&
     before.customerField === after.customerField &&
     before.serviceField === after.serviceField &&
     before.zone === after.zone

@@ -6,7 +6,7 @@ import { interpretSource, matchServices } from '@/agent/read'
 import { scenariosFor } from '@/engine/options'
 import { collect } from '@/evidence/collect'
 import { correct } from '@/evidence/correct'
-import { authors, examples, probe, projects } from '@/evidence/probe'
+import { authors, examples, organizations, probe, projects } from '@/evidence/probe'
 import { getPage } from '@/integrations/confluence/page'
 import { discover } from '@/integrations/confluence/search'
 import { changeFeed, readFeed } from '@/integrations/operations/feed'
@@ -117,6 +117,7 @@ export const handler = makeResolver<Bridge>({
   confirmPlan: route('confirmPlan', confirmPlan),
   find: route('find', (_, p) => discover(p.query)),
   projects: route('projects', projects),
+  organizations: route('organizations', organizations),
   authors: route('authors', authors),
   examples: route('examples', examples),
   probe: route('probe', probe),

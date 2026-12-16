@@ -5,6 +5,7 @@ import type { Output } from '@/shared/invoke'
 import type { Configuration, Progress } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { Dialog } from '@/ui/overlay'
+import { customerMatch, JiraPicker, useOrganizations } from '@/web/jira-picker'
 import { RequestCheck } from '@/web/request-check'
 import { canRestoreDraft, confirmedProposal, sameScope } from '@/web/reuse'
 import { type Draft, Rules } from '@/web/rules'
@@ -108,10 +109,13 @@ export function ScopeForm({
       '',
   )
   const [discovered, setProjects] = useState<Output<'projects'>>([])
+  const [findingProjects, setFindingProjects] = useState(
+    !reading?.projects.length && !known?.project && !client.local,
+  )
   const projects = reading?.projects.length ? reading.projects : discovered
   const picked = useRef(false)
   useEffect(() => {
-    if (reading?.projects.length || known?.project || client.local) return
+    if (!findingProjects) return
     let live = true
     void client
       .call('projects', { review })
@@ -124,17 +128,63 @@ export function ScopeForm({
       .catch(() => {
         /* The project key can still be entered manually. */
       })
+      .finally(() => {
+        if (live) setFindingProjects(false)
+      })
     return () => {
       live = false
     }
-  }, [review, client, reading?.projects.length, known?.project])
-  const projectName = projects.find((p) => p.key === project)?.name.trim()
+  }, [review, client, findingProjects])
+  const projectChoices = projects.map(({ key, name }) => ({ id: key, name: name.trim() }))
+  const selectedProject = projectChoices.find((p) => p.id === project)
+  const savedProject = !!project && !projects.length && project === known?.project && !client.local
+  const projectName = selectedProject?.name
   const [field, setField] = useState(
-    known?.customerField ??
-      (reading?.reading?.projectScope && reading.reading.project === project ? 'project' : ''),
+    known?.organization
+      ? ''
+      : (known?.customerField ??
+          (reading?.reading?.projectScope && reading.reading.project === project ? 'project' : '')),
   )
-  const [service, setService] = useState(known?.serviceField ?? 'requestType')
+  const [organization, setOrganization] = useState(known?.organization)
+  const directory = useOrganizations(
+    client,
+    review,
+    selectedProject || (savedProject && known?.customerField) ? project : '',
+  )
+  const organizations = directory?.organizations ?? []
+  const selectedCustomer = field
+    ? undefined
+    : organization === undefined
+      ? customerMatch(organizations, reading?.reading?.customer)
+      : organizations.find((o) => o.id === organization)
+  const customerField = selectedCustomer && directory ? directory.field : field
   const [customerChanged, markCustomer] = useState(false)
+  function chooseCustomer(id: string, nextField = '') {
+    markCustomer(true)
+    setOrganization(id)
+    setField(nextField)
+  }
+  const stale =
+    !!organization &&
+    !field &&
+    directory !== undefined &&
+    (!selectedCustomer ||
+      (!customerChanged &&
+        known?.project === project &&
+        known.organization === organization &&
+        (known.customerField !== customerField || known.customer !== selectedCustomer.name)))
+  function changeProject(value: string) {
+    if (value === project) return
+    picked.current = true
+    if (!value && savedProject) setFindingProjects(true)
+    const single = formRef.current?.elements.namedItem('single')
+    if (single instanceof HTMLInputElement) single.value = ''
+    chooseProject(value)
+    setOrganization(undefined)
+    setField(reading?.reading?.projectScope && reading.reading.project === value ? 'project' : '')
+    markCustomer(true)
+  }
+  const [service, setService] = useState(known?.serviceField ?? 'requestType')
   const [manualResolution, setManualResolution] = useState(!!prev?.resolutionOnly)
   const { busy, task, error } = useActivity()
   const stop = useRef(false)
@@ -162,9 +212,7 @@ export function ScopeForm({
       throw Error('Set a valid customer time zone before selecting a request.')
     }
     const selectedProject = item.key.split('-')[0] ?? ''
-    picked.current = true
-    if (selectedProject !== project) setField('')
-    chooseProject(selectedProject)
+    changeProject(selectedProject)
     field('single').value = item.key
     field('single').closest('details')?.setAttribute('open', '')
     setDates({ from: month, through: month })
@@ -202,16 +250,17 @@ export function ScopeForm({
     resolution &&
     (!previous || previous.metric === 'resolution') &&
     !(samePassage && prior && !priorResolution)
-  const automatic = defaultAssumption(field, service, resolutionOnly)
+  const automatic = defaultAssumption(customerField, service, resolutionOnly)
   const savedNote =
     prev &&
     !customerChanged &&
     zone === prev.scope.zone &&
     prev.passage === passage &&
     project === prev.scope.project &&
-    prev.scope.customerField === field &&
+    prev.scope.customerField === customerField &&
+    prev.scope.organization === selectedCustomer?.id &&
     prev.scope.serviceField === service &&
-    prev.assumption !== defaultAssumption(field, service, !!prev.resolutionOnly)
+    prev.assumption !== defaultAssumption(customerField, service, !!prev.resolutionOnly)
       ? prev.assumption
       : ''
   function reset(next?: Draft) {
@@ -227,7 +276,8 @@ export function ScopeForm({
       markCustomer(false)
       select(saved.passage)
       chooseProject(saved.scope.project)
-      setField(saved.scope.customerField)
+      setField(saved.scope.organization ? '' : saved.scope.customerField)
+      setOrganization(saved.scope.organization)
       setService(saved.scope.serviceField)
       setDates({ from: saved.scope.from, through: saved.scope.through })
       setZone(saved.scope.zone)
@@ -299,6 +349,7 @@ export function ScopeForm({
     })
   }
   function submit(form: HTMLFormElement) {
+    if (!project || !customerField || stale) return
     setDraft(undefined)
     const values = new FormData(form)
     const val = (name: string) => String(values.get(name) ?? '').trim()
@@ -310,9 +361,10 @@ export function ScopeForm({
       assumption: val('assumption') || automatic,
       ...(single ? { single } : {}),
       scope: {
-        project: val('project').toUpperCase(),
-        customer: val('customer'),
-        customerField: field.trim(),
+        project: project.trim().toUpperCase(),
+        customer: selectedCustomer?.name ?? val('customer'),
+        customerField: customerField.trim(),
+        ...(selectedCustomer && { organization: selectedCustomer.id }),
         serviceField: service.trim(),
         from: val('from'),
         through: val('through'),
@@ -462,79 +514,123 @@ export function ScopeForm({
             )}
           </div>
         )}
-        <div className="tc-fields">
+        {findingProjects && !project ? (
+          <p role="status">Finding Jira projects…</p>
+        ) : savedProject || (projects.length && (!project || selectedProject)) ? (
+          <JiraPicker
+            title="Jira project"
+            project
+            choices={projectChoices}
+            selected={savedProject ? { id: project, name: project } : selectedProject}
+            choose={changeProject}
+          />
+        ) : (
           <label>
             Service project key
             <input
               name="project"
-              list="service-projects"
               placeholder="Project key"
               required
               value={project}
-              onChange={(e) => {
-                picked.current = true
-                const single = formRef.current?.elements.namedItem('single')
-                if (single instanceof HTMLInputElement) single.value = ''
-                chooseProject(e.target.value.toUpperCase())
-                setField('')
-              }}
+              onChange={(e) => changeProject(e.target.value.toUpperCase())}
             />
-            <datalist id="service-projects">
-              {projects.map((project) => (
-                <option key={project.key} value={project.key}>
-                  {project.name}
-                </option>
-              ))}
-            </datalist>
           </label>
-          <label>
-            Customer requests
-            <select
-              required
-              aria-label="Customer scope"
-              value={field === 'project' ? 'project' : field ? 'custom' : ''}
-              onChange={(e) =>
-                setField(e.target.value === 'custom' ? 'customfield_' : e.target.value)
-              }
-            >
-              <option value="">Choose scope</option>
-              <option value="project">Entire project</option>
-              <option value="custom">Match a customer field</option>
-            </select>
-          </label>
-          {field && field !== 'project' && (
-            <label>
-              Customer field
-              <input
-                value={field}
-                onChange={(e) => setField(e.target.value || 'customfield_')}
-                required
-                pattern="customfield_[0-9]+"
-              />
-            </label>
-          )}
-          {field && (
-            <label>
-              {field === 'project' ? 'Customer name' : 'Customer value or option ID'}
-              <input
-                name="customer"
-                onChange={(e) => markCustomer(e.target.value.trim() !== prev?.scope.customer)}
-                required
-                maxLength={100}
-                key={field + ':' + project}
-                defaultValue={
-                  (known?.project === project && known.customerField === field
-                    ? known.customer
-                    : undefined) ??
-                  reading?.reading?.customer ??
-                  (field === 'project' && projectName && projectName.length <= 100
-                    ? projectName
-                    : '')
-                }
-              />
-            </label>
-          )}
-        </div>
+        )}
+        {project &&
+          (directory === undefined && !field ? (
+            <p role="status">Finding customers in Jira…</p>
+          ) : !field && (organizations.length > 0 || stale) ? (
+            <div className="jira-customers">
+              {stale && (
+                <p role="alert">
+                  The saved organization changed or is unavailable. Check your Jira access or choose
+                  the customer again.
+                </p>
+              )}
+              {organizations.length > 0 && (
+                <JiraPicker
+                  key={project}
+                  title="Customer"
+                  choices={organizations}
+                  selected={stale ? undefined : selectedCustomer}
+                  choose={chooseCustomer}
+                />
+              )}
+              {(!selectedCustomer || stale) && (
+                <div className="tc-actions">
+                  <button
+                    type="button"
+                    className="tc-link"
+                    onClick={() => chooseCustomer('', 'project')}
+                  >
+                    Entire project
+                  </button>
+                  <button
+                    type="button"
+                    className="tc-link"
+                    onClick={() => chooseCustomer('', 'customfield_')}
+                  >
+                    Match a customer field
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="tc-fields">
+              <label>
+                Customer requests
+                <select
+                  required
+                  aria-label="Customer scope"
+                  value={field === 'project' ? 'project' : field ? 'custom' : ''}
+                  onChange={(e) =>
+                    chooseCustomer(
+                      '',
+                      e.target.value === 'custom' ? 'customfield_' : e.target.value,
+                    )
+                  }
+                >
+                  <option value="">
+                    {organizations.length ? 'Jira organization' : 'Choose scope'}
+                  </option>
+                  <option value="project">Entire project</option>
+                  <option value="custom">Match a customer field</option>
+                </select>
+              </label>
+              {field && field !== 'project' && (
+                <label>
+                  Customer field
+                  <input
+                    value={field}
+                    onChange={(e) => setField(e.target.value || 'customfield_')}
+                    required
+                    pattern="customfield_[0-9]+"
+                  />
+                </label>
+              )}
+              {field && (
+                <label>
+                  {field === 'project' ? 'Customer name' : 'Customer value or option ID'}
+                  <input
+                    name="customer"
+                    onChange={(e) => markCustomer(e.target.value.trim() !== prev?.scope.customer)}
+                    required
+                    maxLength={100}
+                    key={field + ':' + project}
+                    defaultValue={
+                      (known?.project === project && known.customerField === field
+                        ? known.customer
+                        : undefined) ??
+                      reading?.reading?.customer ??
+                      (field === 'project' && projectName && projectName.length <= 100
+                        ? projectName
+                        : '')
+                    }
+                  />
+                </label>
+              )}
+            </div>
+          ))}
         <details
           className="adjust date-settings"
           onInvalid={(event) => {
@@ -583,7 +679,7 @@ export function ScopeForm({
             </select>
           </label>
         )}
-        {passage && !resolutionOnly && (
+        {passage && !!project && !resolutionOnly && (
           <Team
             key={project}
             review={review}
@@ -632,7 +728,14 @@ export function ScopeForm({
           <label>
             Assumptions
             <textarea
-              key={JSON.stringify([passage, project, field, service, savedNote])}
+              key={JSON.stringify([
+                passage,
+                project,
+                customerField,
+                selectedCustomer?.id,
+                service,
+                savedNote,
+              ])}
               name="assumption"
               maxLength={1200}
               placeholder={automatic}
@@ -644,7 +747,11 @@ export function ScopeForm({
           <button type="button" onClick={cancel} className="tc-link" disabled={busy}>
             Cancel
           </button>
-          <button type="submit" className="tc-primary" disabled={busy || !!cursor}>
+          <button
+            type="submit"
+            className="tc-primary"
+            disabled={busy || !!cursor || !project || !customerField || stale}
+          >
             Preview matching requests
           </button>
         </div>

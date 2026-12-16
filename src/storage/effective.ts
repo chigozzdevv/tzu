@@ -7,8 +7,8 @@ import { claim, keyFor, list } from '@/storage/records'
 
 type Entry = Effective & { binding: string; expires: number }
 function binding({ scope, passage }: Configuration) {
-  const { customer, customerField, project, zone, serviceField } = scope
-  return digest({ passage, customer, customerField, project, zone, serviceField })
+  const { customer, customerField, project, zone, serviceField, organization } = scope
+  return digest({ passage, customer, customerField, project, zone, serviceField, organization })
 }
 // Effective rules outlive their snapshots.
 export async function activate(

@@ -19,6 +19,7 @@ const scope = z
     project,
     customerField: z.union([z.literal('project'), field]),
     customer: label,
+    organization: page.optional(),
     serviceField: z.union([z.literal('requestType'), z.literal('priority'), field]),
     support: z.array(account).max(50),
     bots: z.array(account).max(50),
@@ -28,6 +29,7 @@ const scope = z
   })
   .refine((value) => {
     try {
+      if (value.organization && value.customerField === 'project') return false
       months(value.from, value.through)
       return (
         Number.isFinite(monthStart(value.from, value.zone)) &&
@@ -205,6 +207,7 @@ export const schemas = {
     })
     .refine((d) => d.documents.reduce((n, entry) => n + entry.text.length, 0) <= 120000),
   projects: z.strictObject(ref),
+  organizations: z.strictObject({ ...ref, project }),
   authors: z.strictObject({ ...ref, project }),
   examples: z.strictObject({ ...ref, project: project.optional() }),
   probe: z.strictObject({ ...ref, key: ticketKey }),

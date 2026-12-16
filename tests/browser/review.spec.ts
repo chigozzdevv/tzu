@@ -60,6 +60,8 @@ test('embedded review pins a passage, collects one request and locks the screen 
         return [{ account: 'returning-reader', grants: ['contract', 'evidence', 'finance'] }]
       case 'projects':
         return [{ key: 'HELP', name: 'Help Desk' }]
+      case 'organizations':
+        return null
       case 'authors':
         return [{ id: 'agent', name: 'Service desk', automated: false }]
       case 'examples':
@@ -141,7 +143,7 @@ test('embedded review pins a passage, collects one request and locks the screen 
   await app.getByRole('button', { name: /HELP-89 · 2026/ }).click()
   await expect(app.getByText(/Reporter comments 1/)).toBeVisible()
   await app.getByRole('button', { name: 'Use for single request' }).click()
-  await expect(app.getByLabel('Service project key')).toHaveValue('HELP')
+  await expect(app.getByText('Help Desk', { exact: true })).toBeVisible()
   await expect(app.getByLabel('Support account IDs')).toHaveValue('')
   await expect(app.getByLabel('From', { exact: true })).toHaveValue('2026-11')
   await app.getByLabel('Customer scope').selectOption('project')

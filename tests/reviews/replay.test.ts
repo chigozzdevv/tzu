@@ -10,6 +10,7 @@ import { grounded } from '@/agent/read'
 import { deputy } from '@/cli/deputy'
 import { gusto } from '@/cli/gusto'
 import { send, signed } from '@/cli/operations'
+import { organizationAtCreation } from '@/evidence/history'
 import { handler, ingest, mcpCompare, mcpDeadlines, mcpScope } from '@/index'
 import { type ForecastJob, runForecast } from '@/jobs/forecast'
 import { calculate, type Job } from '@/jobs/replay'
@@ -46,6 +47,7 @@ const flags = vi.hoisted(() => ({
   moved: false,
   count: 1,
   rateFields: false,
+  organizations: 'off',
   series: false,
   failRates: false,
   fieldCalls: 0,
@@ -135,8 +137,38 @@ vi.mock('@forge/api', () => {
           }),
     requestJira: async (url: string, options?: { body: string }) => {
       if (flags.denied) return denied
+      if (url.includes('/rest/servicedeskapi/servicedesk?')) {
+        const next = url.includes('start=1')
+        return response({
+          start: next ? 1 : 0,
+          isLastPage: next,
+          values: [next ? { id: '42', projectKey: 'HELP' } : { id: '11', projectKey: 'OTHER' }],
+        })
+      }
+      if (url.includes('/rest/servicedeskapi/servicedesk/42/organization?')) {
+        if (flags.organizations === 'denied') return denied
+        const next = url.includes('start=1')
+        return response({
+          start: next ? 1 : 0,
+          isLastPage: next,
+          values: [
+            next
+              ? { id: '9', name: 'Northwind', _links: { self: 'private' } }
+              : { id: '3', name: 'Other' },
+          ],
+        })
+      }
       if (url.endsWith('/field')) {
         flags.fieldCalls++
+        if (flags.organizations !== 'off')
+          return response([
+            { id: 'customfield_4', name: 'Organizations' },
+            {
+              id: 'customfield_17',
+              name: 'Organisations',
+              schema: { custom: 'com.atlassian.servicedesk:sd-customer-organizations' },
+            },
+          ])
         return flags.rateFields
           ? response([
               { id: 'customfield_11', name: 'Staffing team' },
@@ -169,6 +201,9 @@ vi.mock('@forge/api', () => {
               key: 'HELP-' + (i + 1),
               fields: {
                 project: { key: 'HELP' },
+                ...(fields?.includes('customfield_17') && {
+                  customfield_17: [[{ id: '3' }, { id: '9' }], [{ id: '3' }], [], [{ id: '9' }]][i],
+                }),
                 created: new Date(flags.created + (flags.series ? i * 86400000 : 0)).toISOString(),
                 updated: flags.updated,
                 ...(flags.anonymous && {
@@ -404,6 +439,7 @@ beforeEach(() => {
   db.clear()
   jobs.length = 0
   flags.count = 1
+  flags.organizations = 'off'
   flags.anonymous = false
   flags.commentCalls = 0
   flags.closedAccount = ''
@@ -419,6 +455,66 @@ beforeEach(() => {
   flags.updated = 'stable'
   Object.assign(flags, { version: 1, denied: false, empty: false, closed: false, moved: false })
 })
+it('binds a visible customer to its service desk and imports only matching organization IDs', async () => {
+  const { review } = await ok('create', { page: '42', version: 1 })
+  const input = { review, project: 'HELP' }
+  const size = db.size
+  flags.organizations = 'on'
+  expect((await invoke('organizations', input, 'stranger')).ok).toBe(false)
+  expect((await invoke('organizations', { ...input, project: 'HELP OR 1=1' })).ok).toBe(false)
+  expect(await ok('organizations', { ...input, project: 'OTHER' })).toBeNull()
+  expect(await ok('organizations', input)).toEqual({
+    field: 'customfield_17',
+    organizations: [
+      { id: '9', name: 'Northwind' },
+      { id: '3', name: 'Other' },
+    ],
+  })
+  expect(db.size).toBe(size)
+  const scope = { ...settings.scope, organization: '9', customerField: 'customfield_17' }
+  const start = { review, settings: { ...settings, scope } }
+  for (const invalid of [
+    { customer: 'Other' },
+    { customerField: 'project' },
+    { customerField: 'customfield_4' },
+    { organization: '4' },
+  ]) {
+    expect(
+      (
+        await invoke('start', {
+          review,
+          settings: { ...settings, scope: { ...scope, ...invalid } },
+        })
+      ).ok,
+    ).toBe(false)
+  }
+  flags.organizations = 'denied'
+  expect(await ok('organizations', input)).toBeNull()
+  expect((await invoke('start', start)).ok).toBe(false)
+  flags.organizations = 'on'
+  flags.count = 4
+  const { snapshot } = await ok('start', start)
+  expect(snapshot?.tickets.map((t) => t.key)).toEqual(['HELP-1', 'HELP-4'])
+  expect(snapshot?.tickets.some((t) => t.uncertainCustomer)).toBe(false)
+})
+
+it('never guesses historical organizations from names or incomplete changes', () => {
+  const field = 'customfield_17'
+  const original = (current: unknown, from: string | null, to: string | null) =>
+    organizationAtCreation(
+      field,
+      current,
+      [{ id: '1', created: '2026-11-02', items: [{ fieldId: field, from, to }] }],
+      '9',
+    )
+  expect(original([{ id: '3' }], '9', '3')).toBe('9')
+  expect(original([{ id: '9' }], null, '9')).toBe('')
+  expect(original([{ id: '9' }], '3', '1')).toBeNull()
+  expect(original([{ id: '9' }, { id: '3' }], '9', '3')).toBeNull()
+  expect(organizationAtCreation(field, [{ value: '9' }], [], '9')).toBeNull()
+  expect(organizationAtCreation(field, undefined, [], '9')).toBeNull()
+})
+
 it('checks request access on demand without retaining author previews or leaking message text', async () => {
   const { review } = await ok('create', { page: '42', version: 1 })
   const size = db.size
