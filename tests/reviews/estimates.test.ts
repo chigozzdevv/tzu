@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { passages, textPassages } from '@/clauses/parse'
 import { changeLimit } from '@/engine/optimize'
 import type { Run, Staffing, Terms } from '@/engine/types'
+import { costInputs, priceInputs } from '@/review/cost-inputs'
 import { costPlan, estimates } from '@/review/estimates'
 import { counter, current, draft } from '@/samples/renewal'
 import { collectFigures, documentFigures, staffingField } from '@/shared/staffing'
@@ -148,6 +149,59 @@ it('uses explicit rates and term hours without requiring payroll or guessing mis
   expect(plan.complete).toBe(true)
   expect(plan.projected[0]?.terms.staffing).toEqual({ currency: 'USD', hourly: 25, hours: 4 })
   expect(costPlan(options, inputs, [], false, false).complete).toBe(false)
+})
+
+it('reuses current hours only for matching terms and keeps a confirmed baseline immutable', () => {
+  const baseline = run({ ...current, staffing: staff })
+  const same = run({ ...current, label: 'Counteroffer' })
+  const plan = costPlan([baseline, run(proposal), same], { document }, [], true, false)
+  expect(plan.basis.values).toMatchObject({
+    pool: 'Support',
+    base: 10000,
+    capacity: 80,
+    counteroffer: 10,
+  })
+  expect(plan.basis.values.proposal).toBeUndefined()
+  const result = priceInputs(
+    plan,
+    { currency: 'USD', hourly: '40', current: '888', counteroffer: '10' },
+    'Support',
+  )
+  expect(result.terms?.[0]).toBe(baseline.terms)
+  expect(result.terms?.[1]?.staffing).toBeUndefined()
+  expect(result.extra).toBe(400)
+  expect(result.saving).toBeUndefined()
+  expect(costInputs(plan, 'Other', undefined, false).basis.values).toEqual({ pool: 'Other' })
+  const changed = run({ ...same.terms, target: 9900 })
+  expect(
+    costPlan([baseline, run(proposal), changed], { document }, [], true, false).basis.values
+      .counteroffer,
+  ).toBeUndefined()
+})
+
+it('keeps zero, missing and invalid hours distinct without requiring the current price', () => {
+  const plan = costPlan(options, { document }, [], false, false)
+  const rate = { currency: 'NGN', hourly: '50000' }
+  expect(priceInputs(plan, rate, '').terms).toBeUndefined()
+  expect(
+    priceInputs(plan, { ...rate, proposal: '1', counteroffer: '-2' }, '').terms,
+  ).toBeUndefined()
+  const result = priceInputs(plan, { ...rate, proposal: '4', counteroffer: '0' }, '')
+  expect(result.terms?.map((t) => t.staffing?.hours)).toEqual([undefined, 4, 0])
+  expect(result.saving).toBe(200000)
+  const saved = costPlan((result.terms ?? []).map(run), { document }, [], false, false)
+  expect(saved.pending).toBe(false)
+  expect(saved.basis.values.current).toBeUndefined()
+  expect(saved.basis.values.base).toBeUndefined()
+})
+
+it('keeps the saved baseline rate when the form has no team and leaves unrelated hours unset', () => {
+  const baseline = run({ ...current, staffing: { currency: 'NGN', hourly: 4000, hours: 12 } })
+  const plan = costPlan([baseline, run(proposal), run(counter)], { document }, [], true, false)
+  expect(costInputs(plan, '', undefined, false).basis.values).toEqual({
+    currency: 'NGN',
+    hourly: 4000,
+  })
 })
 
 it('reads explicit Confluence staffing rows, currency headers and monthly units', () => {

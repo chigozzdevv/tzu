@@ -55,6 +55,7 @@ async function openReview(
         data: { month: '2026-11', source: 'gusto', gross: 900000, taxes: 100000, count: 2 },
       },
       { issued: Date.now(), data: { month: '2027-01', source: 'roster', hours: 75, count: 12 } },
+      { issued: Date.now(), data: { month: '2026-11', source: 'timesheet', hours: 6, count: 2 } },
     ],
   }
   await page.exposeFunction('pricing', (method: string, input: { connect?: unknown }) => {
@@ -100,16 +101,25 @@ async function openReview(
   return app
 }
 
-test('fills the team rates and asks just for missing counteroffer hours', async ({ page }) => {
+test('prices the proposal without requiring a counteroffer budget', async ({ page }) => {
   const app = await openReview(page, { pool: 'Support', current: 0, proposal: 40 }, true)
-  await app.getByText('Complete cost estimate').click()
+  await app.getByText('Cost breakdown').click()
   const budget = app.locator('.budget')
-  await expect(budget.getByText('Active contracts', { exact: true })).toBeVisible()
+  await expect(budget.getByText(/Active contracts/)).toBeVisible()
   await expect(budget.getByText(/2.5h of work/)).toHaveCount(0)
-  await expect(budget.locator('input')).toHaveCount(1)
-  await expect(budget.getByLabel('Counteroffer')).toHaveValue('')
-  await budget.getByLabel('Counteroffer').fill('10')
+  await expect(budget.locator('input')).toHaveCount(0)
+  await expect(budget.getByRole('row', { name: /Monthly total/ }).getByRole('cell')).toHaveText([
+    '$10,000',
+    '$11,600',
+    '—',
+  ])
   await budget.getByRole('button', { name: 'Apply estimate' }).click()
+  await expect(budget.getByRole('button', { name: 'Apply estimate' })).toHaveCount(0)
+  await budget.getByText('Edit assumptions').click()
+  const form = app.getByRole('dialog')
+  await form.getByText('Add counteroffer hours').click()
+  await form.getByLabel('Counteroffer').fill('10')
+  await form.getByRole('button', { name: 'Apply estimate' }).click()
   await expect(budget.getByText(/1,200 less per month/)).toBeVisible()
   await expect(budget.getByText(/40h per month allocated to Service desk agreement/)).toBeVisible()
   await expect(app.getByRole('row', { name: /Capacity/ })).toContainText('20h short')
@@ -152,7 +162,7 @@ test('shows remaining capacity even if staffing prices have not been supplied', 
   await expect(app.getByText('Operating cost', { exact: true })).toHaveCount(0)
   await app.getByText('Complete cost estimate').click()
   await expect(app.locator('.budget input:visible')).toHaveCount(2)
-  await expect(app.getByLabel('Base monthly staffing cost')).toBeHidden()
+  await expect(app.getByLabel('Monthly payroll excluding extra hours')).toBeHidden()
   await app.getByLabel('Currency').fill('USD')
   await app.getByLabel('Cost per extra hour').fill('25')
   await expect(app.getByText('$750/mo')).toBeVisible()
@@ -170,16 +180,39 @@ test('matches a typed team without copying another contract’s extra hours', as
   await page.locator('iframe').evaluate((node) => node.setAttribute('width', '320'))
   const budget = app.locator('.budget')
   await app.getByText('Estimate operating cost').click()
-  await expect(budget.getByLabel('Base monthly staffing cost')).toBeHidden()
-  await expect(budget.getByLabel('Cost per extra hour')).toBeVisible()
+  await expect(budget.getByLabel('Monthly payroll excluding extra hours')).toBeHidden()
+  await expect(budget.getByLabel('Team', { exact: true })).toBeHidden()
+  await budget.getByText('Payroll and capacity').click()
   await budget.getByLabel('Team', { exact: true }).fill('support')
-  await expect(budget.getByLabel('Base monthly staffing cost')).toHaveCount(0)
+  await expect(budget.getByLabel('Monthly payroll excluding extra hours')).toHaveCount(0)
+  await budget.getByText('Enter planned hours').click()
   await expect(budget.getByLabel('Proposal')).toHaveValue('')
-  await expect(budget.getByLabel('Current')).toHaveValue('')
-  await expect(budget.getByLabel('Counteroffer')).toHaveValue('')
+  await expect(budget.getByLabel('Current')).toHaveCount(0)
+  await expect(budget.getByLabel('Counteroffer')).toHaveCount(0)
   expect(await app.locator('.body').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   await budget.getByLabel('Team', { exact: true }).fill('Another team')
-  await expect(budget.getByLabel('Base monthly staffing cost')).toHaveValue('')
+  await expect(budget.getByLabel('Monthly payroll excluding extra hours')).toHaveValue('')
+})
+
+test('uses approved time only as a confirmed current baseline and leaves an unpriced option blank', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-12-14T07:00Z'))
+  const app = await openReview(page, { hourly: 40, proposal: 12 }, false, [], { connected: true })
+  await app.getByText('Complete cost estimate').click()
+  const form = app.getByRole('dialog')
+  await expect(form).toContainText('November 2026 · 6h worked')
+  await expect(form.locator('.known-costs')).not.toContainText('Current 6h')
+  await form.getByText('Use in estimate').click()
+  await expect(form.locator('.known-costs')).toContainText('Current 6h')
+  await expect(form.locator('input:visible')).toHaveCount(0)
+  await form.getByText('Apply estimate').click()
+  await expect(app.getByRole('row', { name: /Monthly total/ }).getByRole('cell')).toHaveText([
+    '$10,240',
+    '$10,480',
+    '—',
+  ])
+  await expect(app.getByText(/counteroffer costs/)).toHaveCount(0)
 })
 
 test('imports a confirmed payroll base and a dedicated shift pool before applying the estimate', async ({
@@ -207,11 +240,11 @@ test('imports a confirmed payroll base and a dedicated shift pool before applyin
   await expect(budget.getByLabel('Currency')).toHaveCount(0)
   await budget.getByRole('button', { name: 'Use in estimate' }).click()
   await expect(budget.getByLabel('Currency')).toHaveCount(0)
-  await expect(budget.getByLabel('Base monthly staffing cost')).toHaveCount(0)
+  await expect(budget.getByLabel('Monthly payroll excluding extra hours')).toHaveCount(0)
   await expect(budget.locator('.known-costs')).toContainText('$10,000 base')
   await expect(budget.locator('.known-costs')).toContainText('75h capacity')
   await budget.getByRole('button', { name: 'Undo' }).click()
-  await expect(budget.getByLabel('Base monthly staffing cost')).toHaveValue('')
+  await expect(budget.getByLabel('Monthly payroll excluding extra hours')).toHaveValue('')
   await budget.getByRole('button', { name: 'Use in estimate' }).click()
   await budget.getByRole('button', { name: 'Apply estimate' }).click()
   await expect(budget.getByText(/1,200 less per month/)).toBeVisible()
@@ -245,7 +278,7 @@ test('with no sources, asks only for the currency, rate and extra hours for one 
   await app.getByText('Estimate operating cost').click()
   const dialog = app.getByRole('dialog')
   await expect(dialog.locator('input:visible')).toHaveCount(3)
-  await expect(dialog.getByLabel('Base monthly staffing cost')).toBeHidden()
+  await expect(dialog.getByLabel('Monthly payroll excluding extra hours')).toBeHidden()
   await expect(dialog.getByLabel('Team')).toBeHidden()
   await dialog.getByLabel('Currency').fill('gbp')
   await dialog.getByLabel('Cost per extra hour').fill('25')

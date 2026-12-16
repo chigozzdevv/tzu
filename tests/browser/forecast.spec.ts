@@ -90,6 +90,8 @@ async function open(
     'reviewCall',
     (method: string, args: Input<'forecast'> & { id: string }) => {
       switch (method) {
+        case 'readFeed':
+          return null
         case 'welcome':
           return {
             jira: true,
@@ -184,7 +186,13 @@ for (const resolution of [false, true])
       await expect(
         app.getByRole('table', { name: 'Demand backtest' }).getByRole('row'),
       ).toHaveCount(4)
-      await app.getByText('Test staffing').click()
+      if (resolution) {
+        await app.getByText('Complete cost estimate').click()
+        const form = app.getByRole('dialog')
+        await expect(form.locator('input:visible')).toHaveCount(0)
+        await form.getByText('Test staffing').click()
+        await expect(form).toHaveCount(0)
+      } else await app.getByText('Test staffing').click()
       await expect(app.getByText(/366 measurements/)).toBeVisible()
       await app.getByText('Test extra coverage').click()
       const frame = page.locator('iframe')

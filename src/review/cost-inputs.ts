@@ -46,6 +46,13 @@ export function costInputs(
     !conflicts.includes('capacity') && values.capacity === undefined
       ? imported?.capacity
       : undefined
+  const worked =
+    !fixed &&
+    runs.some((r) => r.terms.label === 'Current') &&
+    !conflicts.includes('current') &&
+    values.current === undefined
+      ? imported?.hours
+      : undefined
   if (cost !== undefined && !values.currency) {
     values.currency = 'USD'
     sources.currency = 'Gusto'
@@ -59,8 +66,12 @@ export function costInputs(
       values.capacity = capacity
       sources.capacity = 'Deputy'
     }
+    if (worked !== undefined) {
+      values.current = worked
+      sources.current = 'Deputy'
+    }
   }
-  return { basis, cost, capacity, current }
+  return { basis, cost, capacity, worked, current }
 }
 
 export function priceInputs(plan: CostPlan, data: Draft, pool: string) {
@@ -76,16 +87,26 @@ export function priceInputs(plan: CostPlan, data: Draft, pool: string) {
   const base = read('base')
   const capacity = read('capacity')
   if (hourly === undefined) return { error: 'Enter the cost per extra hour.' }
+  if (data.base?.trim() && base === undefined) return { error: 'Check the monthly staffing cost.' }
+  if (data.capacity?.trim() && capacity === undefined)
+    return { error: 'Check the available hours.' }
   if (capacity !== undefined && !pool) return { error: 'Choose the team these hours belong to.' }
   const terms: Terms[] = []
+  let priced: Terms | undefined
   for (const run of plan.runs) {
     if (plan.fixed && run.terms.label === 'Current') {
       terms.push(run.terms)
       continue
     }
-    const hours = read(hoursKey(run.terms.label))
-    if (hours === undefined) return { error: 'Enter extra hours for the terms being compared.' }
-    terms.push({
+    const field = hoursKey(run.terms.label)
+    if (!data[field]?.trim()) {
+      if (run.terms.staffing) return { error: 'Keep the saved hours or enter a new amount.' }
+      terms.push(run.terms)
+      continue
+    }
+    const hours = read(field)
+    if (hours === undefined) return { error: 'Check the planned hours.' }
+    const next = {
       ...run.terms,
       staffing: {
         currency,
@@ -95,14 +116,15 @@ export function priceInputs(plan: CostPlan, data: Draft, pool: string) {
         ...(pool && { pool }),
         ...(capacity !== undefined && { capacity }),
       },
-    })
+    }
+    if (!priced || field === 'proposal') priced = next
+    terms.push(next)
   }
+  if (!priced?.staffing) return { error: 'Add planned hours for at least one option.' }
   const proposal = terms.find((t) => t.label === 'Proposal')?.staffing
   const counter = terms.find((t) => t.label === 'Counteroffer')?.staffing
-  const extra = proposal && extraCost(proposal)
+  const extra = extraCost(priced.staffing)
   const saving =
-    extra !== undefined && counter
-      ? Math.round((extra - extraCost(counter)) * 100) / 100
-      : undefined
-  return { terms, currency, extra, saving }
+    proposal && counter ? Math.round((extra - extraCost(counter)) * 100) / 100 : undefined
+  return { terms, currency, extra, label: priced.label, saving }
 }

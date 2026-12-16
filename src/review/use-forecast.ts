@@ -15,6 +15,7 @@ export function useForecast(
 ) {
   const { review, id: run, snapshot, settings } = session.analysis
   const [plan, setPlan] = useState(session.roster)
+  const [editing, edit] = useState(false)
   const [iteration, retry] = useState(0)
   const [response, show] = useState<Result>()
   const input = useMemo(() => {
@@ -75,6 +76,9 @@ export function useForecast(
   const output = current?.output
   return {
     input,
+    editing,
+    edit,
+    canTest: !!input && !('problem' in input) && !input.demand.repeat,
     id: current?.id,
     plan,
     setPlan: (next: Schedule) => {

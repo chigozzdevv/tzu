@@ -1,5 +1,29 @@
 import { expect, test } from '@playwright/test'
 
+test('keeps unknown staffing costs blank in the renewal and only asks for hours on request', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 820 })
+  await page.goto('/demo.html')
+  await page.getByText('Estimate operating cost').click()
+  const form = page.getByRole('dialog')
+  await expect(form.locator('input:visible')).toHaveCount(0)
+  await expect(form).toContainText('Jira timestamps')
+  await form.getByText('Enter planned hours').click()
+  await expect(form.locator('input:visible')).toHaveCount(3)
+  await form.getByLabel('Currency').fill('NGN')
+  await form.getByLabel('Cost per extra hour').fill('50000')
+  await form.getByLabel('Proposal').fill('4')
+  await expect(form).toContainText('200,000')
+  expect(await form.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await form.getByText('Apply estimate').click()
+  const comparison = page.getByRole('table', { name: 'Contract comparison' })
+  await expect(
+    comparison.getByRole('row', { name: /Extra coverage/ }).getByRole('cell'),
+  ).toHaveText(['—', /200,000/, '—'])
+  await expect(page.getByText(/counteroffer costs/)).toHaveCount(0)
+})
+
 test('opens the renewal in the Tzu workspace and keeps navigation local', async ({ page }) => {
   await page.goto('/demo.html')
   await expect(page.getByRole('heading', { name: 'Support renewal' })).toBeVisible()

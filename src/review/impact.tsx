@@ -179,6 +179,7 @@ export function Comparison({
 }
 export function Impact({
   forecast,
+  testStaffing,
   snapshot,
   runs,
   costs,
@@ -195,6 +196,7 @@ export function Impact({
   snapshot: Snapshot
   costs: CostPlan
   forecast?: ReactNode
+  testStaffing?: () => void
   insight?: ReactNode
   manual?: boolean
   lead: { title: string; detail: string }
@@ -237,7 +239,7 @@ export function Impact({
       {manual && <small className="scenario-note">Deadlines entered manually</small>}
       {forecast}
       <div className="actions impact-actions">
-        <Budget plan={costs} update={update} />
+        <Budget plan={costs} update={update} testStaffing={testStaffing} />
         <button
           type="button"
           className="tc-primary"

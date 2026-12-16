@@ -17,6 +17,7 @@ export type Inputs = {
   document: Findings
   jira?: JiraStaffing
   forecast?: Forecast
+  forecasting?: boolean
   savedOffer?: Terms
 }
 export type Team = { title: string; staff: Partial<Staffing> & Pick<Staffing, 'hours'> }
@@ -44,10 +45,11 @@ export function estimates(
   peers: Team[],
   team?: string,
 ): Basis {
+  const current = runs.find((r) => r.terms.label === 'Current')?.terms
+  const baseline = current?.staffing
   const saved =
     runs.find((r) => r.terms.label === 'Proposal')?.terms.staffing ??
-    runs.find((r) => r.terms.staffing && (!fixed || r.terms.label !== 'Current'))?.terms.staffing
-  const baseline = fixed ? runs.find((r) => r.terms.label === 'Current')?.terms.staffing : undefined
+    runs.find((r) => r.terms.staffing && r.terms.label !== 'Current')?.terms.staffing
   const found = collectFigures()
   const sources: Basis['sources'] = {}
   found.merge(inputs.document)
@@ -57,7 +59,7 @@ export function estimates(
     saved?.pool ??
     imported.values.pool ??
     (imported.conflicts.includes('pool') ? undefined : baseline?.pool)
-  const pool = team === undefined ? initial : team.trim()
+  const pool = team === undefined ? initial : team.trim() || undefined
   const switched = !!initial && teamKey(pool) !== teamKey(initial)
   const combined = collectFigures()
   if (
@@ -71,12 +73,11 @@ export function estimates(
       sources[key] = inputs.jira?.values[key] !== undefined ? 'Jira' : 'Contract'
     }
   }
-  if (
-    baseline &&
+  const sameTeam =
     !switched &&
-    teamKey(baseline.pool) === teamKey(pool) &&
+    teamKey(baseline ? baseline.pool : imported.values.pool) === teamKey(pool) &&
     !imported.conflicts.includes('pool')
-  ) {
+  if (baseline && sameTeam) {
     for (const key of [...reusable, 'pool'] as const) {
       combined.add(key, baseline[key])
       if (baseline[key] !== undefined) sources[key] ??= 'Saved review'
@@ -107,7 +108,7 @@ export function estimates(
     const key = hoursKey(terms.label)
     if (key === 'current' && fixed) continue
     applicable.add(key)
-    if (terms.staffing && !switched) {
+    if (terms.staffing && !switched && (key !== 'current' || !terms.staffing.pool || sameTeam)) {
       values[key] = terms.staffing.hours
       sources[key] = 'Saved review'
     } else if (
@@ -123,6 +124,23 @@ export function estimates(
       if (choice) {
         values[key] = choice.hours
         sources[key] = 'Forecast'
+      }
+    }
+    // A different deadline can change the shift requirement even for the same team.
+    if (
+      key !== 'current' &&
+      current &&
+      sameTeam &&
+      !forecast &&
+      !inputs.forecasting &&
+      values[key] === undefined &&
+      !result.conflicts.includes(key) &&
+      sameTerms(current, terms)
+    ) {
+      const hours = baseline?.hours ?? (!fixed ? values.current : undefined)
+      if (hours !== undefined) {
+        values[key] = hours
+        sources[key] = baseline ? 'Saved review' : sources.current
       }
     }
   }
@@ -172,11 +190,14 @@ export function costPlan(
     if (locked || hours === undefined || (fixed && terms.label === 'Current')) return undefined
     return availableHours({ pool, capacity, hours }, peers)
   })
-  const pending =
-    !locked && runs.some((r) => !r.terms.staffing && !(fixed && r.terms.label === 'Current'))
+  const pending = projected.some((r, index) => r !== runs[index])
+  const missingTeam = basis.values.capacity !== undefined && !basis.values.pool
   const complete =
-    !(pending && basis.values.capacity !== undefined && !basis.values.pool) &&
+    !(pending && missingTeam) &&
     projected.every((r) => r.terms.staffing || (fixed && r.terms.label === 'Current'))
+  const hasEstimate =
+    !missingTeam &&
+    projected.some((r) => r.terms.staffing && !(fixed && r.terms.label === 'Current'))
   return {
     teamIssue: '',
     runs,
@@ -190,6 +211,7 @@ export function costPlan(
     basis,
     pending,
     complete,
+    hasEstimate,
     hasOffer: runs.length === all.length,
   }
 }

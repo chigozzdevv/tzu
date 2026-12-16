@@ -38,7 +38,7 @@ Resolution-only reviews skip comment collection. Switching to a first reply in e
 
 ## Payroll and shifts
 
-Use **Impact** to estimate extra coverage. Tzu fills in supported figures and asks for the missing amounts. A monthly staffing base is optional. Without it, the comparison shows the cost of extra coverage alone.
+In **Impact**, Tzu uses saved staffing figures and the shift forecast to price each option it can. **Test staffing** estimates hours when there is enough history. Use **Enter planned hours** for a manual estimate. A dash means the cost is unknown. Monthly payroll is optional and should exclude extra hours. Enter the team’s available extra hours before commitments so Tzu can subtract hours reserved for other contracts once.
 
 An optional company-run command reads payroll and workforce systems directly. Only signed monthly totals go to the chosen Tzu review. Confluence supplies contract wording. See [setup and scope](docs/engineering.md#payroll-and-shifts).
 

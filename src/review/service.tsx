@@ -158,6 +158,7 @@ export function Service({
               : { values: {}, conflicts: [] },
           jira: !locked && !manual ? session.staffing : undefined,
           forecast: forecast.result,
+          forecasting: forecast.pending,
           savedOffer: scenariosFor(session.analysis.scenarios).offer,
         },
         canEdit ? poolMembers(items, review) : [],
@@ -175,6 +176,7 @@ export function Service({
       source,
       canEdit,
       forecast.result,
+      forecast.pending,
       client.local,
       snapshot.zone,
     ],
@@ -468,6 +470,9 @@ export function Service({
       {tab === 'Impact' && (
         <Impact
           forecast={panel}
+          testStaffing={
+            forecast.canTest && !forecast.editing ? () => forecast.edit(true) : undefined
+          }
           snapshot={snapshot}
           runs={runs}
           lead={lead}

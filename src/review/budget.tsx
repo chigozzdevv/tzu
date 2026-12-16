@@ -24,7 +24,15 @@ export function costCell(staff?: Staffing, base?: Staffing, first = false) {
     </>
   )
 }
-export function Budget({ plan, update }: { plan: CostPlan; update: (terms: Terms[]) => void }) {
+export function Budget({
+  plan,
+  update,
+  testStaffing,
+}: {
+  plan: CostPlan
+  update: (terms: Terms[]) => void
+  testStaffing?: () => void
+}) {
   const { projected: runs, capacities, hasOffer, locked, basis, pending, complete } = plan
   const capacity = capacities[runs.findIndex((r) => r.terms.label === 'Proposal')]
   const [edit, set] = useState(false)
@@ -33,7 +41,7 @@ export function Budget({ plan, update }: { plan: CostPlan; update: (terms: Terms
     offer = runs.at(-1)?.terms.staffing
   const gap = hasOffer ? costGap(offer, proposal) : null
   const origins = [...new Set(Object.values(basis.sources))]
-  const breakdown = complete || locked
+  const breakdown = complete || locked || plan.hasEstimate
   const baseKnown = runs.some((r) => r.terms.staffing?.base !== undefined)
   function apply(data: Terms[]) {
     const next = data.at(-1)
@@ -160,7 +168,13 @@ export function Budget({ plan, update }: { plan: CostPlan; update: (terms: Terms
       {edit && !locked && (
         <Dialog title="Monthly cost estimate" close={() => set(false)}>
           <div className="budget">
-            <CostForm plan={plan} edit={breakdown} apply={apply} cancel={() => set(false)} />
+            <CostForm
+              plan={plan}
+              edit={breakdown}
+              apply={apply}
+              cancel={() => set(false)}
+              testStaffing={testStaffing}
+            />
           </div>
         </Dialog>
       )}

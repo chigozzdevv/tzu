@@ -208,8 +208,8 @@ test('use supplied staffing costs and flag teams already committed elsewhere', a
     'Support',
   )
   await page.getByLabel('Team', { exact: true }).fill('Support')
-  await page.getByLabel('Extra hours before commitments').fill('60')
-  await page.getByLabel('Base monthly staffing cost').fill('10000')
+  await page.getByLabel('Monthly extra hours available').fill('60')
+  await page.getByLabel('Monthly payroll excluding extra hours').fill('10000')
   await page.getByLabel('Cost per extra hour').fill('40')
   await hours.getByLabel('Counteroffer').fill('10')
   await button(page, 'Apply estimate').click()

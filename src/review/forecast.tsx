@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { availableHours } from '@/engine/options'
 import { type Forecast, recommended } from '@/forecast/simulate'
 import type { CostPlan } from '@/review/estimates'
@@ -139,7 +139,11 @@ export function ForecastPanel({
   collect?: () => void
 }) {
   const { input, result, pending, problem, plan } = state
-  const [edit, show] = useState(false)
+  const { editing: edit, edit: show } = state
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (edit) panel.current?.scrollIntoView({ block: 'start' })
+  }, [edit])
   if (!input) return null
   if ('problem' in input) {
     const message = input.problem.replace(/20\d\d-\d\d/g, period)
@@ -158,7 +162,7 @@ export function ForecastPanel({
   }
   const { month, requests, error, tests, window } = input.demand
   return (
-    <section className="forecast" aria-label="Workload forecast">
+    <section ref={panel} className="forecast" aria-label="Workload forecast">
       <div className="tc-row">
         <div>
           <h3>{period(month)} forecast</h3>
