@@ -13,7 +13,7 @@ function server(workspace: string, port: number) {
 }
 const workspace = server('src/web', port)
 const site = server('site', port === 65535 ? port - 1 : port + 1)
-const sandbox = '**/sandbox.spec.ts'
+const sandbox = '**/{marketplace,sandbox}.spec.ts'
 export default defineConfig({
   testDir: './tests/browser',
   testMatch: '**/*.spec.ts',

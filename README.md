@@ -114,6 +114,8 @@ Use whole minutes for deadlines. A comparison changes one covered service on the
 
 ## Forge CLI
 
+Use the root manifest for the free shared installation. The [Marketplace build](docs/marketplace.md#release-procedure) has its own registration and server-side licensing checks. Do not submit the shared app ID to Marketplace.
+
 Set `ATLASSIAN_FORGE` to the Atlassian CLI executable to avoid conflicts with Foundry. After building, run `"$ATLASSIAN_FORGE" lint` and `"$ATLASSIAN_FORGE" deploy --environment development` from the repository root.
 
 Keep credentials, customer records and local installation data outside Git.
