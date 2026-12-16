@@ -31,10 +31,10 @@ function Connections() {
           key={String(outgoing)}
           transform={outgoing ? 'translate(1000 0) scale(-1 1)' : undefined}
         >
-          {paths.map((d) => (
+          {paths.map((d, i) => (
             <g key={d}>
               <path d={d} />
-              <path className="signal" d={d} pathLength="1" />
+              {i === (outgoing ? 2 : 0) && <path className="signal" d={d} pathLength="1" />}
             </g>
           ))}
         </g>

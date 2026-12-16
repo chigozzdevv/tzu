@@ -1,12 +1,12 @@
 import { rovoIcon } from '@atlaskit/logo/raw-icons'
-import { ArrowRight, ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import { type KeyboardEvent, useState } from 'react'
 import tzuIcon from '@/brand/tzu-icon.svg?no-inline'
 import { replies } from '@/site/rovo-replies'
 import '@/site/rovo.css'
 
 export function Rovo() {
-  const [active, select] = useState('Impact')
+  const [active, select] = useState('Counteroffer')
 
   function navigate(event: KeyboardEvent, index: number) {
     const count = replies.length
@@ -32,7 +32,7 @@ export function Rovo() {
             TM
           </sup>
         </h2>
-        <p className="rovo-lead">Explore a saved contract review in chat.</p>
+        <p className="rovo-lead">Explore example conversations about the same renewal.</p>
         <div
           className="rovo-actions"
           role="tablist"
@@ -53,7 +53,6 @@ export function Rovo() {
             >
               <Icon aria-hidden />
               {label}
-              <ArrowRight aria-hidden />
             </button>
           ))}
         </div>

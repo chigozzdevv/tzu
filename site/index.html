@@ -45,7 +45,7 @@
 <a class="skip-link" href="#top">Skip to content</a>
 <a class="nav__logo" href="#top"><img src="/brand/tzu.svg" width="44" height="22" alt="Tzu"></a>
 <nav class="nav__links" aria-label="Main">
- <div class="nav__item"><a class="nav__link" href="#features">Features</a></div>
+ <div class="nav__item"><a class="nav__link" href="#features">Product tour</a></div>
  <div class="nav__item"><a class="nav__link" href="#how-it-works">How it works</a></div>
  <div class="nav__item"><a class="nav__link" href="#rovo"><span>Rovo<sup class="tm" aria-hidden="true">TM</sup> tools</span></a></div>
  <div class="nav__item"><a class="nav__link" href="/demo.html">Sandbox</a></div>
@@ -67,19 +67,19 @@
     <p class="pledge__title">Example support contract</p>
     <p class="pledge__state">Draft for review</p>
     <span class="pledge__line" aria-hidden="true"></span><span class="pledge__line" aria-hidden="true"></span>
-    <p class="pledge__clause">We will reply to support requests within <mark>2 hours</mark>, 95% of the time.</p>
+    <p class="pledge__clause">We will reply to at least 95% of support requests within <mark>2 hours</mark>.</p>
    </div>
    <figcaption class="pledge__note">
     <img class="pledge__logo" src="/brand/tzu.svg" alt="Tzu" width="40" height="20">
-    <strong class="pledge__verdict">The team would have missed the target.</strong>
-    <span class="pledge__why">The team replied within 2 hours on 76 of 100 Jira requests. It needed 95.</span>
-    <span class="pledge__fix"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="var(--accent)"/><path d="m5.8 10.4 2.9 2.9 5.5-6" fill="none" stroke="var(--accent-ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Ask for 4 hours instead.</strong> That gets you to 95.</span></span>
+    <strong class="pledge__verdict">76 of 100 on time <span class="pledge__target">95 needed</span></strong>
+    <span class="pledge__why">Under the two-hour rule, 24 Jira requests would have been late.</span>
+    <span class="pledge__fix"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="var(--accent)"/><path d="m5.8 10.4 2.9 2.9 5.5-6" fill="none" stroke="var(--accent-ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Offer <strong>3 hours for Core</strong> and <strong>4 for Integrations</strong>. That puts 95 of 100 replies on time.</span></span>
    </figcaption>
   </figure>
  </div></div>
 </section>
 <section class="section" id="features" aria-labelledby="features-h">
- <div class="wrap tour-pin" id="tour"></div>
+ <div class="wrap" id="tour"></div>
 </section>
 <section class="section" id="how-it-works" aria-labelledby="process-h">
  <div class="wrap">
@@ -87,16 +87,16 @@
   <div id="flow"></div>
   <ol class="process" aria-label="How Tzu simulates and monitors contract terms">
    <li>
-    <h3>Find the terms</h3>
-    <p>Tzu finds deadlines, targets and exceptions in your contract.</p>
+    <h3>Bring in your contract</h3>
+    <p>Upload a file, paste a clause or select a Confluence page.</p>
    </li>
    <li>
-    <h3>Check Jira requests</h3>
-    <p>See which Jira requests the deadline would cover.</p>
+    <h3>Test the terms</h3>
+    <p>Tzu checks the proposed terms against past Jira requests.</p>
    </li>
    <li>
-    <h3>Test the deadline</h3>
-    <p>Tzu tests proposed terms and tracks active commitments.</p>
+    <h3>Monitor active contracts</h3>
+    <p>Compare offers, then turn on alerts for the terms you accept.</p>
    </li>
   </ol>
  </div>
@@ -108,8 +108,6 @@
  <div class="wrap"><div class="grid">
   <div class="span-5 faq-intro">
    <h2 id="faq-h">Frequently asked questions</h2>
-   <p>Explore a contract renewal without signing in to Atlassian.</p>
-   <a class="link" href="/demo.html">Open the sandbox</a>
   </div>
   <div class="span-6 start-7 faq-list">
    <details name="faq">
@@ -143,14 +141,14 @@
 <footer class="footer closing" id="contact" aria-labelledby="close-h">
  <div class="closing__cta close--type">
   <h2 id="close-h">What can your team promise?</h2>
-  <p class="t-lead">See which reply deadlines meet the 95% target across 100 Jira requests.</p>
-  <a class="btn btn--primary" href="/demo.html?view=Counteroffer">Test a counteroffer<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+  <p class="t-lead">Test your next contract against your team’s Jira history.</p>
+  <a class="btn btn--primary" href="/setup/" data-install>Install Tzu<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
  </div>
  <div class="closing__links"><div class="wrap grid">
- <div class="span-6 stack-4"><a class="nav__logo" href="#top"><img loading="lazy" src="/brand/tzu.svg" width="44" height="22" alt="Tzu"></a><p class="footer__lede">Compare first reply terms against your service history.</p></div>
- <div class="span-2 footer__col"><h3>Product</h3><ul><li><a href="#features">Features</a></li><li><a href="#how-it-works">How it works</a></li><li><a href="#rovo">Rovo tools</a></li></ul></div>
- <div class="span-2 footer__col"><h3>Review</h3><ul><li><a href="#features" data-counteroffer>Counteroffer tour</a></li><li><a href="/demo.html">Sandbox</a></li></ul></div>
- <div class="span-2 footer__col"><h3>Help</h3><ul><li><a href="#faq">FAQ</a></li><li><a href="/setup/" data-install>Install Tzu</a></li><li><a href="/setup/#mcp">Atlassian MCP</a></li><li><a href="/setup/#support">Support</a></li><li><a href="/privacy/">Privacy</a></li></ul></div>
+ <div class="span-6 stack-4"><a class="nav__logo" href="#top"><img loading="lazy" src="/brand/tzu.svg" width="44" height="22" alt="Tzu"></a><p class="footer__lede">Test contract terms before you sign and track them afterwards.</p></div>
+ <div class="span-2 footer__col"><h3>Product</h3><ul><li><a href="#features">Product tour</a></li><li><a href="#how-it-works">How it works</a></li><li><a href="/demo.html">Sandbox</a></li></ul></div>
+ <div class="span-2 footer__col"><h3>Resources</h3><ul><li><a href="/setup/">Setup guide</a></li><li><a href="#rovo">Rovo tools</a></li><li><a href="/setup/#mcp">Atlassian MCP</a></li></ul></div>
+ <div class="span-2 footer__col"><h3>Help</h3><ul><li><a href="#faq">FAQ</a></li><li><a href="/setup/#support">Support</a></li><li><a href="/privacy/">Privacy</a></li></ul></div>
  </div><div class="wrap footer__legal"><span>© 2026 Tzu</span><span>Tzu is published by Muwa. Jira, Confluence and Rovo are Atlassian trademarks.</span></div></div>
 </footer>
 <script type="module" src="/assets/system.js"></script>

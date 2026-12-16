@@ -7,7 +7,7 @@ import { makePdf } from '@/reports/pdf'
 import { localClient } from '@/samples/local'
 import { counter, draft, sample, terms } from '@/samples/renewal'
 import { stats } from '@/site/renewal-stats'
-import { baseline, proposal, renewal, support } from '@/site/support'
+import { baseline, proposal, renewal, support, trial } from '@/site/support'
 import { actionsFor, collectResult, saveRun } from '@/ui/client'
 
 afterEach(() => {
@@ -36,14 +36,23 @@ describe('landing page support renewal', () => {
       const run = replay(support, terms('First reply', minutes, minutes))
       expect(run.monthly[0]).toMatchObject({ met, covered: 100, missed: 100 - met })
     }
-    expect(page).toContain('within 2 hours on 76 of 100 Jira requests')
-    expect(page).toContain('Ask for 4 hours instead.</strong> That gets you to 95.')
+    expect(page).toContain('76 of 100 on time')
+    expect(page).toContain('95 needed')
+    expect(page).toContain('24 Jira requests would have been late')
+    expect(page).toContain('3 hours for Core</strong> and <strong>4 for Integrations')
+    expect(page).toContain('95 of 100 replies on time')
+    expect(counter.limits).toEqual([
+      { service: 'Core', minutes: 180 },
+      { service: 'Integrations', minutes: 240 },
+    ])
+    expect(replay(support, counter).monthly[0]).toMatchObject({ met: 95, covered: 100 })
     expect(proposal.monthly[0]?.met).toBe(76)
     expect(replay(sample, draft).monthly[0]).toMatchObject({ met: 88, covered: 90 })
   })
 
   it('tests a longer Core deadline separately from the full counteroffer', () => {
     const core = replay(support, changeLimit(proposal.terms, 'Core', 180))
+    expect(trial.limits).toEqual(core.terms.limits)
     expect(core.terms.limits).toEqual([
       { service: 'Core', minutes: 180 },
       { service: 'Integrations', minutes: 120 },

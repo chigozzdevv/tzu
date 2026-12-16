@@ -13,6 +13,7 @@ function Comparison({ alternative }: { alternative: typeof trial }) {
           <dd>
             <span aria-hidden>
               <span style={{ width: rate }} />
+              <i style={{ left: target }} />
             </span>
             {rate}
           </dd>
@@ -26,7 +27,7 @@ export const replies = [
   {
     view: 'Contract',
     icon: FileText,
-    label: 'Read the contract',
+    label: 'Read contract',
     question: 'What does the renewal require?',
     answer: (
       <>
@@ -51,7 +52,7 @@ export const replies = [
   {
     view: 'Evidence',
     icon: ListChecks,
-    label: 'Check the evidence',
+    label: 'Inspect evidence',
     question: 'Which requests did we check?',
     answer: (
       <>
@@ -74,9 +75,9 @@ export const replies = [
     link: 'View evidence',
   },
   {
-    view: 'Impact',
+    view: 'Trial',
     icon: Clock3,
-    label: 'Test a deadline',
+    label: 'Compare service terms',
     question: 'What if Core had 3 hours?',
     answer: (
       <>
@@ -90,7 +91,7 @@ export const replies = [
         <Comparison alternative={trial} />
       </>
     ),
-    link: 'View proposal',
+    link: 'Try these terms',
   },
   {
     view: 'Counteroffer',
@@ -101,7 +102,7 @@ export const replies = [
       <>
         <p>
           Offer <strong>3 hours for Core</strong> and <strong>4 hours for Integrations</strong>.
-          That would have met the {target} target across both services.
+          That shortens Core’s deadline by an hour and would have met the {target} target.
         </p>
         <Comparison alternative={offer} />
       </>
@@ -111,7 +112,7 @@ export const replies = [
   {
     view: 'Report',
     icon: FileLock2,
-    label: 'Draft a private report',
+    label: 'Create private report',
     question: 'Draft a negotiation brief.',
     answer: (
       <>

@@ -1,8 +1,7 @@
-import { changeLimit } from '@/engine/optimize'
 import { replay } from '@/engine/replay'
 import type { Run } from '@/engine/types'
 import { counter } from '@/samples/renewal'
-import { proposal, support } from '@/site/support'
+import { proposal, support, trial } from '@/site/support'
 import { clockName, goal, periodRange } from '@/ui/format'
 
 function summarize({ terms, monthly }: Run) {
@@ -18,7 +17,6 @@ function summarize({ terms, monthly }: Run) {
   }
 }
 
-const trial = changeLimit(proposal.terms, 'Core', 180)
 export const stats = {
   period: periodRange(support.from, support.through),
   target: goal(proposal.terms.target),

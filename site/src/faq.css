@@ -1,6 +1,5 @@
 #top > #faq {
   --question-height: clamp(68px, 8.5svh, 84px);
-  padding-block: calc(var(--nav) + 32px) 40px;
 }
 #faq .grid {
   align-items: start;
@@ -11,24 +10,8 @@
   padding-top: calc((var(--question-height) - 1lh) / 2);
   text-wrap: wrap;
 }
-.faq-intro p {
-  max-width: 33ch;
-  margin-top: 20px;
-  font-size: clamp(16px, 1.35vw, 20px);
-  color: var(--muted);
-  text-wrap: balance;
-}
-.faq-intro .link {
-  --m-rest: transparent;
-  margin-top: 20px;
-  color: var(--accent);
-  font-weight: 550;
-}
 #install {
   scroll-margin-top: calc(var(--nav) + var(--question-height) + 20px);
-}
-.faq-list {
-  min-height: calc(6 * var(--question-height) + 128px);
 }
 .faq-list details + details {
   border-top: 1px solid var(--line);
@@ -105,23 +88,15 @@
 @media (max-width: 1023px) {
   #top > #faq {
     --question-height: 64px;
-    padding-block: calc(var(--nav) + 32px) 24px;
   }
   #faq .grid {
     width: min(100%, 600px);
     margin-inline: auto;
     row-gap: 16px;
   }
-  .faq-intro h2,
-  .faq-intro p {
+  .faq-intro h2 {
     max-width: none;
     padding-top: 0;
-  }
-  .faq-intro p {
-    margin-top: 12px;
-  }
-  .faq-intro .link {
-    margin-top: 12px;
   }
 }
 @media (max-width: 639px) {

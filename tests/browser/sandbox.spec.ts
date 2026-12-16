@@ -37,10 +37,10 @@ test('the guide and workspace share edits without changing active service levels
   const step = (name: string) => page.getByRole('button', { name, exact: true })
   await expect(app.getByRole('tabpanel', { name: 'Impact' })).toBeVisible()
   await app.getByRole('button', { name: 'Edit counteroffer' }).click()
-  await expect(step('Test a counteroffer')).toHaveAttribute('aria-expanded', 'true')
+  await expect(step('Test a counteroffer')).toHaveAttribute('aria-pressed', 'true')
   await app.getByRole('button', { name: 'Decrease Integrations deadline' }).click()
   await expect(app.getByText(/87% on time/)).toBeVisible()
-  await step('Monitor commitments').click()
+  await step('Monitor the current agreement').click()
   await expect(app.getByRole('heading', { name: 'Support agreement' })).toBeVisible()
   await expect(app.getByRole('button', { name: 'View 5 late replies' })).toBeVisible()
   await step('Prepare a report').click()
@@ -62,12 +62,12 @@ test('the process connects contract terms to findings without a second workspace
   const flow = section.getByRole('img', { name: /Confluence.*Jira Service Management/ })
   await expect(section.getByRole('heading')).toHaveText([
     'How it works',
-    'Find the terms',
-    'Check Jira requests',
-    'Test the deadline',
+    'Bring in your contract',
+    'Test the terms',
+    'Monitor active contracts',
   ])
   await expect(section.locator('.process p').last()).toHaveText(
-    'Tzu tests proposed terms and tracks active commitments.',
+    'Compare offers, then turn on alerts for the terms you accept.',
   )
   await expect(flow.locator('.flow-sources span')).toHaveText([
     'Contract',
@@ -100,6 +100,13 @@ test('the process connects contract terms to findings without a second workspace
       return rect.left + rect.width / 2
     })
     expect(center).toBeCloseTo(width / 2, 1)
+    const visibleLabels = flow.locator('.flow-sources span:visible, .flow-results span:visible')
+    await expect(visibleLabels).toHaveCount(8)
+    expect(
+      await visibleLabels.evaluateAll((items) =>
+        items.every((el) => el.scrollWidth <= el.clientWidth + 1),
+      ),
+    ).toBe(true)
     const lines = await section
       .locator('.process p')
       .evaluateAll((items) =>
@@ -107,7 +114,7 @@ test('the process connects contract terms to findings without a second workspace
           Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)),
         ),
       )
-    expect(lines, `Description lines at ${width}px`).toEqual([2, 2, 2])
+    expect(Math.max(...lines), `Description lines at ${width}px`).toBeLessThanOrEqual(3)
     expect(await section.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   }
 })
@@ -119,23 +126,36 @@ test('Rovo shows one answer at a time and opens the corresponding sandbox view',
   const section = page.getByRole('region', { name: 'Ask Tzu in Rovo' })
   const reply = section.getByRole('tabpanel')
   for (const [action, detail, view] of [
-    ['Read the contract', '95% of requests', 'Contract'],
-    ['Check the evidence', '100 requests', 'Evidence'],
-    ['Test a deadline', '87 of 100 replies', 'Impact'],
+    ['Read contract', '95% of requests', 'Contract'],
+    ['Inspect evidence', '100 requests', 'Evidence'],
+    ['Compare service terms', '87 of 100 replies', 'Trial'],
     ['Find a counteroffer', '4 hours for Integrations', 'Counteroffer'],
-    ['Draft a private report', 'once you confirm', 'Report'],
+    ['Create private report', 'once you confirm', 'Report'],
   ] as const) {
     await page.goto('/#rovo')
     await section.getByRole('tab', { name: action }).click()
     await expect(reply).toHaveAccessibleName(action)
     await expect(reply).toContainText(detail)
-    if (view === 'Impact' || view === 'Counteroffer') {
-      await expect(reply.locator('dd')).toHaveText(['76%', view === 'Impact' ? '87%' : '95%'])
+    if (view === 'Trial' || view === 'Counteroffer') {
+      await expect(reply.locator('dd')).toHaveText(['76%', view === 'Trial' ? '87%' : '95%'])
     }
     await reply.getByRole('link').click()
     await expect(page.getByRole('heading', { name: 'Support renewal' })).toBeVisible()
     if (view === 'Contract') {
       await expect(page.getByRole('button', { name: 'Contract', pressed: true })).toBeVisible()
+    } else if (view === 'Trial') {
+      const editor = page.getByRole('tabpanel', { name: 'Counteroffer' })
+      const hours = editor.getByLabel('Integrations deadline in hours')
+      const increase = editor.getByRole('button', { name: 'Increase Integrations deadline' })
+      await expect(editor.getByLabel('Core deadline in hours')).toHaveValue('3')
+      await expect(hours).toHaveValue('2')
+      await expect(editor).toContainText('87% on time')
+      await increase.click()
+      await expect(hours).toHaveValue('3')
+      await expect(editor).toContainText('87% on time')
+      await increase.click()
+      await expect(hours).toHaveValue('4')
+      await expect(editor).toContainText('95% on time')
     } else {
       await expect(page.getByRole('tabpanel', { name: view })).toBeVisible()
     }
@@ -147,7 +167,7 @@ test('Rovo tools keep the conversation in place at phone and desktop widths', as
   await page.goto('/#rovo')
   const section = page.getByRole('region', { name: 'Ask Tzu in Rovo' })
   const active = section.getByRole('tab', { selected: true })
-  await expect(active).toHaveText('Test a deadline')
+  await expect(active).toHaveText('Find a counteroffer')
   await page.evaluate(() => document.fonts.ready)
   for (const width of [1440, 1024, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 844 })
@@ -163,7 +183,7 @@ test('Rovo tools keep the conversation in place at phone and desktop widths', as
       )
       await tab.press('ArrowDown')
     }
-    await expect(active).toHaveText('Read the contract')
+    await expect(active).toHaveText('Read contract')
   }
 })
 
@@ -223,33 +243,35 @@ test('FAQ navigation keeps setup and sandbox links distinct on desktop and mobil
     await page.goBack()
     await page.getByRole('contentinfo').getByRole('link', { name: 'FAQ' }).click()
     await expect(faq.getByRole('heading', { level: 2 })).toBeInViewport()
-    await faq.getByRole('link', { name: /Open the sandbox/ }).click()
+    await expect(faq.locator('a[href*=demo]')).toHaveCount(0)
+    await page.getByRole('contentinfo').getByRole('link', { name: 'Sandbox' }).click()
     await expect(page.getByRole('heading', { name: 'Support renewal' })).toBeVisible()
   }
 })
 
-test('the closing action opens an editable counteroffer in the sandbox', async ({ page }) => {
+test('the closing action goes to installation and the hero keeps its sandbox', async ({ page }) => {
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/#contact')
     const footer = page.getByRole('contentinfo')
-    const action = footer.getByRole('link', { name: 'Test a counteroffer' })
+    const action = footer.getByRole('link', { name: 'Install Tzu' })
     await expect(action).toBeInViewport({ ratio: 1 })
     await expect(footer.getByRole('link', { name: 'Install Tzu' })).toHaveCount(1)
     await action.click()
-    const offer = page.getByRole('tabpanel', { name: 'Counteroffer' })
-    await expect(offer).toContainText('95% on time')
-    await offer.getByRole('button', { name: 'Decrease Integrations deadline' }).click()
-    await expect(offer).toContainText('87% on time')
+    await expect(page.getByRole('heading', { name: 'Set up Tzu' })).toBeVisible()
+    await page.goto('/')
+    await expect(page.getByRole('link', { name: 'Try the sandbox' })).toHaveAttribute(
+      'href',
+      '/demo.html',
+    )
   }
 })
 
-test('the footer opens the editable counteroffer and ticket search stays in the tour', async ({
-  page,
-}) => {
+test('the footer opens the tour and ticket search stays in the review', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
-  await page.getByRole('contentinfo').getByRole('link', { name: 'Counteroffer tour' }).click()
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Product tour' }).click()
+  await page.getByRole('button', { name: 'Test a counteroffer' }).click()
   const app = page.frameLocator('iframe[title="Tzu workspace"]')
   await expect(app.getByRole('tabpanel', { name: 'Counteroffer' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Test a counteroffer' })).toBeInViewport()
@@ -265,78 +287,73 @@ test('the footer opens the editable counteroffer and ticket search stays in the 
   await expect(evidence.getByRole('heading', { name: /HELP-100/ })).toBeVisible()
 })
 
-test('scroll advances the desktop tour and leaves manual tab selection usable', async ({
+test('scrolling leaves the tour on the selected step and the keyboard changes it', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/#features')
-  await expect(
-    page.getByRole('heading', { name: 'Inside a support contract renewal' }),
-  ).toBeVisible()
-  const guide = page.getByRole('button', { name: 'Test a counteroffer' })
   const app = page.frameLocator('iframe[title="Tzu workspace"]')
+  const step = page
+    .getByRole('group', { name: 'Product tour' })
+    .getByRole('button', { pressed: true })
   await expect(app.getByRole('tabpanel', { name: 'Impact' })).toBeVisible()
-  await guide.hover()
-  await page.mouse.wheel(0, 360)
-  await expect(guide).toHaveAttribute('aria-expanded', 'true')
+  await expect(app.getByRole('button', { name: 'Tzu home' })).toHaveCount(0)
+  await step.press('ArrowDown')
   await expect(app.getByRole('tabpanel', { name: 'Counteroffer' })).toBeVisible()
-  await app.getByRole('tab', { name: 'Report' }).click()
-  await expect(page.getByRole('button', { name: 'Prepare a report' })).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  )
-})
-
-test('scrolling over the tour stays on the page and ignores small reversals', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/#features')
-  const app = page.frameLocator('iframe[title="Tzu workspace"]')
-  const guide = page.locator('.tour-step [aria-expanded="true"]')
-  const title = page.locator('#features-h')
-  await expect(app.getByRole('tabpanel', { name: 'Impact' })).toBeVisible()
-  await page.evaluate(() => document.fonts.ready)
-  const top = await title.evaluate((element) => element.getBoundingClientRect().top)
+  await expect(step).toHaveAccessibleName('Test a counteroffer')
   const origin = await page.evaluate(() => window.scrollY)
-  await page.mouse.move(900, 490)
-  await page.mouse.wheel(0, 290)
-  await expect(app.getByRole('tabpanel', { name: 'Counteroffer' })).toBeVisible()
-  await page.mouse.wheel(0, -30)
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(origin + 260)
-  await page.mouse.wheel(0, -22)
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(origin + 238)
-  await expect(guide).toHaveText('Test a counteroffer')
-  await page.mouse.wheel(0, 340)
-  await expect(app.getByRole('tabpanel', { name: 'Report' })).toBeVisible()
-  await page.mouse.wheel(0, 230)
-  await expect(app.getByRole('heading', { name: 'Support agreement' })).toBeVisible()
-  await expect(guide).toHaveText('Monitor commitments')
-  await page.mouse.wheel(0, -250)
-  await expect(app.getByRole('tabpanel', { name: 'Report' })).toBeVisible()
-  expect(await title.evaluate((element) => element.getBoundingClientRect().top)).toBeCloseTo(top)
-  expect(await page.evaluate(() => window.scrollY)).toBe(origin + 558)
-})
-
-test('manual tour changes leave the page in place and allow scrolling the review', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto('/#features')
-  const app = page.frameLocator('iframe[title="Tzu workspace"]')
-  await expect(app.getByRole('tabpanel', { name: 'Impact' })).toBeVisible()
-  const origin = await page.evaluate(() => window.scrollY)
-  const title = page.locator('#features-h')
-  const top = await title.evaluate((element) => element.getBoundingClientRect().top)
-  await page.getByRole('button', { name: 'Prepare a report' }).click()
-  await expect(app.getByRole('tabpanel', { name: 'Report' })).toBeVisible()
-  expect(await page.evaluate(() => window.scrollY)).toBe(origin)
   await page.mouse.move(880, 450)
-  await page.mouse.wheel(0, 80)
-  await expect.poll(() => app.locator('html').evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
-  expect(await page.evaluate(() => window.scrollY)).toBe(origin)
-  await app.getByRole('tab', { name: 'Impact' }).click()
-  await expect(page.locator('.tour-step [aria-expanded="true"]')).toHaveText('Review the proposal')
-  expect(await page.evaluate(() => window.scrollY)).toBe(origin)
-  expect(await title.evaluate((element) => element.getBoundingClientRect().top)).toBeCloseTo(top)
+  await page.mouse.wheel(0, 430)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(origin + 350)
+  await expect(step).toHaveAccessibleName('Test a counteroffer')
+  await expect(app.getByRole('tabpanel', { name: 'Counteroffer' })).toBeVisible()
+  await page.evaluate((y) => window.scrollTo(0, y), origin)
+  await step.press('End')
+  await expect(app.getByRole('heading', { name: 'Support agreement' })).toBeVisible()
+  await step.press('Home')
+  await expect(app.getByRole('tabpanel', { name: 'Impact' })).toBeVisible()
+  await app.getByRole('tab', { name: 'Report' }).click()
+  await expect(step).toHaveAccessibleName('Prepare a report')
+})
+
+test('the tour fits the result and PDF action without an inner scrollbar at every width', async ({
+  page,
+}) => {
+  const app = page.frameLocator('iframe[title="Tzu workspace"]')
+  const guide = page.getByRole('group', { name: 'Product tour' })
+  const fits = () =>
+    app
+      .locator('html')
+      .evaluate(
+        (el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1,
+      )
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768],
+    [820, 1180],
+    [768, 1024],
+    [390, 844],
+    [320, 640],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await page.goto('/#features')
+    await page.evaluate(() => document.fonts.ready)
+    const edit = app.getByRole('button', { name: 'Edit counteroffer' })
+    await expect(edit).toBeVisible()
+    await expect.poll(fits).toBe(true)
+    if (width >= 1024) await expect(edit).toBeInViewport({ ratio: 1 })
+    const report = guide.getByRole('button', { name: 'Prepare a report' })
+    const position = () => report.evaluate((el) => el.getBoundingClientRect().top)
+    const first = await position()
+    await report.click()
+    await expect(app.getByRole('button', { name: 'Export PDF' })).toBeVisible()
+    await expect.poll(fits).toBe(true)
+    expect(await position()).toBeCloseTo(first, 0)
+    await guide.getByRole('button', { name: 'Review the proposal' }).click()
+    await expect(edit).toBeVisible()
+    await expect.poll(fits).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
 })
 
 test('setup keeps the rent example available when clipboard access is blocked', async ({

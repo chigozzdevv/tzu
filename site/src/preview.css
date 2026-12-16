@@ -1,19 +1,20 @@
-html[data-follow] {
-  overflow-y: hidden;
+html[data-tour] .tc-app.desk {
+  min-height: 0;
 }
-@media (min-width: 500px) {
-  html[data-tour] .desk .main-bar {
-    margin-bottom: 14px;
-  }
-  html[data-tour] .desk .paper {
-    padding-block: 0;
-  }
-  html[data-tour] .desk .paper .review-note {
-    margin-block: 8px;
-  }
-  html[data-tour] .desk .paper h2 {
-    margin-top: 14px;
-  }
+html[data-tour] .desk .main-bar {
+  display: none;
+}
+html[data-tour] .desk .body {
+  padding-block: clamp(16px, 3.6vw, 32px);
+}
+html[data-tour] .desk .paper {
+  padding-block: 0;
+}
+html[data-tour] .desk .paper .review-note {
+  margin-block: 8px;
+}
+html[data-tour] .desk .paper h2 {
+  margin-top: 14px;
 }
 html[data-tour] .desk .review-note > p,
 html[data-tour] .desk .appear {
@@ -21,11 +22,11 @@ html[data-tour] .desk .appear {
 }
 @media (prefers-reduced-motion: no-preference) {
   html[data-tour] .desk [role="tabpanel"] {
-    animation: preview-in 220ms ease-out;
+    animation: preview-in 160ms ease-out;
   }
   @keyframes preview-in {
     from {
-      opacity: 0.78;
+      opacity: 0.8;
     }
   }
 }

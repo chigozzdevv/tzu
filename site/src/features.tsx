@@ -1,67 +1,80 @@
-import { ChevronDown } from 'lucide-react'
 import type { KeyboardEvent } from 'react'
 import { useTour } from '@/site/use-tour'
 import '@/site/features.css'
 
 const steps = [
-  ['Review the proposal', 'Check the new deadline against past Jira requests before you sign.'],
+  [
+    'Review the proposal',
+    'Proposal',
+    'A two-hour reply deadline would have put just 76 of 100 replies on time. The target is 95.',
+  ],
   [
     'Test a counteroffer',
-    'Adjust the deadline for each service. The results and contract wording update together.',
+    'Offer',
+    'Try 3 hours for Core and 4 for Integrations. See how changing either deadline affects the result.',
   ],
-  ['Prepare a report', 'Export the findings as a PDF for leadership, operations or negotiation.'],
   [
-    'Monitor commitments',
-    'Turn on alerts for active terms. Tzu checks Jira hourly and flags risks in your inbox.',
+    'Prepare a report',
+    'Report',
+    'Compare the terms in a private report and export the findings as a PDF.',
+  ],
+  [
+    'Monitor the current agreement',
+    'Monitor',
+    'The current agreement still allows 4 hours for both services. Check late replies while you negotiate the renewal.',
   ],
 ] as const
 
 export function Features() {
-  const { layout, index, select } = useTour()
+  const { preview, index, select } = useTour()
 
-  function focusStep(next: number) {
+  function navigate(event: KeyboardEvent, position: number) {
+    const count = steps.length
+    const next = {
+      ArrowUp: (position + count - 1) % count,
+      ArrowLeft: (position + count - 1) % count,
+      ArrowDown: (position + 1) % count,
+      ArrowRight: (position + 1) % count,
+      Home: 0,
+      End: count - 1,
+    }[event.key]
+    if (next === undefined) return
+    event.preventDefault()
     select(next)
     document.getElementById('feature-' + next)?.focus({ preventScroll: true })
   }
 
-  function navigate(event: KeyboardEvent, position: number) {
-    const next = new Map([
-      ['ArrowUp', (position + steps.length - 1) % steps.length],
-      ['ArrowDown', (position + 1) % steps.length],
-      ['Home', 0],
-      ['End', steps.length - 1],
-    ]).get(event.key)
-    if (next === undefined) return
-    event.preventDefault()
-    focusStep(next)
-  }
   return (
-    <div ref={layout} className="tour-layout">
+    <div className="tour-layout">
       <div className="tour-guide">
         <h2 id="features-h">Inside a support contract renewal</h2>
-        <div className="tour-steps">
-          {steps.map(([title, detail], i) => (
-            <div key={title} className="tour-step">
-              <button
-                type="button"
-                id={'feature-' + i}
-                aria-expanded={index === i}
-                aria-controls={'detail-' + i + ' review-screen'}
-                onClick={() => select(i)}
-                onKeyDown={(e) => navigate(e, i)}
-              >
-                {title}
-                <ChevronDown size={17} strokeWidth={1.7} aria-hidden />
-              </button>
-              <p id={'detail-' + i} aria-hidden={index !== i}>
-                {detail}
-              </p>
-            </div>
+        <fieldset className="tour-steps" aria-label="Product tour">
+          {steps.map(([title, short], i) => (
+            <button
+              key={title}
+              type="button"
+              id={'feature-' + i}
+              aria-label={title}
+              aria-pressed={index === i}
+              aria-controls="review-screen"
+              onClick={() => select(i)}
+              onKeyDown={(e) => navigate(e, i)}
+            >
+              <span>{title}</span>
+              <span>{short}</span>
+            </button>
+          ))}
+        </fieldset>
+        <div className="tour-description" aria-live="polite">
+          {steps.map(([title, , detail], i) => (
+            <p key={title} aria-hidden={i !== index}>
+              {detail}
+            </p>
           ))}
         </div>
       </div>
       <div className="tour-screen" id="review-screen">
-        <iframe title="Tzu workspace" src="/demo.html?tour" loading="lazy" />
+        <iframe ref={preview} title="Tzu workspace" src="/demo.html?tour" loading="lazy" />
       </div>
     </div>
   )

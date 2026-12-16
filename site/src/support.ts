@@ -24,6 +24,7 @@ export const support: Snapshot = {
 
 export const baseline = replay(support, current)
 export const proposal = replay(support, terms('Proposal', 120, 120))
+export const trial = terms('Counteroffer', 180, 120)
 const missed = proposal.rows.filter((row) => row.status === 'missed')
 const lateIds = new Set(missed.map((row) => row.id))
 const integrations = support.tickets.filter((ticket) => ticket.service === 'Integrations')

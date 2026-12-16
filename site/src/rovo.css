@@ -14,13 +14,15 @@
 .rovo-actions {
   margin-top: 32px;
   max-width: 400px;
+  border-inline-start: 2px solid var(--panel-line);
 }
 .rovo-actions button {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 15px;
   width: 100%;
-  padding: 16px 0;
+  padding: 16px 0 16px 18px;
   border: 0;
   background: transparent;
   font-size: clamp(16px, 1.35vw, 20px);
@@ -37,26 +39,24 @@
   flex: none;
   stroke-width: 1.7;
 }
-.rovo-actions svg:last-child {
-  opacity: 0;
-  transform: translateX(-6px);
-}
 .rovo-actions button:is(:hover, :focus-visible, [aria-selected="true"]) {
   color: var(--accent);
 }
 .rovo-actions button[aria-selected="true"] {
   font-weight: 600;
 }
-.rovo-actions [aria-selected="true"] svg:last-child {
-  opacity: 1;
-  transform: none;
+.rovo-actions button[aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -2px;
+  width: 2px;
+  background: var(--accent);
 }
 .rovo-chat {
   background: var(--surface);
   padding: clamp(24px, 3vw, 44px);
-  border-radius: 20px;
-  border: 1px solid #eadfe7;
-  box-shadow: 0 20px 52px -30px #57214740;
+  border-radius: var(--panel-radius);
+  border: 1px solid var(--panel-line);
   font-size: clamp(16px, 1.2vw, 18px);
   line-height: 1.55;
   letter-spacing: -0.012em;
@@ -131,9 +131,16 @@
   gap: 16px;
 }
 .rovo-comparison dd > span {
+  position: relative;
   flex: 1;
   background: #f0edf0;
   border-radius: 5px;
+}
+.rovo-comparison i {
+  position: absolute;
+  inset-block: -4px;
+  border-left: 2px solid var(--ink);
+  transform: translateX(-1px);
 }
 .rovo-comparison dd span span {
   display: block;
@@ -159,19 +166,14 @@
   text-underline-offset: 4px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .rovo-actions button,
-  .rovo-actions svg {
-    transition:
-      color 160ms,
-      opacity 160ms,
-      transform 160ms var(--ease);
+  .rovo-actions button {
+    transition: color 160ms;
   }
   .rovo-thread [role="tabpanel"][aria-hidden="false"] {
     animation: rovo-enter 200ms var(--ease);
   }
   @keyframes rovo-enter {
     from {
-      transform: translateY(4px);
       opacity: 0;
     }
   }
@@ -196,13 +198,9 @@
   }
 }
 @media (max-width: 639px) {
-  #top > #rovo {
-    padding-block: calc(var(--nav) + 26px) 32px;
-  }
   .rovo-chat {
     padding: 20px 20px 12px;
     font-size: 15px;
-    border-radius: 16px;
   }
   .rovo-thread {
     margin-top: 18px;
@@ -217,5 +215,11 @@
   }
   .rovo-thread a {
     min-height: 44px;
+  }
+  .rovo-comparison dt {
+    width: 7em;
+  }
+  .rovo-comparison dd {
+    gap: 8px;
   }
 }
