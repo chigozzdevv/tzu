@@ -19,6 +19,7 @@ export type Reading = {
   terms: Obligation[]
   customer?: string
   project?: string
+  projectScope?: string
 }
 export type PageReading = {
   reading?: Reading

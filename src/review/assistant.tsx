@@ -23,6 +23,8 @@ export function useReading(client: Client, id: string, enabled: boolean) {
         if (offset === 0) merged.projects = part.projects
         if (part.problem) {
           merged.problem = part.problem
+          // An unread page might supersede a term found earlier.
+          delete merged.reading
           break
         }
         if (part.reading) {
@@ -35,7 +37,10 @@ export function useReading(client: Client, id: string, enabled: boolean) {
         if (!part.next || part.next <= offset) break
         offset = part.next
       }
-      if (merged.reading) merged.reading.terms = reconcile(merged.reading.terms)
+      if (merged.reading) {
+        merged.reading.terms = reconcile(merged.reading.terms)
+        if (offset > 0) delete merged.reading.projectScope
+      }
       show(merged)
     }
     void read().catch(() => {

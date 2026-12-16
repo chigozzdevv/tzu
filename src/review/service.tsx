@@ -447,7 +447,6 @@ export function Service({
           session={session}
           original={original}
           proposal={proposal}
-          offer={offer.terms}
           locked={locked}
           go={go}
           test={(next) => update([...terms.slice(0, -1), next])}

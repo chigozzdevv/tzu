@@ -12,6 +12,7 @@ export type Passage = {
   workHours?: boolean
   businessDays?: number
   blocked?: boolean
+  withdrawn?: boolean
 }
 export type Intake = {
   documents: { title: string; text: string; kind: 'text' | 'file' }[]
@@ -157,8 +158,8 @@ export type Discovery = {
 }
 export type Suggestion = {
   tool: 'read_contract' | 'gather_context' | 'simulate' | 'optimize' | 'generate_report'
-  view: 'summary' | 'changes' | 'table' | 'chart' | 'timeline'
-  minutes?: number
-  service?: string
+  view: 'summary' | 'changes' | 'table' | 'chart' | 'timeline' | 'impact'
   ticket?: string
+  changes?: { service: string; minutes: number }[]
+  group?: 'excluded' | 'missed'
 }

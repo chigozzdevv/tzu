@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { changeLimit } from '@/engine/optimize'
+import { replay } from '@/engine/replay'
 import { maximumDeadline } from '@/engine/schedule'
 import type { Run, Terms, Verdict } from '@/engine/types'
 import type { Group } from '@/review/evidence'
@@ -14,7 +15,6 @@ import type { Session } from '@/ui/types'
 export function ReviewQuery({
   session,
   proposal,
-  offer,
   original,
   locked,
   close,
@@ -24,7 +24,6 @@ export function ReviewQuery({
 }: {
   session: Session
   proposal: Run
-  offer: Terms
   original: string
   locked: boolean
   close: () => void
@@ -52,28 +51,29 @@ export function ReviewQuery({
         close()
         return
       }
-      if (intent.minutes) {
+      if (intent.changes?.length) {
         if (locked) throw Error('Only the review owner can test a new deadline before activation.')
-        const services = offer.limits.filter(
-          (l) =>
-            !intent.service ||
-            [l.service, serviceName(l.service, snapshot)].some(
-              (n) => n.toLowerCase() === intent.service?.toLowerCase(),
-            ),
-        )
-        const item = services[0]
-        if (services.length !== 1 || !item)
-          throw Error('Name one of the services shown in Counteroffer.')
-        if (intent.minutes > maximumDeadline(offer.calendar))
-          throw Error('This deadline exceeds the selected working calendar.')
-        prepare(changeLimit(offer, item.service, intent.minutes))
-        set([
-          serviceName(item.service, snapshot) +
-            ' · ' +
-            time(item.minutes) +
-            ' → ' +
-            time(intent.minutes),
-        ])
+        // Isolate the requested change from any automatically suggested offer.
+        let next: Terms = { ...proposal.terms, label: 'Counteroffer' }
+        const lines = []
+        for (const { service, minutes } of intent.changes) {
+          const item = next.limits.find((l) => l.service === service)
+          if (!item) throw Error('Choose a service in this review.')
+          if (minutes > maximumDeadline(next.calendar))
+            throw Error('This deadline exceeds the selected working calendar.')
+          next = changeLimit(next, service, minutes)
+          lines.push(
+            serviceName(service, snapshot) + ' · ' + time(item.minutes) + ' → ' + time(minutes),
+          )
+        }
+        const trial = replay(snapshot, next)
+        set([...lines, ...monthlyLines([proposal, trial])])
+        prepare(next)
+        return
+      }
+      if (intent.view === 'impact') {
+        go('Impact')
+        close()
         return
       }
       if (intent.tool === 'read_contract') set([original, settings.assumption])
@@ -91,7 +91,7 @@ export function ReviewQuery({
         go('Counteroffer')
         close()
       } else if (intent.view === 'changes') {
-        const group = /exclu/i.test(prompt) ? 'excluded' : 'missed'
+        const group = intent.group ?? 'missed'
         const row = proposal.rows.find((r) => r.status === group)
         if (!row)
           set([

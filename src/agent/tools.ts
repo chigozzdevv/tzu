@@ -1,82 +1,126 @@
 import { z } from 'zod'
+import { clocks } from '@/clauses/duration'
+import { maximumDeadline } from '@/engine/schedule'
+import type { Terms } from '@/engine/types'
+import { ReviewError } from '@/server/errors'
 import type { Suggestion } from '@/shared/review'
 
-export const tools = {
-  read_contract: 'Show the pinned contract passage and assumptions.',
-  gather_context: 'Inspect the selected customer, period, services and evidence gaps.',
-  simulate:
-    'Compare the current scenarios or look up a request. Suggest a whole-minute deadline for confirmation.',
-  optimize: 'Test allowed response times while preserving all required services.',
-  generate_report: 'Open report settings. The user must confirm before a report is saved.',
-}
 export const action = z.strictObject({
-  tool: z.enum(['read_contract', 'gather_context', 'simulate', 'optimize', 'generate_report']),
-  view: z.enum(['summary', 'changes', 'chart', 'table', 'timeline']),
-  service: z.string().min(1).max(100).optional(),
-  minutes: z.int().positive().max(525600).optional(),
-  ticket: z
-    .string()
-    .regex(/^[A-Z][A-Z0-9_]{0,30}-\d+$/)
+  intent: z.enum([
+    'read_contract',
+    'gather_context',
+    'simulate',
+    'optimize',
+    'generate_report',
+    'request',
+    'missed',
+    'excluded',
+    'impact',
+    'clarify',
+    'unsupported',
+  ]),
+  ticket: z.string().max(80).optional(),
+  changes: z
+    .array(
+      z.strictObject({
+        service: z.string().min(1).max(150).optional(),
+        quote: z.string().min(1).max(500),
+        minutes: z.int().positive().max(525600),
+      }),
+    )
+    .min(1)
+    .max(12)
     .optional(),
 })
+export type Choice = { id: string; name: string }
+const normalize = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase()
+function mentioned(text: string, word: string) {
+  const escaped = normalize(word).replace(/[.*+?^{}$()|[\]\\]/g, '\\$&')
+  return new RegExp('(?:^|[^\\p{L}\\p{N}_])' + escaped + '(?![\\p{L}\\p{N}_])', 'u').test(
+    normalize(text),
+  )
+}
+function namesService(text: string, { id, name }: Choice) {
+  // A bare numeric request type ID may just be the hours in "try 3 hours".
+  return [id, name].some((v) => mentioned(text, /^\d+$/.test(v) ? 'service ' + v : v))
+}
 
-export function interpret(prompt: string): Suggestion {
-  if (/penalt|financial|staffing|forecast/i.test(prompt))
-    throw new Error('Use Impact to check operating costs or the staffing forecast.')
-  if (/report|brief|pdf/i.test(prompt)) return { tool: 'generate_report', view: 'summary' }
-  if (/fastest|optimi[sz]|shortest|counteroffer/i.test(prompt))
-    return { tool: 'optimize', view: 'summary' }
-  if (/clause|read.*contract|passage|wording/i.test(prompt))
-    return { tool: 'read_contract', view: 'summary' }
-  if (/scope|context|gaps|history/i.test(prompt)) return { tool: 'gather_context', view: 'summary' }
-  const ticket = prompt.match(/\b[A-Z][A-Z0-9_]*-\d+\b/i)?.[0].toUpperCase()
-  const commandText = prompt
-    .replace(/\b(?:business|working)\s+(hours?|minutes?)\b/gi, '$1')
-    .replace(
-      /\b(?:first (?:public )?(?:support )?(?:response|reply)|resolution)(?: time)?(?: within| in| of| at| to)?\s+(?=\d)/i,
-      '',
+export function verifyAction(
+  raw: unknown,
+  prompt: string,
+  choices: Choice[],
+  terms: Terms,
+): Suggestion {
+  const result = action.safeParse(raw)
+  if (!result.success) throw new ReviewError('AI could not verify this request. Try again.')
+  const { intent, changes, ticket } = result.data
+  const issueKeys = [...prompt.toUpperCase().matchAll(/\b[A-Z][A-Z0-9_]{0,30}-\d+\b/g)].map(
+    (m) => m[0],
+  )
+  const spans = clocks(prompt)
+  if (intent === 'unsupported')
+    throw new ReviewError('This review can check contract terms, Jira evidence and counteroffers.')
+  if (intent === 'clarify') throw new ReviewError('Which service and deadline should I test?')
+  if (intent === 'request' || ticket || issueKeys.length) {
+    if (
+      intent !== 'request' ||
+      changes ||
+      !ticket ||
+      issueKeys.length !== 1 ||
+      issueKeys[0] !== ticket.toUpperCase()
     )
-    .replace(/\s+(?:for )?(?:resolution|first (?:response|reply))(?=\s+for |[?.!]?\s*$)/i, '')
-  const durations = [
-    ...commandText.matchAll(/([+-]?\d+(?:[.,]\d+)?)\s*(min(?:ute)?s?|hours?|hrs?|h)\b/gi),
-  ]
-  const duration = durations[0]
-  if (durations.length > 1 || (duration && !/^[1-9]\d*$/.test(duration[1] ?? '')))
-    throw Error('Choose one positive, whole number of hours or minutes.')
-  const minutes = duration
-    ? Number(duration[1]) * (duration[2]?.toLowerCase().startsWith('h') ? 60 : 1)
-    : undefined
-  if (minutes !== undefined && minutes > 525600)
-    throw Error('Choose a deadline of at most 525600 minutes.')
-  let service: string | undefined
-  if (duration && !ticket) {
-    const target = commandText
-      .replace(duration[0], '@')
-      .trim()
-      .replace(/[?.!]$/, '')
-      .trim()
-    const command = target.replace(/^(?:(?:what if|try|set|test|change|within|in)\s+)+/i, '')
-    if (command !== '@') {
-      service = (
-        command.match(/^@\s+for\s+(.+)$/i)?.[1] ?? command.match(/^(.+?)\s+(?:to|at)\s+@$/i)?.[1]
-      )?.trim()
-      if (!service || service.includes('@') || service.length > 100)
-        throw Error('Name one service using “Try 3 hours for Core” or use the deadline controls.')
-    }
+      throw new ReviewError('Choose one Jira request from this review.')
+    return { tool: 'simulate', view: 'timeline', ticket: ticket.toUpperCase() }
   }
-  return action.parse({
-    tool: 'simulate',
-    view: ticket
-      ? 'timeline'
-      : /table/i.test(prompt)
-        ? 'table'
-        : /chart|bars?/i.test(prompt)
-          ? 'chart'
-          : /change|exclu|miss|late/i.test(prompt)
-            ? 'changes'
-            : 'summary',
-    ...(ticket ? { ticket } : {}),
-    ...(minutes ? { minutes } : {}),
-    ...(service ? { service } : {}),
-  })
+  if (changes) {
+    if (
+      intent !== 'simulate' ||
+      !spans.length ||
+      spans.length !== changes.length ||
+      /\b(?:unless|except|instead of|either|or|between|do not|don['’]t|not|provided that|only if)\b/i.test(
+        prompt,
+      )
+    )
+      throw new ReviewError('Specify one deadline per service, without alternatives or exceptions.')
+    if (
+      (!terms.calendar && spans.some((s) => s.working)) ||
+      (terms.calendar && /\b(?:24\/7|elapsed|calendar)\b/i.test(prompt))
+    )
+      throw new ReviewError('Use the calendar in this review or change it in the terms first.')
+    const used = new Set<string>()
+    const adjustments = changes.map((change, i) => {
+      const { quote, minutes, service } = change
+      const references = clocks(quote)
+      if (
+        !normalize(prompt).includes(normalize(quote)) ||
+        references.length !== 1 ||
+        references[0]?.minutes !== minutes ||
+        spans[i]?.minutes !== minutes ||
+        minutes > maximumDeadline(terms.calendar)
+      )
+        throw new ReviewError('I could not verify the deadline against your question.')
+      const matches = service
+        ? choices.filter((x) => [x.name, x.id].some((v) => normalize(v) === normalize(service)))
+        : choices
+      const item = matches[0]
+      if (
+        !item ||
+        matches.length !== 1 ||
+        used.has(item.id) ||
+        (choices.length > 1 && !namesService(quote, item))
+      )
+        throw new ReviewError('Name the service as it appears in this review.')
+      if (choices.some((x) => x.id !== item.id && namesService(quote, x)))
+        throw new ReviewError('Give each service its own deadline.')
+      used.add(item.id)
+      return { service: item.id, minutes }
+    })
+    return { tool: 'simulate', view: 'summary', changes: adjustments }
+  }
+  if (intent === 'simulate' && spans.length)
+    throw new ReviewError('I could not match that deadline to a service.')
+  if (intent === 'missed' || intent === 'excluded')
+    return { tool: 'simulate', view: 'changes', group: intent }
+  if (intent === 'impact') return { tool: 'simulate', view: 'impact' }
+  return { tool: intent, view: 'summary' }
 }

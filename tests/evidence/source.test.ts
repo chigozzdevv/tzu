@@ -154,3 +154,47 @@ it.each(['only if', 'provided   that', 'unless', 'subject to', 'except when'])(
     expect(bound.target).toBeUndefined()
   },
 )
+
+it.each([
+  'The 95% target for a first response within 2 hours no longer applies.',
+  'We cannot guarantee a first response within 2 hours for 95% of requests.',
+  'First response within 2 hours for 95% of requests is non-binding.',
+  'The first response within 2 hours target has been superseded.',
+])('refuses withdrawn or disclaimed promises even with a shortened quote: %s', (text) => {
+  for (const p of [textPassages(text, 'Agreement')[0], passages('<p>' + text + '</p>')[0]]) {
+    expect(p?.withdrawn).toBe(true)
+    expect(p?.minutes).toBeUndefined()
+    expect(p?.target).toBeUndefined()
+  }
+  const verified = bindTime(
+    {
+      kind: 'reply',
+      passage: 'p1',
+      subject: 'Support',
+      quote: 'first response within 2 hours',
+      minutes: 120,
+    },
+    text,
+  )
+  expect(verified.minutes).toBeUndefined()
+})
+it('carries an explicit withdrawal back to its paragraph and keeps the replacement', () => {
+  const result = textPassages(
+    'First reply within 2 hours.\nThis target no longer applies.\nFirst reply within 4 hours.',
+    'Renewal',
+  )
+  expect(result.map((p) => p.minutes)).toEqual([undefined, undefined, 240])
+})
+it.each([
+  ['ninety minutes', 90],
+  ['twenty-five minutes', 25],
+  ['twenty five minutes', 25],
+  ['three hours', 180],
+  ['seven working hours', 420],
+])('grounds the spoken duration %s without asking for a number', (duration, minutes) => {
+  const quote = 'We must reply within ' + duration + ' for 95% of requests.'
+  expect(textPassages('First reply within ' + duration, 'Source')[0]?.minutes).toBe(minutes)
+  expect(
+    bindTime({ kind: 'reply', passage: 'p1', subject: 'Support', quote, minutes }, quote),
+  ).toMatchObject({ minutes, target: 9500 })
+})

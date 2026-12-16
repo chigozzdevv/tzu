@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Output } from '@/shared/invoke'
 import { useActivity } from '@/ui/activity'
 import type { Client } from '@/ui/client'
@@ -9,12 +9,36 @@ type Props = {
   project: string
   initial?: string[]
   bots?: string[]
+  discover?: boolean
 }
-export function Team({ client, review, project, initial, bots }: Props) {
+export function Team({ client, review, project, initial, bots, discover }: Props) {
   const [rows, show] = useState<Output<'authors'>>()
   const [selected, update] = useState(initial ?? [])
   const [manual, edit] = useState(false)
+  const [finding, setFinding] = useState(false)
   const { busy, error, task } = useActivity()
+  useEffect(() => {
+    if (!discover || !project || initial?.length) return
+    let live = true
+    setFinding(true)
+    // Jira can identify likely authors, but only the reviewer can vouch for their role.
+    void client
+      .call('authors', { review, project })
+      .then((result) => {
+        if (!live) return
+        show(result)
+        if (!result.length) edit(true)
+      })
+      .catch(() => {
+        /* The manual lookup remains available for a retry. */
+      })
+      .finally(() => {
+        if (live) setFinding(false)
+      })
+    return () => {
+      live = false
+    }
+  }, [client, review, project, initial?.length, discover])
   const find = () =>
     task(async () => {
       const result = await client.call('authors', { review, project })
@@ -30,8 +54,13 @@ export function Team({ client, review, project, initial, bots }: Props) {
             ? '· ' + selected.filter(Boolean).length + ' selected'
             : ''}
         </h3>
-        <button className="tc-link" type="button" disabled={busy || !project} onClick={find}>
-          {busy ? 'Finding authors…' : 'Choose responders'}
+        <button
+          className="tc-link"
+          type="button"
+          disabled={busy || finding || !project}
+          onClick={find}
+        >
+          {busy || finding ? 'Finding authors…' : rows ? 'Refresh responders' : 'Choose responders'}
         </button>
       </div>
       {error && <p role="alert">{error}</p>}

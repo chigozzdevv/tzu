@@ -1333,7 +1333,7 @@ it('decodes structured and JSON encoded responses without parsing document strin
   expect(decode('invalid JSON')).toBeUndefined()
   expect(decode('[]')).toBeUndefined()
 })
-const reading = {
+const reading: import('@/shared/insights').Reading = {
   summary: 'Support response terms',
   terms: [
     {
@@ -2770,4 +2770,68 @@ it('loads a large portfolio in bounded pages and rechecks ownership on each page
   expect((await ok('welcome', { cursor: page.next }, 'stranger')).recent).toEqual([])
   flags.closed = true
   expect((await ok('welcome', { cursor: page.next })).recent).toEqual([])
+})
+
+it('checks the whole clause for withdrawal before accepting a shorter quote', () => {
+  const result = grounded(
+    reading,
+    [
+      {
+        id: 'p1',
+        location: 'Terms',
+        state: 'candidate',
+        text: 'First reply within 2 hours is no longer guaranteed.',
+      },
+    ],
+    [],
+  )
+  expect(result.terms).toEqual([])
+  expect(result.summary).toMatch(/withdrawn/i)
+})
+it('prefills an explicitly cited whole project, never a project key alone or a restricted scope', () => {
+  const text = 'We will reply within 2 hours to all requests in Jira project HELP.'
+  const project = { key: 'HELP', name: 'Help desk' }
+  const check = (source: string, scope?: string) =>
+    grounded(
+      { summary: 'Service', terms: [], projectScope: scope },
+      [{ id: 'p1', state: 'candidate', text: source, location: 'Support' }],
+      [project],
+    )
+  expect(check(text, text)).toMatchObject({ project: 'HELP', projectScope: text })
+  expect(check(text)).toEqual({ summary: 'Service', terms: [], project: 'HELP' })
+  expect(check(text + ' Except for VIP.', text).projectScope).toBeUndefined()
+  expect(check('Only Core requests in HELP.', text).projectScope).toBeUndefined()
+})
+it('uses a paid AI action for natural chat after access checks and verifies deadlines locally', async () => {
+  const { review, run } = await fixture()
+  const input = { review, run, prompt: 'What if Core had three hours?' }
+  expect(await invoke('chat', input)).toMatchObject({
+    ok: false,
+    message: expect.stringMatching(/AI is unavailable/),
+  })
+  flags.environment = 'PRODUCTION'
+  flags.license = { active: true, isEvaluation: false }
+  vi.stubEnv('TZU_AI', 'marketplace')
+  expect((await invoke('chat', input, 'other')).ok).toEqual(false)
+  expect(chat).not.toHaveBeenCalled()
+  const change = { service: 'Core', minutes: 180, quote: 'Core had three hours' }
+  mockTool('review_question', { intent: 'simulate', changes: [change] })
+  expect(await ok('chat', input)).toEqual({
+    tool: 'simulate',
+    view: 'summary',
+    changes: [{ service: 'Core', minutes: 180 }],
+  })
+  expect(chat).toHaveBeenCalledOnce()
+  expect(JSON.stringify(vi.mocked(chat).mock.calls[0])).not.toContain('Do not retain')
+  mockTool('review_question', { intent: 'simulate', changes: [{ ...change, minutes: 360 }] })
+  expect((await invoke('chat', input)).ok).toBe(false)
+  mockTool('review_question', { intent: 'missed' })
+  expect(await ok('chat', { review, run, prompt: 'Which replies were late?' })).toMatchObject({
+    view: 'changes',
+    group: 'missed',
+  })
+  mockTool('review_question', { intent: 'simulate', answer: 'All requests passed.' })
+  expect((await invoke('chat', input)).ok).toBe(false)
+  expect((await invoke('chat', { ...input, prompt: 'Resolve within three hours' })).ok).toBe(false)
+  expect(chat).toHaveBeenCalledTimes(4)
 })

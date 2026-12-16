@@ -10,7 +10,7 @@ test('trace a quoted commitment through nine service types into missed deadlines
   const review = 'c'.repeat(30)
   const run = 'd'.repeat(30)
   const expires = Date.now() + 600000
-  const quote = 'For Juniper, all requests in HELP receive a first reply within two hours.'
+  const quote = 'For Juniper, send a first reply within two hours to all requests in HELP.'
   const source = {
     title: 'Juniper agreement',
     id: 'direct',
@@ -53,72 +53,82 @@ test('trace a quoted commitment through nine service types into missed deadlines
     executive: 'Confirm the scope before signing.',
     operations: 'Check the reply authors.',
   }
-  await page.exposeFunction('testCall', (method: string, input: Input<'start'> & Input<'save'>) => {
-    switch (method) {
-      case 'welcome':
-        return { jira: true, installation: 'local', recent: [] }
-      case 'chat':
-        return { tool: 'simulate', view: 'timeline', ticket: 'HELP-99' }
-      case 'open':
-        return {
-          ai: true,
-          review: { id: review, expires },
-          source,
-          jira: true,
-          canEdit: true,
-          runs: saved ? [run] : [],
-        }
-      case 'interpret':
-        return {
-          projects: [{ key: 'HELP', name: 'Juniper Help' }],
-          reading: {
-            summary: 'Public support for Juniper.',
-            customer: 'Juniper',
-            project: 'HELP',
-            terms: [
-              { subject: 'Initial support', kind: 'reply', quote, passage: 'p1', minutes: 120 },
-            ],
-          },
-        }
-      case 'authors':
-        return [
-          { id: 'agent', name: 'Support agent' },
-          { id: 'app', name: 'Auto', automated: true },
-        ]
-      case 'start':
-        settings = input.settings
-        return { settings, snapshot, collection: 'test', gaps: [], done: 11, total: 11 }
-      case 'match':
-        return {
-          mapping: {
-            matches: services.map((service) => ({
-              service,
-              minutes: 120,
-              passage: 'p1',
-              reason: 'All desks are covered.',
-            })),
-          },
-        }
-      case 'save':
-        saved = input
-        return { id: run, ready: true }
-      case 'result':
-        return {
-          expires,
-          brief: calls === 2 ? brief : undefined,
-          decisions: [],
-          reports: [],
-          results: saved?.scenarios.map((t) => replay(snapshot, t)),
-          analysis: { review, id: run, source, settings, snapshot, scenarios: saved?.scenarios },
-        }
-      case 'analyze':
-        calls++
-        if (calls === 1) return { problem: 'Summary unavailable.' }
-        return pending.then(() => ({ brief }))
-      default:
-        throw Error(method)
-    }
-  })
+  await page.exposeFunction(
+    'testCall',
+    (method: string, input: Input<'start'> & Input<'save'> & Input<'chat'>) => {
+      switch (method) {
+        case 'welcome':
+          return { jira: true, installation: 'local', recent: [] }
+        case 'chat':
+          if (input.prompt === 'What if Desk 9 had three hours?')
+            return {
+              tool: 'simulate',
+              view: 'summary',
+              changes: [{ service: 'Desk 9', minutes: 180 }],
+            }
+          return { tool: 'simulate', view: 'timeline', ticket: 'HELP-99' }
+        case 'open':
+          return {
+            ai: true,
+            review: { id: review, expires },
+            source,
+            jira: true,
+            canEdit: true,
+            runs: saved ? [run] : [],
+          }
+        case 'interpret':
+          return {
+            projects: [{ key: 'HELP', name: 'Juniper Help' }],
+            reading: {
+              summary: 'Public support for Juniper.',
+              customer: 'Juniper',
+              project: 'HELP',
+              projectScope: quote,
+              terms: [
+                { subject: 'Initial support', kind: 'reply', quote, passage: 'p1', minutes: 120 },
+              ],
+            },
+          }
+        case 'authors':
+          return [
+            { id: 'agent', name: 'Support agent' },
+            { id: 'app', name: 'Auto', automated: true },
+          ]
+        case 'start':
+          settings = input.settings
+          return { settings, snapshot, collection: 'test', gaps: [], done: 11, total: 11 }
+        case 'match':
+          return {
+            mapping: {
+              matches: services.map((service) => ({
+                service,
+                minutes: 120,
+                passage: 'p1',
+                reason: 'All desks are covered.',
+              })),
+            },
+          }
+        case 'save':
+          saved = input
+          return { id: run, ready: true }
+        case 'result':
+          return {
+            expires,
+            brief: calls === 2 ? brief : undefined,
+            decisions: [],
+            reports: [],
+            results: saved?.scenarios.map((t) => replay(snapshot, t)),
+            analysis: { review, id: run, source, settings, snapshot, scenarios: saved?.scenarios },
+          }
+        case 'analyze':
+          calls++
+          if (calls === 1) return { problem: 'Summary unavailable.' }
+          return pending.then(() => ({ brief }))
+        default:
+          throw Error(method)
+      }
+    },
+  )
   await page.route('**/bridge.ts*', (route) =>
     route.fulfill({
       contentType: 'text/javascript',
@@ -139,10 +149,10 @@ test('trace a quoted commitment through nine service types into missed deadlines
   await expect(app.getByText(quote, { exact: true }).first()).toBeVisible()
   await app.getByRole('button', { name: 'Test in Jira' }).click()
   await expect(app.getByLabel('Service project key')).toHaveValue('HELP')
-  await app.getByLabel('Customer scope').selectOption('project')
+  await expect(app.getByLabel('Customer scope')).toHaveValue('project')
   await expect(app.getByLabel('Customer name')).toHaveValue('Juniper')
-  await app.getByText('Choose responders').click()
   await expect(app.getByLabel('Auto · App')).toBeDisabled()
+  await expect(app.getByLabel('Support agent')).not.toBeChecked()
   await app.getByLabel('Support agent').check()
   await app.getByText('Preview matching requests').click()
   await expect(app.getByText('Suggested service matches')).toBeVisible()
@@ -216,6 +226,11 @@ test('trace a quoted commitment through nine service types into missed deadlines
   expect(calls).toBe(2)
   await app.getByRole('button', { name: 'More actions' }).click()
   await app.getByRole('button', { name: 'Ask about this review' }).click()
+  await app.getByRole('dialog').getByRole('textbox').fill('What if Desk 9 had three hours?')
+  await app.getByRole('button', { name: 'Ask', exact: true }).click()
+  await expect(app.getByRole('dialog')).toContainText('Desk 9 · 2 hours → 3 hours')
+  await expect(app.getByRole('dialog')).toContainText(/on time \([0-9.]+%\)/)
+  await expect(app.getByRole('button', { name: 'Test counteroffer' })).toBeVisible()
   await app.getByRole('dialog').getByRole('textbox').fill('Explain HELP-99')
   await app.getByRole('button', { name: 'Ask', exact: true }).click()
   await expect(app.getByRole('heading', { name: /HELP-99.*late/ })).toBeVisible()

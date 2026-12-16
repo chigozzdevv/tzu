@@ -29,7 +29,11 @@ export function monthlyLines(runs: Run[]) {
       const m = selectedMonth(run, entry.month)
       const measured = m.met + m.missed
       return [
-        run.terms.label + ' ' + (measured ? count(m) + ' on time' : 'without measured outcomes'),
+        run.terms.label +
+          ' ' +
+          (measured
+            ? count(m) + ' on time (' + percent(m.rate) + ')'
+            : 'without measured outcomes'),
         m.excluded ? m.excluded + ' excluded' : '',
         m.unknown + m.scope ? m.unknown + m.scope + ' unverified' : '',
         m.pending ? m.pending + ' pending' : '',

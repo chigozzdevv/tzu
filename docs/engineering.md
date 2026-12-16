@@ -18,11 +18,22 @@ This check exposed a truncated title when a pasted heading contained initials. T
 
 ## AI usage controls
 
-On 16 December 2026 the production review flow gained a separate lifetime allowance of USD 2 per Forge installation. Each environment needs its matching `TZU_AI` value. To turn off paid calls, unset that variable in the affected environment and redeploy. Keep the same ledger on redeploy. Deleting a review does not restore its spent allowance.
+Each installation shares its allowance across all users, reviews and model calls, including in-app questions. To turn off paid calls, unset `TZU_AI` in the affected environment and redeploy. Keep the ledger on redeploy. Deleting a review does not restore its spent allowance.
+
+| Registration and environment | `TZU_AI` | Allowance per installation |
+| --- | --- | --- |
+| Licensed production with an active paid license | `marketplace` | USD 2 each UTC calendar month |
+| Licensed production with an active trial or unknown evaluation status | `marketplace` | USD 0.50 once |
+| Shared production for judges | `production` | USD 2 once |
+| Development | `development` | USD 10 once |
+
+Marketplace mode checks the server license before each call. An inactive or missing license disables calls. A confirmed subscription gets its own monthly ledger. Settlement uses the month of the reservation even when the response arrives after midnight. Monthly records expire after 65 days. Trial and judge balances have no automatic refill.
 
 The [budget check](../src/agent/budget.ts) reserves USD 0.10 before each request and reconciles reported usage at the [Sonnet 5.5 rates](https://developer.atlassian.com/platform/forge/runtime-reference/forge-llms-api-pricing/). Missing usage retains the reservation. The estimate is specific to the configured model and rates. Review the rates before switching models. Forge also applies its own hourly quota across installations. A new installation has separate Forge storage, so this limit does not cap the combined cost of every site.
 
-[Resolver tests](../tests/reviews/replay.test.ts) cover disabled and mismatched environments, production exhaustion across months, competing reservations, usage reconciliation and the existing development ledger. Manual review remains available when AI calls stop.
+[Resolver tests](../tests/reviews/replay.test.ts) cover disabled and mismatched environments, trial exhaustion, subscription renewal, judge exhaustion across months, competing reservations and usage reconciliation. Manual review remains available when AI calls stop.
+
+The model reads relevant amendments alongside each section. An incomplete reading cannot supply terms from an earlier section. Tzu checks quotes and time values against their source and withholds withdrawn targets. For in-app questions the model receives the question, service identifiers and labels, metric and clock type. The server checks any proposed changes against that question. The client replays the saved evidence for a preview. A user must explicitly accept a new test.
 
 ## 16 December 2026 · Can the owner reconcile a closed month against the estimate?
 

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { enabled, problem, reason, sentence, Unavailable } from '@/agent/model'
-import { bindTime, reconcile } from '@/clauses/bind'
+import { bindTime, hasConditions, reconcile, withdrawnWording } from '@/clauses/bind'
 import { serviceProjects } from '@/integrations/jira/projects'
 import { access, installation, verifyTickets } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
@@ -34,77 +34,103 @@ const reading = z.strictObject({
   terms: z.array(obligation).max(18),
   customer: short.optional(),
   project: short.optional(),
+  projectScope: sentence.optional(),
 })
 function text(s: string) {
   return s.replace(/\s+/g, ' ').trim().toLowerCase()
 }
 export function grounded(value: Reading, passages: Passage[], projects: Project[]): Reading {
-  const source = passages.map((p) => text(p.text)).join(' ')
-  const terms = value.terms.map((t) => {
-    const p = passages.find((p) => p.id === t.passage)
-    if (
-      !p ||
-      p.blocked ||
-      !text(p.text).includes(text(t.quote)) ||
-      t.quote === 'Embedded content requires review.'
-    )
-      throw new Unavailable('An AI citation did not match the document. Check the wording.')
-    const quote = text(t.quote).replace(/(\d),(?=\d{3})/g, '$1')
-    const nums = Array.from(quote.matchAll(/\d+(?:\.\d+)?/g), (m) => Number(m[0]))
-    const verified = { ...t }
-    if (verified.question)
-      verified.question = verified.question.replace(
-        /^p\d+(?= (?:says|states|mentions|defines|requires|specifies|describes)\b)/,
-        'The contract',
-      )
-    for (const key of ['amount', 'charge', 'months'] as const)
-      if (t[key] !== undefined && !nums.includes(t[key])) delete verified[key]
-    if (t.due && !quote.includes(t.due)) {
-      const d = new Date(t.due + 'T12:00:00Z')
-      const pattern = (locale: string) =>
-        d
-          .toLocaleDateString(locale, {
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-            timeZone: 'UTC',
-          })
-          .toLowerCase()
-      if (!quote.includes(pattern('en-GB')) && !quote.includes(pattern('en-US')))
-        delete verified.due
-    }
-    if (t.currency && !quote.includes(t.currency.toLowerCase())) delete verified.currency
-    if (t.kind === 'lease' || t.kind === 'delivery') {
-      const figures = [
-        ...quote.matchAll(/(?:usd|gbp|eur|ngn|cad|aud|inr|zar|[$£€₦])\s*([\d.]+)/gi),
-      ].map((m) => Number(m[1]))
-      if (t.amount !== undefined && (!figures.includes(t.amount) || figures.length !== 1)) {
-        delete verified.amount
-        verified.question = 'Confirm the amount and any separate charges.'
-      }
+  const available = passages.filter((p) => !p.blocked && !p.withdrawn && !withdrawnWording(p.text))
+  const source = available.map((p) => text(p.text)).join(' ')
+  const terms = value.terms
+    .map((t) => {
+      const p = passages.find((p) => p.id === t.passage)
       if (
-        t.charge !== undefined &&
-        !new RegExp(
-          '(?:charge|fee)[^0-9]{0,20}' + String(t.charge).replace('.', '\\.') + '(?![.0-9])',
-          'i',
-        ).test(quote)
+        !p ||
+        p.blocked ||
+        !text(p.text).includes(text(t.quote)) ||
+        t.quote === 'Embedded content requires review.'
       )
-        delete verified.charge
-      if (t.months !== undefined && !new RegExp('\\b' + t.months + '\\s+months?\\b').test(quote))
-        delete verified.months
-    }
-    return bindTime(verified, p.text)
-  })
+        throw new Unavailable('An AI citation did not match the document. Check the wording.')
+      const quote = text(t.quote).replace(/(\d),(?=\d{3})/g, '$1')
+      const nums = Array.from(quote.matchAll(/\d+(?:\.\d+)?/g), (m) => Number(m[0]))
+      const verified = { ...t }
+      if (verified.question)
+        verified.question = verified.question.replace(
+          /^p\d+(?= (?:says|states|mentions|defines|requires|specifies|describes)\b)/,
+          'The contract',
+        )
+      for (const key of ['amount', 'charge', 'months'] as const)
+        if (t[key] !== undefined && !nums.includes(t[key])) delete verified[key]
+      if (t.due && !quote.includes(t.due)) {
+        const d = new Date(t.due + 'T12:00:00Z')
+        const pattern = (locale: string) =>
+          d
+            .toLocaleDateString(locale, {
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
+              timeZone: 'UTC',
+            })
+            .toLowerCase()
+        if (!quote.includes(pattern('en-GB')) && !quote.includes(pattern('en-US')))
+          delete verified.due
+      }
+      if (t.currency && !quote.includes(t.currency.toLowerCase())) delete verified.currency
+      if (t.kind === 'lease' || t.kind === 'delivery') {
+        const figures = [
+          ...quote.matchAll(/(?:usd|gbp|eur|ngn|cad|aud|inr|zar|[$£€₦])\s*([\d.]+)/gi),
+        ].map((m) => Number(m[1]))
+        if (t.amount !== undefined && (!figures.includes(t.amount) || figures.length !== 1)) {
+          delete verified.amount
+          verified.question = 'Confirm the amount and any separate charges.'
+        }
+        if (
+          t.charge !== undefined &&
+          !new RegExp(
+            '(?:charge|fee)[^0-9]{0,20}' + String(t.charge).replace('.', '\\.') + '(?![.0-9])',
+            'i',
+          ).test(quote)
+        )
+          delete verified.charge
+        if (t.months !== undefined && !new RegExp('\\b' + t.months + '\\s+months?\\b').test(quote))
+          delete verified.months
+      }
+      return bindTime(verified, p.text)
+    })
+    .filter((t) => available.some((p) => p.id === t.passage))
   // A model suggestion alone cannot establish project access or scope.
-  const keys = new Set(passages.flatMap((p) => p.text.match(/\b[A-Z][A-Z0-9_]{1,29}\b/g) ?? []))
+  const keys = new Set(available.flatMap((p) => p.text.match(/\b[A-Z][A-Z0-9_]{0,30}\b/g) ?? []))
   const named = projects.filter((p) => keys.has(p.key))
+  const project =
+    named.length === 1 && (!value.project || named[0]?.key === value.project)
+      ? named[0]?.key
+      : undefined
+  const scope = value.projectScope
+  // A project match alone never broadens the customer filter to every request.
+  const all =
+    scope &&
+    project &&
+    available.some(
+      (p) =>
+        text(p.text) === text(scope) &&
+        !hasConditions(p.text) &&
+        new RegExp(
+          '\\b(?:all|every) (?:service )?requests? (?:in|from) (?:the )?(?:jira )?(?:project )?' +
+            project +
+            '(?:\\s+project)?[.!]?$',
+          'i',
+        ).test(scope),
+    )
   return {
-    summary: value.summary,
+    summary:
+      terms.length !== value.terms.length ? 'Withdrawn wording was left out.' : value.summary,
     terms: reconcile(terms),
     ...(value.customer && source.includes(text(value.customer))
       ? { customer: value.customer }
       : {}),
-    ...(named.length === 1 && named[0]?.key === value.project ? { project: value.project } : {}),
+    ...(project && { project }),
+    ...(all && { projectScope: scope }),
   }
 }
 
@@ -127,14 +153,33 @@ export async function interpretSource(
   if (!passages.length) throw new ReviewError('No contract passage found.')
   const end = offset + passages.length
   try {
+    const context = source.passages.filter(
+      (p, i) =>
+        !p.blocked &&
+        (i < offset || i >= end) &&
+        (p.withdrawn ||
+          hasConditions(p.text) ||
+          /\b(amendment|replace[sd]?|revised|effective date)\b/i.test(p.text)),
+    )
+    const amendments = context.map((p) => [p.id, p.text])
+    if (Buffer.byteLength(JSON.stringify(amendments)) > 6500)
+      throw new Unavailable(
+        'Review this section together with its applicable amendments and exclusions.',
+      )
     const result = await reason({
       review,
       expires: ref.expires,
       tool: 'read_contract',
-      task: 'Quote one measurable obligation at a time. Bind each target and clock to exactly the same service and metric. Identify explicit commitments in this section. Return an empty terms list for a status page or unrelated material. Separate service deadlines, resolutions, payment schedules, delivery and other obligations. Quote each exactly, including conditions and exclusions. Include the passage ID only in the passage field. Minutes are whole minutes. Target is monthly percentage in basis points. Use working only for business hours. Never invent amounts, dates, coverage or current terms. Flag exceptions, incomplete clocks or conflicts in one short question about what is unresolved. Do not ask for details already in the text. Only suggest a project when its exact uppercase key appears in the text. Summarize scope in one sentence.',
+      task: [
+        'Read passages in context. Extract only explicit current or proposed obligations. Apply amendments and exceptions, including those in amendments supplied for context only. Never extract cancelled, superseded, historical, optional, disclaimed, illustrative or negated promises. If none apply, return an empty list.',
+        'Quote one measurable obligation at a time from passages. Separate first public reply from resolution, lease, delivery and other commitments. Bind each clock, percentage and service to the same promise. Include qualifications verbatim. Use passage IDs only in the passage field. Minutes are whole minutes. Monthly percentages are basis points. Use working only for business hours.',
+        'Resolve details supplied anywhere in the text. Never invent amounts, dates, scope or exceptions. Ask one short question only for a material conflict or missing condition that would change the result. Do not request confirmation of facts already stated.',
+        'Only suggest a project with a matching uppercase key. Supply projectScope as an exact quote only if ALL requests in that project are explicitly covered. Omit unknown optional fields. Summarize scope in one sentence.',
+      ].join(' '),
       facts: {
         projects: projects.map((p) => [p.key, p.name.slice(0, 60)]),
         passages: passages.filter((p) => !p.blocked).map((p) => [p.id, p.text]),
+        amendments,
       },
       schema: reading,
       validate: (value) => grounded(value, passages, projects),
@@ -167,7 +212,7 @@ export async function matchServices(
   const data = await getBlob<Evidence>(keyFor(review, 'evidence:' + snapshot))
   if (data.review !== review || data.snapshot.id !== snapshot) denied()
   const passage = source.passages.find((p) => p.id === data.settings.passage)
-  if (!passage) return {}
+  if (!passage || passage.blocked || passage.withdrawn || withdrawnWording(passage.text)) return {}
   await verifyTickets(data.snapshot.tickets)
   const services = [
     ...new Set(data.snapshot.tickets.flatMap((t) => (t.service ? [t.service] : []))),

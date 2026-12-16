@@ -71,11 +71,15 @@ export function ScopeForm({
   const key = 'tzu.cursor.' + review + (rule?.id ?? '')
   const [cursor, save] = useState(() => position(key))
   const [progress, setProgress] = useState<Progress>()
+  const suggestions =
+    reading?.reading?.terms.filter((t) => t.kind === 'reply' || t.kind === 'resolution') ?? []
   const candidates = source.passages.filter(
     (p) =>
-      p.state === 'candidate' ||
-      reading?.reading?.terms.some((t) => t.passage === p.id) ||
-      prev?.passage === p.id,
+      !p.blocked &&
+      !p.withdrawn &&
+      ((!data.ai && p.state === 'candidate') ||
+        suggestions.some((t) => t.passage === p.id) ||
+        prev?.passage === p.id),
   )
   const [context, match] = useState<Output<'match'>>()
   const [matching, check] = useState(false)
@@ -93,7 +97,10 @@ export function ScopeForm({
       '',
   )
   const projectName = reading?.projects.find((p) => p.key === project)?.name.trim()
-  const [field, setField] = useState(prev?.scope.customerField ?? '')
+  const [field, setField] = useState(
+    prev?.scope.customerField ??
+      (reading?.reading?.projectScope && reading.reading.project === project ? 'project' : ''),
+  )
   const [service, setService] = useState(prev?.scope.serviceField ?? 'requestType')
   const [manualResolution, setManualResolution] = useState(!!prev?.resolutionOnly)
   const { busy, task, error } = useActivity()
@@ -133,7 +140,8 @@ export function ScopeForm({
     [],
   )
   const clause = source.passages.find((p) => p.id === passage)
-  const active = term?.passage === passage ? term : undefined
+  const matches = suggestions.filter((t) => t.passage === passage)
+  const active = term?.passage === passage ? term : matches.length === 1 ? matches[0] : undefined
   const effective = prior?.decisions.filter((d) => d.status === 'active').at(-1)
   const previous =
     rule?.terms ??
@@ -264,6 +272,7 @@ export function ScopeForm({
     return (
       <Rules
         client={client}
+        assisted={data.ai}
         review={review}
         source={source}
         settings={progress.settings}
@@ -398,7 +407,10 @@ export function ScopeForm({
               placeholder="Project key"
               required
               value={project}
-              onChange={(e) => chooseProject(e.target.value.toUpperCase())}
+              onChange={(e) => {
+                chooseProject(e.target.value.toUpperCase())
+                setField('')
+              }}
             />
             <datalist id="service-projects">
               {reading?.projects.map((project) => (
@@ -508,6 +520,7 @@ export function ScopeForm({
             key={project}
             review={review}
             project={project}
+            discover={!!projectName && !!active}
             client={client}
             initial={project === prev?.scope.project ? prev.scope.support : undefined}
             bots={project === prev?.scope.project ? prev.scope.bots : undefined}

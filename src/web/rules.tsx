@@ -6,7 +6,7 @@ import type { Snapshot, Terms } from '@/engine/types'
 import { ClockFields } from '@/review/clock-fields'
 import type { Obligation } from '@/shared/insights'
 import type { Output } from '@/shared/invoke'
-import type { Configuration, Source } from '@/shared/review'
+import type { Configuration, Passage, Source } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { type Client, saveRun } from '@/ui/client'
 import { serviceName, timestamp } from '@/ui/format'
@@ -16,6 +16,7 @@ import { Team } from '@/web/team'
 export type Draft = { proposal: Terms; baseline: Terms; using: boolean }
 type Props = {
   term?: Obligation
+  assisted?: boolean
   context?: Output<'match'>
   client: Client
   review: string
@@ -31,6 +32,7 @@ type Props = {
 }
 export function Rules({
   term,
+  assisted,
   context,
   client,
   review,
@@ -44,7 +46,13 @@ export function Rules({
   checkReplies,
   reset,
 }: Props) {
-  const clause = source.passages.find((p) => p.id === settings.passage)
+  const passage = source.passages.find((p) => p.id === settings.passage)
+  // The heuristic fields are for manual reviews. A failed or ambiguous reading
+  // must never silently supply a deadline or target in an assisted review.
+  const clause: Passage | undefined =
+    assisted && !term && passage
+      ? { id: passage.id, location: passage.location, text: passage.text, state: 'clarify' }
+      : passage
   const conditional = !!clause && hasConditions(clause.text)
   const mapped =
     !conditional && !clause?.businessDays && !term?.question && !context?.mapping?.question
@@ -61,7 +69,11 @@ export function Rules({
   const [using, enable] = useState(restored?.using ?? !!previous)
   // A question can concern an exclusion elsewhere. Keep only values verified against
   // this quote, and never spread an ambiguous commitment across several services.
-  const clarify = conditional || (!!term?.question && services.length !== 1)
+  const clarify =
+    (assisted && !term) ||
+    conditional ||
+    !!clause?.withdrawn ||
+    (!!term?.question && services.length !== 1)
   const resolution =
     settings.resolutionOnly || (term ? term.kind === 'resolution' : clause?.metric === 'resolution')
   const [proposal, setProposal] = useState<Terms>(
@@ -77,7 +89,10 @@ export function Rules({
         limits: services.map((service) => ({
           service,
           minutes:
-            clarify || clause?.businessDays || context?.mapping?.question
+            clarify ||
+            clause?.businessDays ||
+            context?.mapping?.question ||
+            (!!context?.problem && services.length !== 1)
               ? 0
               : mapped
                 ? (mapped.find((m) => m.service === service)?.minutes ?? 0)

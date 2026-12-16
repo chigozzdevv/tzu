@@ -2,13 +2,13 @@
 
 **By Muwa**
 
-Test contract deadlines against past Jira requests before you sign.
+Check whether your team can meet a service agreement before you sign.
 
 ## Description
 
 Your customer wants a reply within two hours, 95% of the time. Could your team have done that last month?
 
-Start with a Confluence page, a file or a clause. Tzu checks the proposed deadline against your Jira Service Management requests. See which requests would have missed it, where the evidence is incomplete and what would change if you offered different terms.
+Start with a Confluence page, a file or a clause. Tzu reads the terms and checks how long your team took to reply to or resolve support requests for that customer in Jira Service Management. See which requests would have missed the target, where evidence is incomplete and what would change if you offered different terms.
 
 In the [sandbox](https://tzu.web.app/demo.html), 76 of 100 replies met the two-hour deadline. Give Core three hours and Integrations four, and 95 make it. Try your own counteroffer and see what changes.
 

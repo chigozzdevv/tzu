@@ -160,21 +160,20 @@ export const handler = makeResolver<Bridge>({
   invite: route('invite', (actor, p) => invite(p.review, actor, p.account, p.remove, p.grants)),
   remove: route('remove', (actor, p) => remove(p.review, actor)),
   chat: route('chat', async (actor, p) => {
-    if (p.run) {
-      const ready = await requireRun(actor, { review: p.review, run: p.run })
-      const { proposal: terms } = scenariosFor(ready.analysis.scenarios)
-      if (
-        !terms ||
-        (/\b(resolution|resolve)\b/i.test(p.prompt) && !terms.metric) ||
-        (/\b(first (reply|response))\b/i.test(p.prompt) && terms.metric)
-      )
-        throw new ReviewError('Choose a review that measures this obligation.')
-      if (
-        (/\b(business|working) (hours?|minutes?)\b/i.test(p.prompt) && !terms.calendar) ||
-        (/24\/7|elapsed/i.test(p.prompt) && terms.calendar)
-      )
-        throw new ReviewError('This review uses a different clock. Confirm a new schedule first.')
-    } else await access(p.review, actor)
-    return plan(p.prompt)
+    if (!p.run) throw new ReviewError('Open a saved result to ask about it.')
+    const ready = await requireRun(actor, { review: p.review, run: p.run })
+    const { proposal: terms } = scenariosFor(ready.analysis.scenarios)
+    if (
+      !terms ||
+      (/\b(resolution|resolve)\b/i.test(p.prompt) && !terms.metric) ||
+      (/\b(first (reply|response))\b/i.test(p.prompt) && terms.metric)
+    )
+      throw new ReviewError('Choose a review that measures this obligation.')
+    if (
+      (/\b(business|working) (hours?|minutes?)\b/i.test(p.prompt) && !terms.calendar) ||
+      (/24\/7|elapsed/i.test(p.prompt) && terms.calendar)
+    )
+      throw new ReviewError('This review uses a different clock. Confirm a new schedule first.')
+    return plan(p.prompt, ready.analysis)
   }),
 })
