@@ -31,6 +31,7 @@ import { getBlob, keyFor, list, putBlob } from '@/storage/records'
 
 const db = vi.hoisted(() => new Map<string, unknown>())
 const flags = vi.hoisted(() => ({
+  environment: 'DEVELOPMENT',
   closedAccount: '',
   fastFirst: false,
   skip: 0,
@@ -266,7 +267,7 @@ vi.mock('@forge/api', () => {
         'https://986b0802-920f-4256-89c0-7eb20d6d1a34.webtrigger.atlassian.app/public/fixture',
     },
     getAppContext: () => ({
-      environmentType: 'DEVELOPMENT',
+      environmentType: flags.environment,
       installationAri: { installationId: '123' },
       installation: { contexts: ['ari:cloud:jira:test'] },
     }),
@@ -394,6 +395,7 @@ async function fixture() {
   return { review, run, input }
 }
 beforeEach(() => {
+  flags.environment = 'DEVELOPMENT'
   vi.stubEnv('TZU_AI', '')
   vi.mocked(chat).mockReset()
   db.clear()
@@ -1406,7 +1408,58 @@ it('rejects invented citations, invented scores, unknown services and unapproved
   expect((await ok('result', { review, run }))?.results[0]?.monthly[0]?.met).toBe(1)
 })
 const budgetHead = 'ai:dev:budget:head'
+const productionHead = 'ai:prod:budget:head'
+it('requires matching environment and AI configuration before sending any text', async () => {
+  const { review } = await ok('create', { page: '42', version: 1 })
+  for (const [environment, setting] of [
+    ['PRODUCTION', ''],
+    ['PRODUCTION', 'development'],
+    ['DEVELOPMENT', 'production'],
+    ['STAGING', 'production'],
+    ['STAGING', 'staging'],
+  ] as const) {
+    flags.environment = environment
+    vi.stubEnv('TZU_AI', setting)
+    expect((await ok('interpret', { review, offset: 0 })).problem).toContain('AI is off')
+    await expect(reserve()).rejects.toThrow('AI is off')
+  }
+  expect(chat).not.toHaveBeenCalled()
+  expect(db.has(productionHead)).toBe(false)
+  expect(db.has(budgetHead)).toBe(false)
+})
+it('shares a two-dollar lifetime allowance across production reviews with no calendar refill', () =>
+  fixedDate(async (change) => {
+    flags.environment = 'PRODUCTION'
+    vi.stubEnv('TZU_AI', 'production')
+    for (let i = 0; i < 20; i++) {
+      const { review } = await ok('create', { page: '42', version: 1 })
+      mockTool('read_contract', reading)
+      expect((await ok('interpret', { review, offset: 0 })).reading).toEqual(reading)
+    }
+    expect(db.has(budgetHead)).toBe(false)
+    expect(db.get(productionHead)).toMatchObject({ used: 2_000_000 })
+    change('2027-03-01T10:00Z')
+    const { review } = await ok('create', { page: '42', version: 1 })
+    expect((await ok('interpret', { review, offset: 0 })).problem).toContain('budget')
+    expect(chat).toHaveBeenCalledTimes(20)
+  }))
+it('reserves the last production call once and only releases verified unused tokens', async () => {
+  flags.environment = 'PRODUCTION'
+  vi.stubEnv('TZU_AI', 'production')
+  db.set(productionHead, { revision: 10, used: 1_900_000, pending: [] })
+  const both = await Promise.allSettled([reserve(), reserve()])
+  const accepted = both.filter((r) => r.status === 'fulfilled')
+  expect(accepted).toHaveLength(1)
+  expect(db.get(productionHead)).toMatchObject({ used: 2_000_000 })
+  const settle = accepted[0]?.value
+  if (!settle) throw Error('Expected one production reservation')
+  await settle({ input_tokens: 2500, output_tokens: 100 })
+  await settle({ input_tokens: 2500, output_tokens: 100 })
+  expect(db.get(productionHead)).toMatchObject({ used: 1_906_000, pending: [] })
+  await expect(reserve()).rejects.toThrow('budget')
+})
 it('charges only reported Sonnet usage once and carries earlier test reservations forward', async () => {
+  vi.stubEnv('TZU_AI', 'development')
   db.set('ai:dev:budget:recent', 8)
   const settle = await reserve()
   expect(db.get(budgetHead)).toMatchObject({ used: 300000, pending: [1] })
@@ -1418,6 +1471,7 @@ it('charges only reported Sonnet usage once and carries earlier test reservation
   expect(db.get(budgetHead)).toMatchObject({ used: 330000 })
 })
 it('shares a single remaining reservation between concurrent reviews and recovers from a stale head', async () => {
+  vi.stubEnv('TZU_AI', 'development')
   db.set(budgetHead, { revision: 12, used: 9_890_000, pending: [] })
   const both = await Promise.allSettled([reserve(), reserve()])
   expect(both.filter((r) => r.status === 'rejected')).toHaveLength(1)
@@ -1432,6 +1486,7 @@ it('shares a single remaining reservation between concurrent reviews and recover
   await expect(reserve()).rejects.toThrow('budget')
 })
 it('uses reported token costs to allow more than a hundred small calls', async () => {
+  vi.stubEnv('TZU_AI', 'development')
   for (let i = 0; i < 101; i++) {
     const settle = await reserve()
     await settle({ input_tokens: 1000, output_tokens: 200 })

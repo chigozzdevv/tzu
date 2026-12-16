@@ -2,6 +2,14 @@
 
 Keep this record with changes to the product. Each entry should name the decision it supports, the evidence it uses, how it can fail, and what was verified. Keep customer wording, Jira records and credentials out of this file.
 
+## AI usage controls
+
+On 16 December 2026 the production review flow gained a separate lifetime allowance of USD 2 per Forge installation. Each environment needs its matching `TZU_AI` value. To turn off paid calls, unset that variable in the affected environment and redeploy. Keep the same ledger on redeploy. Deleting a review does not restore its spent allowance.
+
+The [budget check](../src/agent/budget.ts) reserves USD 0.10 before each request and reconciles reported usage at the [Sonnet 5.5 rates](https://developer.atlassian.com/platform/forge/runtime-reference/forge-llms-api-pricing/). Missing usage retains the reservation. The estimate is specific to the configured model and rates. Review the rates before switching models. Forge also applies its own hourly quota across installations. A new installation has separate Forge storage, so this limit does not cap the combined cost of every site.
+
+[Resolver tests](../tests/reviews/replay.test.ts) cover disabled and mismatched environments, production exhaustion across months, competing reservations, usage reconciliation and the existing development ledger. Manual review remains available when AI calls stop.
+
 ## 16 December 2026 · Can the owner reconcile a closed month against the estimate?
 
 A [controlled integration test](../tests/reviews/replay.test.ts) runs the Gusto and Deputy adapters with local responses, signs the aggregates and passes them through the ingestion handler for an activated review. Preview leaves the journal empty. After saving, the journal shows USD 10,350 and 45 hours against USD 10,200 and 40 hours planned. The [provider checks](../tests/evidence/operations.test.ts) reject partial payroll and unapproved time. Live provider access remains unverified.

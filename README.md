@@ -2,7 +2,7 @@
 
 Tzu lets a team test a proposed contract against past Jira Service Management requests, compare a counteroffer and monitor the terms they put into effect. Teams can also compare recurring lease payments and one-time delivery commitments against a schedule.
 
-**Development installation** — Forge hosts the workspace, storage, scheduled checks and queues on a temporary Atlassian development site with Confluence and Jira.
+Forge hosts the workspace, storage, hourly checks and queues. Install on Confluence and connect Jira on the same site to review Jira Service Management requests. Each installation starts with its own private review history.
 
 ## How a review works
 
@@ -12,7 +12,9 @@ Tzu lets a team test a proposed contract against past Jira Service Management re
 4. **Decision** records a choice. The owner separately confirms when agreed terms take effect. **Report** produces a copy or PDF. Saved service reports belong to a specific run.
 5. The dashboard lists reviews owned by the current user. After opt-in, Forge checks active commitments hourly. Notifications go to the owner's Tzu inbox.
 
-Claude runs only in Forge development when TZU_AI=development. The $10 development allowance has no automatic refill. Staging and production keep model calls disabled. With this flag, Claude Sonnet 5.5 on Forge identifies obligations and quotes the relevant wording. It suggests matches for real request types, explains results, investigates monitoring alerts and drafts audience-specific notes. Tzu verifies the quotes, checks proposed deadlines against Jira history and requires confirmation of the scope, clock and target. The replay engine calculates the figures. Rovo tools can inspect a permitted run, explore deadlines and create a private negotiation report on request. Only the owner can approve or activate terms. Tzu cannot sign or send a contract.
+When enabled, Claude Sonnet 5.5 on Forge identifies obligations and quotes the relevant wording. It suggests matches for real request types, explains results, investigates monitoring alerts and drafts audience-specific notes. Tzu verifies the quotes, checks proposed deadlines against Jira history and requires confirmation of the scope, clock and target. The replay engine calculates the figures. Rovo tools can inspect a permitted run, explore deadlines and create a private negotiation report on request. Only the owner can approve or activate terms. Tzu cannot sign or send a contract.
+
+Forge AI calls require an explicit environment match. Set `TZU_AI=production` in production or `TZU_AI=development` in development, then deploy that environment. Missing or mismatched values and staging disable these calls. Each production installation shares one lifetime USD 2 allowance across reviews. Development retains its existing USD 10 allowance. Neither refills automatically. When AI is unavailable, use **Review other terms** to continue manually. See [AI usage controls](docs/engineering.md#ai-usage-controls).
 
 An active agreement can have several linked obligations. Owners can review an amendment before switching the affected obligation, confirm deliveries and payments with an evidence reference, and reconcile monthly operating costs. Alerts stay in the owner's Tzu inbox.
 

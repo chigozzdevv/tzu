@@ -1,10 +1,7 @@
-import { getAppContext } from '@forge/api'
 import { chat, type Prompt } from '@forge/llm'
-import { maxBytes, maxOutput, model, reserve, Unavailable } from '@/agent/budget'
+import { enabled, maxBytes, maxOutput, model, reserve, Unavailable } from '@/agent/budget'
 
-export function enabled() {
-  return process.env.TZU_AI === 'development' && getAppContext().environmentType === 'DEVELOPMENT'
-}
+export { enabled }
 
 export async function requestModel(prompt: Prompt, tool: string) {
   if (
