@@ -3,7 +3,7 @@ import { kvs } from '@forge/kvs'
 import { enabled } from '@/agent/model'
 import { getPage } from '@/integrations/confluence/page'
 import { planFor, statusFor, tracking } from '@/monitor/store'
-import { registerPeople } from '@/privacy/cleanup'
+import { registerPeople, revokeReader } from '@/privacy/cleanup'
 import { reportEntries } from '@/reports/history'
 import { access, checkMember, grantsFor, installation } from '@/server/access'
 import { ReviewError } from '@/server/errors'
@@ -271,13 +271,14 @@ export async function invite(
     viewers.push(account)
     permissions.push({ account, grants })
   }
-  if (!remove) await registerPeople(id, [account], review.expires)
   if (viewers.length > 10) throw new ReviewError('A review can have up to ten invited readers.')
+  if (!remove) await registerPeople(id, [account], review.expires)
   await kvs.set(
     keyFor(id, 'info'),
     { ...review, viewers, permissions },
     { ttl: ttl(review.expires) },
   )
+  if (remove && account !== review.owner) await revokeReader(id, account)
   return { saved: true }
 }
 export async function remove(id: string, actor: string) {

@@ -15,21 +15,39 @@ export async function list<T>(prefix: string) {
 }
 export async function entries<T>(prefix: string) {
   const values = new Map<string, T>()
+  for await (const { key, value } of scan<T>(prefix)) values.set(key, value)
+  return values
+}
+async function* scan<T>(prefix: string) {
   const seen = new Set<string>()
   let cursor: string | undefined
   do {
     const query = kvs.query().where('key', WhereConditions.beginsWith(prefix)).limit(50)
     const page = await (cursor ? query.cursor(cursor) : query).getMany<T>()
-    for (const { key, value } of page.results) values.set(key, value)
+    yield* page.results
     cursor = page.nextCursor
     if (cursor && seen.has(cursor))
       throw new ReviewError('Incomplete storage query. Retry the request.', 'retry')
     if (cursor) seen.add(cursor)
   } while (cursor)
-  return values
 }
 
 type Manifest = { gzip?: boolean; version: string; parts: number; hash: string; expires: number }
+// Retain only manifests and part keys while paging through large evidence collections.
+export async function blobIndex(prefix: string) {
+  const manifests = new Map<string, Manifest>()
+  const parts = new Map<string, string[]>()
+  for await (const { key, value } of scan<Manifest | string>(prefix)) {
+    if (typeof value !== 'string') manifests.set(key, value)
+    else {
+      const parent = key.slice(0, key.lastIndexOf(':', key.lastIndexOf(':') - 1))
+      const keys = parts.get(parent) ?? []
+      keys.push(key)
+      parts.set(parent, keys)
+    }
+  }
+  return { manifests, parts }
+}
 export async function putBlob(key: string, value: unknown, expires: number) {
   const raw = Buffer.from(JSON.stringify(value))
   const gzip = raw.length > 64000

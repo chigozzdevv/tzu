@@ -21,10 +21,12 @@ import type { Envelope, Input, Method, Output } from '@/shared/invoke'
 import { pairing } from '@/shared/operations'
 import { defaultPolicy } from '@/shared/portfolio'
 import type { Configuration } from '@/shared/review'
+import { digest } from '@/storage/digest'
 import { getBlob, keyFor, list, putBlob } from '@/storage/records'
 
 const db = vi.hoisted(() => new Map<string, unknown>())
 const flags = vi.hoisted(() => ({
+  closedAccount: '',
   fastFirst: false,
   skip: 0,
   repeated: false,
@@ -239,6 +241,12 @@ vi.mock('@forge/api', () => {
     },
   }
   return {
+    privacy: {
+      reportPersonalData: async (people: { accountId: string }[]) =>
+        people
+          .filter((p) => p.accountId === flags.closedAccount)
+          .map((p) => ({ ...p, status: 'closed' })),
+    },
     webTrigger: {
       getUrl: async () =>
         'https://986b0802-920f-4256-89c0-7eb20d6d1a34.webtrigger.atlassian.app/public/fixture',
@@ -377,6 +385,7 @@ beforeEach(() => {
   db.clear()
   jobs.length = 0
   flags.count = 1
+  flags.closedAccount = ''
   flags.fastFirst = false
   flags.skip = 0
   flags.rateFields = false
@@ -2216,4 +2225,67 @@ it('requires access to the mapped Jira project even for an empty statement', () 
       ok: false,
       code: 'forbidden',
     })
+  }))
+
+it('removes revoked reader links and ignores a stale legacy link when a former reader closes', () =>
+  fixedDate(async () => {
+    const { review, run, args } = await savedTerms()
+    await ok('decide', args)
+    await activateTerms(args)
+    const key = 'person:' + digest('reader') + ':' + review
+    await ok('invite', { review, account: 'reader', remove: false })
+    const legacy = db.get(key) as Record<string, unknown>
+    expect(legacy).toBeDefined()
+    await ok('invite', { review, account: 'reader', remove: true })
+    expect(db.has(key)).toBe(false)
+    delete legacy.rosterUntil
+    db.set(key, legacy)
+    flags.closedAccount = 'reader'
+    await cleanup()
+    expect(db.has(key)).toBe(false)
+    expect(db.has('erase:' + review)).toBe(false)
+    expect((await ok('open', { review })).watch?.run).toBe(run)
+    expect((await ok('result', { review, run }))?.decisions).toHaveLength(2)
+    expect(db.has('watch:' + review)).toBe(true)
+  }))
+
+it('revokes a closed reader without closing the owner’s agreement and erases their own review', () =>
+  fixedDate(async () => {
+    const { review } = await savedTerms()
+    await ok('invite', { review, account: 'reader', remove: false })
+    const own = await ok('create', { page: '42', version: 1 }, 'reader')
+    flags.closedAccount = 'reader'
+    await cleanup()
+    expect(await invoke('open', { review }, 'reader')).toMatchObject({
+      ok: false,
+      code: 'forbidden',
+    })
+    expect(db.get(keyFor(review, 'info'))).toMatchObject({ viewers: [], permissions: [] })
+    expect(db.has(keyFor(own.review, 'info'))).toBe(false)
+    expect(db.has('actor:' + digest('reader') + ':' + own.review)).toBe(false)
+  }))
+
+it('removes closed support accounts from saved and active mappings after a separate reader grant is revoked', () =>
+  fixedDate(async () => {
+    const { review, run, args, snapshot } = await savedTerms({
+      ...settings.scope,
+      support: ['agent', 'other'],
+    })
+    await ok('decide', args)
+    await activateTerms(args)
+    await ok('invite', { review, account: 'agent', remove: false })
+    await ok('invite', { review, account: 'agent', remove: true })
+    const key = 'person:' + digest('agent') + ':' + review
+    expect(db.has(key)).toBe(true)
+    flags.closedAccount = 'agent'
+    await cleanup()
+    expect(db.has(key)).toBe(false)
+    expect(db.get(keyFor(review, 'tracking'))).toMatchObject({ scope: { support: ['other'] } })
+    expect(await getBlob(keyFor(review, 'evidence:' + snapshot.id))).toMatchObject({
+      settings: { scope: { support: ['other'] } },
+    })
+    const result = await ok('result', { review, run })
+    expect(result?.analysis.settings.scope.support).toEqual(['other'])
+    expect(result?.results[0]?.monthly[0]?.met).toBe(1)
+    expect(db.has('watch:' + review)).toBe(true)
   }))

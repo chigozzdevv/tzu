@@ -78,6 +78,7 @@ export async function checkContract(id: string, cursor?: string, origin?: Job['o
       current &&
       current.expires > Date.now() &&
       current.watch.id === watch.id &&
+      digest(current.scope ?? null) === digest(scope ?? null) &&
       digest(current.watch.policy) === digest(watch.policy) &&
       !!(await kvs.get(keyFor(id, 'info')))
     )
@@ -94,6 +95,7 @@ export async function checkContract(id: string, cursor?: string, origin?: Job['o
       last = await upgradeBaseline(id, watch, expires, last)
       await access(id, review.owner, true)
       if (scope && watch.terms) {
+        if (!scope.support.length) throw new ReviewError('Check the support roster.')
         const binding = digest({ watch, scope })
         const pending = cursor
           ? await getBlob<{ batch: Batch; binding: string }>(keyFor(id, 'observe:' + cursor))

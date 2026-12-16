@@ -238,13 +238,10 @@ async function commitActivation(
     const key = keyFor(id, 'source')
     await putBlob(key, await getBlob<Intake['documents']>(key), retain)
   }
-  await registerPeople(
-    id,
-    [review.owner, ...review.viewers, ...(scope ? [...scope.support, ...scope.bots] : [])],
-    retain,
-  )
   const info = await kvs.get<Review>(keyFor(id, 'info'))
   if (!info || info.owner !== review.owner) denied()
+  await registerPeople(id, [info.owner, ...info.viewers], retain)
+  if (scope) await registerPeople(id, [...scope.support, ...scope.bots], retain, true)
   const tx = kvs
     .transact()
     .set(keyFor(id, 'info'), { ...info, expires: retain }, undefined, { ttl: ttl(retain) })

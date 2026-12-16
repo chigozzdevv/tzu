@@ -28,7 +28,7 @@ export async function preserve(ready: Ready, decision: Decision, expires: number
         await kvs.set(k, { ...row, expires }, retention)
     })
   }
-  await registerPeople(review, [...scope.support, ...scope.bots], expires)
+  await registerPeople(review, [...scope.support, ...scope.bots], expires, true)
   for (let i = 0; i < tasks.length; i += 5)
     await Promise.all(tasks.slice(i, i + 5).map((task) => task()))
   await putBlob(key('ready:' + id), { ...ready, expires }, expires)

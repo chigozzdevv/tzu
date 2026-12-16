@@ -168,7 +168,7 @@ export async function collect(
   )
     throw new ReviewError('Choose a source passage or enter a manual scenario.')
   if ('settings' in options)
-    await registerPeople(review, [...scope.support, ...scope.bots], state.cutoff + 7 * day)
+    await registerPeople(review, [...scope.support, ...scope.bots], state.cutoff + 7 * day, true)
   const done = await advanceBatch(state, cutoff + 12500, state.next ? 18 : 5)
   const progress = { collection, total: state.issues.length, done: state.next, gaps: state.gaps }
   if (!done) {
