@@ -25,6 +25,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run check:manifest
+      - run: node scripts/build-forge.mjs --marketplace --check
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
         env:

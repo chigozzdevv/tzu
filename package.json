@@ -17,6 +17,7 @@
     "build": "npm run typecheck && npm run build:forge && npm run build -w src/web && npm run build -w site",
     "check:manifest": "node scripts/check-manifest.mjs",
     "build:forge": "node scripts/build-forge.mjs",
+    "build:marketplace": "npm run build -w src/web && node scripts/build-forge.mjs --marketplace",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "node scripts/check-paths.mjs && biome check src site tests scripts --diagnostic-level=warn",
