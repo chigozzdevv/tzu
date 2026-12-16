@@ -95,7 +95,8 @@ export function Workspace({ connect, scope }: Options & { connect: Connect }) {
       pathRef.current = next
       setPath(next)
       lock('')
-      reload()
+      // Writes already request a refresh. Moving between views of the same review does not.
+      if (dashboard(next) || next === '/inbox' || next.endsWith('/active')) reload()
       window.scrollTo(0, 0)
     }
     async function start() {
@@ -132,8 +133,22 @@ export function Workspace({ connect, scope }: Options & { connect: Connect }) {
       const request = ++latest
       try {
         const data = await client.call('welcome', {})
+        let cursor = data.next
+        const seen = new Set<string>()
+        const rows = new Map(data.recent.map((item) => [item.id, item]))
+        while (cursor && request === latest) {
+          if (seen.has(cursor)) throw Error('Incomplete contract list.')
+          seen.add(cursor)
+          const page = await client.call('welcome', { cursor })
+          for (const item of page.recent) rows.set(item.id, item)
+          cursor = page.next
+        }
         if (request === latest) {
-          load(data)
+          load({
+            ...data,
+            next: undefined,
+            recent: [...rows.values()].sort((a, b) => b.created - a.created),
+          })
           warn('')
         }
       } catch {
@@ -143,7 +158,16 @@ export function Workspace({ connect, scope }: Options & { connect: Connect }) {
         }
       }
     }
-    refresh.current = check
+    let queued = false
+    const requestRefresh = () => {
+      if (queued) return
+      queued = true
+      queueMicrotask(() => {
+        queued = false
+        if (refresh.current === requestRefresh) void check()
+      })
+    }
+    refresh.current = requestRefresh
     void check()
     const timer = window.setInterval(check, 120000)
     document.addEventListener('visibilitychange', check)

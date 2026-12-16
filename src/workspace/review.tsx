@@ -1,9 +1,8 @@
-import { type ComponentType, useEffect, useState } from 'react'
+import { type ComponentType, lazy, Suspense, useEffect, useState } from 'react'
 import { Reading, useReading } from '@/review/assistant'
 import { LinkedTerms } from '@/review/links'
 import { Active, Alerts } from '@/review/monitor'
 import { Schedule } from '@/review/schedule'
-import { Service } from '@/review/service'
 import { SavedStatement } from '@/review/statement'
 import type { Obligation, PageReading } from '@/shared/insights'
 import type { Configuration, Effective, ReviewData } from '@/shared/review'
@@ -16,6 +15,8 @@ import { wording } from '@/ui/format'
 import { Spinner } from '@/ui/spinner'
 import type { Session } from '@/ui/types'
 import { ContractText, ReviewHistory } from '@/workspace/contract'
+
+const Service = lazy(async () => ({ default: (await import('@/review/service')).Service }))
 
 export type ScopeProps = {
   data: ReviewData
@@ -201,13 +202,15 @@ export function Review({ scope: ScopeForm, client, review, run, report, mode }: 
       )
     if (run && ready && !prior)
       return (
-        <Service
-          key={JSON.stringify(data.grants)}
-          data={data}
-          initial={ready}
-          report={report}
-          collect={refresh}
-        />
+        <Suspense fallback={<Spinner label={message} />}>
+          <Service
+            key={JSON.stringify(data.grants)}
+            data={data}
+            initial={ready}
+            report={report}
+            collect={refresh}
+          />
+        </Suspense>
       )
     if (mode === 'schedule' || schedule)
       return (

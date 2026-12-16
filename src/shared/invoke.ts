@@ -64,7 +64,8 @@ export type Api = {
     output?: Prediction
   }
   analyze: (input: { review: string; run: string }) => Finding
-  welcome: (input: Record<string, never>) => {
+  welcome: (input: { cursor?: string }) => {
+    next?: string
     jira: boolean
     installation: string
     recent: Entry[]

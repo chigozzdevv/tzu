@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { kvs } from '@forge/kvs'
+import { kvs, WhereConditions } from '@forge/kvs'
 import { enabled } from '@/agent/model'
 import { getPage } from '@/integrations/confluence/page'
 import { planFor, statusFor, tracking } from '@/monitor/store'
@@ -33,7 +33,7 @@ const index = (r: Review): IndexItem => ({
   created: r.created,
 })
 
-export async function welcome(actor: string) {
+export async function welcome(actor: string, { cursor }: Input<'welcome'> = {}) {
   type Entry = Output<'welcome'>['recent'][number]
   async function entry(item: IndexItem): Promise<Entry | undefined> {
     const review = await kvs.get<Review>(keyFor(item.id, 'info'))
@@ -80,12 +80,17 @@ export async function welcome(actor: string) {
     return { ...row, ...state }
   }
   const recent: Entry[] = []
-  const entries = (await list<IndexItem>(actorKey(actor))).sort((a, b) => b.created - a.created)
+  const query = kvs
+    .query()
+    .where('key', WhereConditions.beginsWith(actorKey(actor)))
+    .limit(12)
+  const page = await (cursor ? query.cursor(cursor) : query).getMany<IndexItem>()
+  const entries = page.results.map((row) => row.value).sort((a, b) => b.created - a.created)
   for (let i = 0; i < entries.length; i += 4) {
     const rows = await Promise.all(entries.slice(i, i + 4).map(entry))
     for (const row of rows) if (row) recent.push(row)
   }
-  return { ...installation(), recent }
+  return { ...installation(), recent, ...(page.nextCursor && { next: page.nextCursor }) }
 }
 export async function create(actor: string, page: string, version: number) {
   const source = await getPage(page)

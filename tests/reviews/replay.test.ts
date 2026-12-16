@@ -445,6 +445,12 @@ it('resumes 5 + 2, queues only identifiers and handles repeated replay delivery'
   expect(jobs).toEqual([{ review, id: saved.id }])
   const job = jobs[0]
   if (!job) throw Error('Missing job')
+  const key = keyFor(review, 'task:' + saved.id)
+  const manifest = db.get(key)
+  db.delete(key)
+  await expect(calculate(job)).rejects.toThrow()
+  expect(await invoke('result', ids)).toMatchObject({ ok: false, code: 'retry' })
+  db.set(key, manifest)
   await calculate(job)
   const firstResult = await ok('result', ids)
   expect(firstResult?.results[1]?.monthly[0]?.missed).toBe(7)
@@ -2383,4 +2389,18 @@ it('uses the contract timezone and month-end payments for partial schedule cover
       '2027-03-01',
     ),
   ).toContain('today or later')
+})
+
+it('loads a large portfolio in bounded pages and rechecks ownership on each page', async () => {
+  const reviews = new Set<string>()
+  for (let n = 0; n < 15; n++) reviews.add((await ok('create', { page: '42', version: 1 })).review)
+  const page = await ok('welcome', {})
+  expect(page.recent).toHaveLength(12)
+  expect(page.next).toBeTruthy()
+  const second = await ok('welcome', { cursor: page.next })
+  expect(second.next).toBeUndefined()
+  expect(new Set([...page.recent, ...second.recent].map((r) => r.id))).toEqual(reviews)
+  expect((await ok('welcome', { cursor: page.next }, 'stranger')).recent).toEqual([])
+  flags.closed = true
+  expect((await ok('welcome', { cursor: page.next })).recent).toEqual([])
 })

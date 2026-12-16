@@ -209,3 +209,60 @@ for (const isPlan of [false, true])
       expect(linked).toBe(isPlan ? 'amendmentUpdated terms' : 'obligation')
     },
   )
+
+test('combines dashboard pages and hides Jira details if inbox access changes', async ({
+  page,
+}) => {
+  let denied = false
+  const note = {
+    id: 'f'.repeat(32),
+    review,
+    created: Date.now(),
+    read: false,
+    event: 'service',
+    message: 'Service update',
+    detail: 'Check access',
+  }
+  await page.exposeFunction('inboxCall', (method: string, input: { cursor?: string }) => {
+    if (method === 'welcome')
+      return {
+        jira: true,
+        installation: 'local',
+        ...(input.cursor
+          ? { recent: [{ id: review, created: 2, title, notices: [note] }] }
+          : { next: 'next', recent: [{ id: next, created: 1, title: 'Earlier agreement' }] }),
+      }
+    if (method === 'alertDetails') {
+      if (denied) throw Error('Access unavailable')
+      return [{ ...note, event: 'risk', message: 'Monthly target at risk', detail: '3 missed' }]
+    }
+    throw Error(method)
+  })
+  await page.route('**/bridge.ts*', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `
+    export async function connect(){
+      let move
+      return {history:{location:{pathname:'/'},listen(fn){move=fn;return ()=>{}}},client:{
+        navigate(pathname){move({pathname})},call:window.inboxCall}}
+    }`,
+    }),
+  )
+  await page.route('**/frame', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<iframe src="/" width="900" height="800"></iframe>',
+    }),
+  )
+  await page.goto('/frame')
+  const app = page.frameLocator('iframe')
+  await expect(app.locator('.open-contract')).toHaveText([title, 'Earlier agreement'])
+  await app.getByRole('button', { name: 'Inbox, 1 unread' }).click()
+  await expect(app.locator('.mail-item')).toContainText('3 missed')
+  denied = true
+  await app.locator('body').evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(app.locator('.mail-item')).toContainText('Service update')
+  await expect(app.getByText(/3 missed/)).toHaveCount(0)
+  await expect(app.getByRole('button', { name: 'Mark all as read' })).toBeVisible()
+})

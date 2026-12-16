@@ -100,7 +100,7 @@ export const handler = makeResolver<Bridge>({
   projection: route('projection', projection),
   analyze: route('analyze', analyze),
   capacity: route('capacity', capacity),
-  welcome: route('welcome', (actor) => welcome(actor)),
+  welcome: route('welcome', welcome),
   alerts: route('alerts', updatePolicy),
   readFeed: route('readFeed', readFeed),
   changeFeed: route('changeFeed', changeFeed),

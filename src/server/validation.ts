@@ -132,7 +132,7 @@ export const schemas = {
     text: z.string().trim().min(1).max(120000).optional(),
   }),
   capacity: z.strictObject({ ...ref, pool: label }),
-  welcome: z.strictObject({}),
+  welcome: z.strictObject({ cursor: z.string().min(1).max(4096).optional() }),
   alerts: z.strictObject({ ...ref, watch: id, policy }),
   readFeed: z.strictObject(ref),
   changeFeed: z.strictObject({

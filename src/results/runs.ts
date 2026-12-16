@@ -4,14 +4,14 @@ import { missingServices, servicesIn } from '@/engine/coverage'
 import { engineVersion } from '@/engine/replay'
 import { remember, searchPage } from '@/integrations/jira/search'
 import type { Job } from '@/jobs/replay'
-import { calculate } from '@/jobs/replay'
+import { calculate, replayStatus } from '@/jobs/replay'
 import { access, grantsFor, verifyTickets } from '@/server/access'
 import { denied, expired, ReviewError } from '@/server/errors'
 import type { Evidence, Input, Ready } from '@/shared/invoke'
 import type { Analysis } from '@/shared/review'
 import { digest } from '@/storage/digest'
 import { verifyRule } from '@/storage/effective'
-import { day, getBlob, keyFor, putBlob, replayUntil } from '@/storage/records'
+import { day, getBlob, keyFor, putBlob, replayUntil, ttl } from '@/storage/records'
 
 export async function save(actor: string, { review, snapshot, scenarios }: Input<'save'>) {
   const { review: ref } = await access(review, actor, true)
@@ -59,6 +59,7 @@ export async function storeRun(
     await calculate(job)
     return { id, ready: true }
   }
+  await kvs.set(replayStatus(job), { until: Date.now() + 5 * 60000 }, { ttl: ttl(expires) })
   const queue = new Queue<Job>({ key: 'replay' })
   await queue.push({ body: job, concurrency: { key: 'replay', limit: 2 } })
   return { id, ready: false }
@@ -91,7 +92,19 @@ export async function loadRun(
   const grants = grantsFor(membership.review, actor)
   if (!grants.includes('evidence')) denied()
   const marker = await kvs.get<{ expires: number }>(keyFor(review, `run:${run}`))
-  if (!marker) return null
+  if (!marker) {
+    if (membership.review.owner === actor) {
+      const pending = await kvs.get<{ until?: number; failed?: boolean }>(
+        replayStatus({ review, id: run }),
+      )
+      if (pending && (pending.failed || (pending.until ?? 0) <= Date.now()))
+        throw new ReviewError(
+          'The replay did not finish. Reopen the contract and run the comparison again.',
+          'retry',
+        )
+    }
+    return null
+  }
   if (marker.expires <= Date.now()) expired()
   const data = await getBlob<Ready>(keyFor(review, `ready:${run}`))
   if (data.analysis.review !== review || data.analysis.id !== run) denied()
