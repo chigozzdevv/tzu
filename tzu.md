@@ -5,7 +5,7 @@
 Simulate the operational impact of every contract before you sign, then monitor it once it's active.
 
 Product and engineering decisions · 13 December 2026 · Confluence Cloud, Jira Service Management and Atlassian Forge  
-**Development update · 14 December 2026.** The first release is registered and deployed to a private Forge development environment. The [engineering record](docs/engineering.md) covers validation and remaining limits. This document describes the original design and release plan. Section 8 defines the five agent tools, result formats and report workflow.
+**Development update · 14 December 2026.** The first release is registered and deployed to a private Forge development environment. This document describes the original design and release plan. Section 8 defines the five agent tools, result formats and report workflow.
 
 [Product](#1-product) · [Confluence](#2-how-confluence-works) · [Screens](#3-screens) · [Flows](#4-user-flows) · [Architecture](#5-architecture) · [APIs](#6-reading-the-evidence) · [Simulation](#7-simulation-rules) · [Agent](#8-tzu-the-agent) · [Tool schemas](#inputs-and-outputs) · [Charts](#charts-and-response-blocks) · [Reports](#reports-in-the-first-release) · [Storage](#9-storage-and-access) · [Monitoring](#10-monitoring) · [Build](#11-build-and-release) · [Tests](#12-acceptance-tests) · [Sources](#13-documentation)
 

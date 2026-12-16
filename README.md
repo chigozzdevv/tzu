@@ -16,11 +16,11 @@ Forge hosts the workspace, storage, hourly checks and queues. Install on Conflue
 
 Claude Sonnet 5.5 on Forge reads contract wording in context, identifies obligations, quotes the source and suggests matching Jira request types. It also interprets questions about a saved review, explains results, investigates monitoring alerts and drafts audience-specific notes. Tzu checks the quotes and verifies proposed changes against the question and the services in the review. The replay engine calculates the figures from recorded events. Rovo tools can inspect a permitted run, explore alternatives and create a private negotiation report on request. Only the owner can approve or activate terms. Tzu cannot sign or send a contract.
 
-Use `TZU_AI=marketplace` on the licensed production app, `TZU_AI=production` on the shared judge app and `TZU_AI=development` for development. Redeploy the matching environment. Each paying installation has a USD 2 allowance per UTC calendar month. Trials have USD 0.50 once. The judge and development allowances remain USD 2 and USD 10 respectively for the life of each installation. When AI is unavailable, use **Review other terms** to continue manually. See [AI usage controls](docs/engineering.md#ai-usage-controls).
+Use `TZU_AI=marketplace` on the licensed production app, `TZU_AI=production` on the shared judge app and `TZU_AI=development` for development. Redeploy the matching environment. Each paying installation has a USD 2 allowance per UTC calendar month. Trials have USD 0.50 once. The judge and development allowances remain USD 2 and USD 10 respectively for the life of each installation. When AI is unavailable, use **Review other terms** to continue manually.
 
 An active agreement can have several linked obligations. Owners can review an amendment before switching the affected obligation, confirm deliveries and payments with an evidence reference, and reconcile monthly operating costs. Alerts stay in the owner's Tzu inbox.
 
-**Forecasting** uses complete Jira months to estimate next month's request volume, then tests a confirmed roster against the current terms, proposal and counteroffer. The [engineering record](docs/engineering.md) explains the evidence thresholds, monthly accuracy checks, limitations and verification history.
+**Forecasting** uses complete Jira months to estimate next month's request volume, then tests a confirmed roster against the current terms, proposal and counteroffer.
 
 Owners can verify an uncertain first reply from **Evidence** after the deadline using a reference and reason. Each correction creates a new result. Active monitoring reuses a verification for up to seven days while the Jira request is unchanged. Review history includes an owner-only activity log. Reopening a draft as its owner renews its 30-day retention.
 
@@ -28,7 +28,7 @@ A Jira snapshot can be used for edits for seven days from collection. Accepting 
 
 **More actions** includes a review question field for finding tickets, checking scope and trying a deadline. Confirming a proposed deadline updates the counteroffer locally. A separate decision activates agreed terms.
 
-New saved service briefs preserve their wording and figures at the selected revision. Active monitoring reports use the selected month's verified counts and store aggregate revisions separately from the proposal. Tzu verifies current Jira access before showing a saved statement or detailed service alert. [Monitoring and retention](docs/engineering.md#monitoring-and-retention) covers incomplete checks, older reports and closed accounts.
+New saved service briefs preserve their wording and figures at the selected revision. Active monitoring reports use the selected month's verified counts and store aggregate revisions separately from the proposal. Tzu verifies current Jira access before showing a saved statement or detailed service alert.
 
 For a new service review, the default period is the last complete month in the selected time zone. The time zone controls monthly boundaries and business hours. A 24/7 deadline counts elapsed minutes. Check **Evidence settings** to change how requests are grouped or record a different assumption. When the wording leaves an exception unclear, confirm the assumption before running.
 
@@ -40,7 +40,7 @@ Resolution-only reviews skip comment collection. Switching to a first reply in e
 
 In **Impact**, Tzu uses saved staffing figures and the shift forecast to price each option it can. **Test staffing** estimates hours when there is enough history. Use **Enter planned hours** for a manual estimate. A dash means the cost is unknown. Monthly payroll is optional and should exclude extra hours. Enter the team’s available extra hours before commitments so Tzu can subtract hours reserved for other contracts once.
 
-An optional company-run command reads payroll and workforce systems directly. Only signed monthly totals go to the chosen Tzu review. Confluence supplies contract wording. See [setup and scope](docs/engineering.md#payroll-and-shifts).
+An optional company-run command reads payroll and workforce systems directly. Only signed monthly totals go to the chosen Tzu review. Confluence supplies contract wording.
 
 ## Local preview
 
@@ -95,10 +95,7 @@ The [checks workflow](.github/workflows/checks.yml) runs these commands on pull 
 
 The backend entry is `src/index.ts`. An esbuild step resolves `@/` imports to the generated `src/bundle.js` used by Forge. Vite builds the embedded app into `static/workspace` and the independent public site into `site/dist`. Generated output stays outside Git.
 
-## Guides
-
-- [Engineering record and verification](docs/engineering.md)
-- [Product and simulation rules](tzu.md)
+See [Product and simulation rules](tzu.md) for the original design and release plan.
 
 ## Atlassian Rovo MCP
 
@@ -114,7 +111,7 @@ Use whole minutes for deadlines. A comparison changes one covered service on the
 
 ## Forge CLI
 
-Use the root manifest for the free shared installation. The [Marketplace build](docs/marketplace.md#release-procedure) has its own registration and server-side licensing checks. Do not submit the shared app ID to Marketplace.
+Use the root manifest for the free shared installation. The Marketplace build has its own registration and server-side licensing checks. Do not submit the shared app ID to Marketplace.
 
 Set `ATLASSIAN_FORGE` to the Atlassian CLI executable to avoid conflicts with Foundry. After building, run `"$ATLASSIAN_FORGE" lint` and `"$ATLASSIAN_FORGE" deploy --environment development` from the repository root.
 
