@@ -2,6 +2,14 @@
 
 Keep this record with changes to the product. Each entry should name the decision it supports, the evidence it uses, how it can fail, and what was verified. Keep customer wording, Jira records and credentials out of this file.
 
+## 16 December 2026 · Can a new site install and run a review?
+
+An existing administrator used the shared installation link on a separate Cloud Developer Bundle site. Production 2.0.0 connected to Confluence and Jira and opened an empty dashboard. The test covered a new installation under the same account. It did not exercise an independent administrator, historical Jira data or production Rovo. The [developer bundle lacks Rovo](https://community.developer.atlassian.com/t/rovo-agents-chat-not-appearing-on-new-cloud-developer-bundle-site-cant-test-forge-rovo-agent-rovo-mcp-app-for-codegeist/104157/2). Use a [Rovo-enabled demo site](https://developer.atlassian.com/platform/forge/provision-a-demo-development-site/) for agent checks.
+
+Forge AI identified the submission deadline and separated two annual rent periods from [a public lease, §1.06](https://www.sec.gov/Archives/edgar/data/1645260/000149315222024814/ex10-1.htm). After entering the first payment dates and the prior rate, the base rent comparison rose from USD 249,256.44 to USD 256,734.12. The saved comparison and report both showed USD 7,477.68 after reopening the selected term. No decision was recorded.
+
+This check exposed a truncated title when a pasted heading contained initials. The [browser regression](../tests/browser/sample.spec.ts) covers initials, section numbers and the first sentence of a clause. The fix applies to new reviews and leaves saved sources intact.
+
 ## AI usage controls
 
 On 16 December 2026 the production review flow gained a separate lifetime allowance of USD 2 per Forge installation. Each environment needs its matching `TZU_AI` value. To turn off paid calls, unset that variable in the affected environment and redeploy. Keep the same ledger on redeploy. Deleting a review does not restore its spent allowance.

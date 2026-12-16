@@ -64,12 +64,13 @@ export function Intake() {
   function submit() {
     task(async () => {
       const docs = [...documents]
-      if (text.trim())
-        docs.push({
-          text: text.trim(),
-          title: text.trim().split(/[.\n]/)[0]?.slice(0, 72).trim() || 'Contract',
-          kind: 'text',
-        })
+      const clause = text.trim()
+      if (clause) {
+        // Stop at a line or sentence boundary, keeping periods in U.S.A. and §1.06.
+        const [heading] = clause.split(/[\r\n]|(?<!\.\p{L})\.(?=\s|$)/u, 1)
+        const title = heading?.slice(0, 72).trim() || 'Contract'
+        docs.push({ text: clause, title, kind: 'text' })
+      }
       if (docs.reduce((sum, d) => sum + d.text.length, 0) > 120000)
         throw Error('Select up to 120,000 characters for this review.')
       const source = page && { id: page.id, version: page.version }

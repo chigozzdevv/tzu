@@ -150,6 +150,15 @@ test('a blank workspace preserves typed terms across inbox and reads TXT, DOCX a
     await expect(terms).toContainText(text)
 })
 
+test('keep initials and section numbers in a pasted contract title', async ({ page }) => {
+  await page.goto('/')
+  await button(page, 'New review').click()
+  const title = 'U.S.A. · Lease §1.06 · Base rent'
+  await page.getByLabel('Contract or clause').fill(title + '\nRent is paid monthly.')
+  await button(page, 'Continue').click()
+  await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
+})
+
 test('map a lease, compare its cost and keep the saved decision on the dashboard', async ({
   page,
 }) => {
@@ -159,6 +168,7 @@ test('map a lease, compare its cost and keep the saved decision on the dashboard
     .getByLabel('Contract or clause')
     .fill('Office lease. Rent is USD 500 per month for a year.')
   await button(page, 'Continue').click()
+  await expect(page.getByRole('heading', { name: 'Office lease', exact: true })).toBeVisible()
   await button(page, 'Review payments or delivery').click()
   await page.getByLabel('Currency').fill('USD')
   await page.getByLabel('Term in months').fill('12')
