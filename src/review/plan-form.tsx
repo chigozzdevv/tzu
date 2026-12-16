@@ -1,7 +1,7 @@
 import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import type { Obligation } from '@/shared/insights'
-import type { Plan, Price } from '@/shared/portfolio'
+import type { Plan, PlanRecord, Price } from '@/shared/portfolio'
 import type { Source } from '@/shared/review'
 
 export function PriceFields({
@@ -58,6 +58,7 @@ export function PlanForm({
   source,
   term,
   initial,
+  previous,
   save,
   busy,
   cancel,
@@ -65,6 +66,7 @@ export function PlanForm({
   source: Source
   term?: Obligation
   initial?: Plan
+  previous?: PlanRecord
   save: (p: Plan) => void
   busy: boolean
   cancel: () => void
@@ -74,10 +76,30 @@ export function PlanForm({
       ? initial.kind === 'lease'
       : term
         ? term.kind === 'lease'
-        : /rent|lease/i.test(source.title + ' ' + source.passages[0]?.text),
+        : previous
+          ? previous.plan.kind === 'lease'
+          : /rent|lease/i.test(source.title + ' ' + source.passages[0]?.text),
   )
-  const [baseline, compare] = useState(!!initial?.current)
   const [passage, select] = useState(initial?.passage ?? term?.passage ?? source.passages[0]?.id)
+  const kind = lease ? 'lease' : 'delivery'
+  const saved = initial?.kind === kind && initial.passage === passage ? initial : undefined
+  const selected = term?.kind === kind && term.passage === passage ? term : undefined
+  const origin = saved ?? selected
+  const [entered, typeCurrency] = useState<string>()
+  const currency =
+    entered ??
+    origin?.currency ??
+    (previous?.plan.kind === kind && !selected ? previous.plan.currency : '')
+  const changedCurrency = !!origin?.currency && origin.currency !== currency.trim().toUpperCase()
+  const prior =
+    previous?.plan.kind === kind && previous.plan.currency === currency.trim().toUpperCase()
+      ? previous.choice === 'revise'
+        ? previous.plan.offer
+        : previous.plan.proposal
+      : undefined
+  const current = saved?.currency === currency.trim().toUpperCase() ? saved.current : prior
+  const [manual, compare] = useState<boolean>()
+  const baseline = manual ?? !!current
   const [dates, update] = useState(initial?.dates ?? [])
   const [error, warn] = useState('')
   function submit(form: HTMLFormElement) {
@@ -90,13 +112,21 @@ export function PlanForm({
     const proposal = readPrice(f, 'Proposal')
     if (!passage) return
     save({
-      zone: initial?.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+      zone:
+        initial?.zone ?? previous?.plan.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
       passage,
-      kind: lease ? 'lease' : 'delivery',
+      kind,
       currency,
       months: lease ? Number(f.get('months')) : 1,
       proposal,
-      offer: initial?.offer ?? proposal,
+      offer:
+        saved &&
+        saved.currency === currency &&
+        (saved.offer.amount !== saved.proposal.amount ||
+          saved.offer.charge !== saved.proposal.charge ||
+          saved.offer.due !== saved.proposal.due)
+          ? saved.offer
+          : proposal,
       ...(baseline ? { current: readPrice(f, 'Current') } : {}),
       dates,
     })
@@ -113,7 +143,11 @@ export function PlanForm({
         Obligation
         <select
           value={lease ? 'lease' : 'delivery'}
-          onChange={(e) => setLease(e.target.value === 'lease')}
+          onChange={(e) => {
+            setLease(e.target.value === 'lease')
+            typeCurrency(undefined)
+            compare(undefined)
+          }}
         >
           <option value="lease">Lease or recurring payment</option>
           <option value="delivery">Delivery milestone</option>
@@ -122,7 +156,14 @@ export function PlanForm({
       {source.passages.length > 1 && (
         <label>
           Source passage
-          <select value={passage} onChange={(e) => select(e.target.value)}>
+          <select
+            value={passage}
+            onChange={(e) => {
+              select(e.target.value)
+              typeCurrency(undefined)
+              compare(undefined)
+            }}
+          >
             {source.passages.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.text.slice(0, 95)}
@@ -140,7 +181,8 @@ export function PlanForm({
             placeholder="USD"
             required
             maxLength={3}
-            defaultValue={initial?.currency ?? term?.currency}
+            value={currency}
+            onChange={(e) => typeCurrency(e.target.value.toUpperCase())}
           />
         </label>
         {lease && (
@@ -151,18 +193,35 @@ export function PlanForm({
               min={1}
               max={600}
               name="months"
+              key={passage}
               required
-              defaultValue={initial?.months ?? term?.months}
+              defaultValue={origin?.months}
             />
           </label>
         )}
       </div>
-      <PriceFields title="Proposal" price={initial?.proposal ?? term} lease={lease} />
+      <PriceFields
+        key={kind + passage + changedCurrency}
+        title="Proposal"
+        price={
+          changedCurrency
+            ? { due: (saved?.proposal ?? selected)?.due }
+            : (saved?.proposal ?? selected)
+        }
+        lease={lease}
+      />
       <label className="tc-check">
         <input type="checkbox" checked={baseline} onChange={(e) => compare(e.target.checked)} />
         Compare with current terms
       </label>
-      {baseline && <PriceFields title="Current" price={initial?.current} lease={lease} />}
+      {baseline && (
+        <PriceFields
+          key={kind + passage + (current ? 'known' : 'custom')}
+          title="Current"
+          price={current}
+          lease={lease}
+        />
+      )}
       {dates.map((d, i) => (
         <div className="date-line" key={String(i) + '-due'}>
           <label>

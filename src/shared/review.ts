@@ -120,6 +120,8 @@ export type AuditEvent = {
   revision?: number
 }
 export type ReviewData = {
+  activeScope?: Scope
+  amendment?: { scope?: Scope; terms?: Terms; plan?: PlanRecord }
   previous?: Source
   link?: Link
   replacedBy?: string

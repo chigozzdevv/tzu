@@ -204,6 +204,7 @@ export const schemas = {
       page: z.strictObject({ id: page, version: z.int().positive() }).optional(),
     })
     .refine((d) => d.documents.reduce((n, entry) => n + entry.text.length, 0) <= 120000),
+  projects: z.strictObject(ref),
   authors: z.strictObject({ ...ref, project }),
   examples: z.strictObject({ ...ref, project: project.optional() }),
   probe: z.strictObject({ ...ref, key: ticketKey }),
@@ -252,6 +253,7 @@ export const schemas = {
     operation: id,
   }),
   export: z.strictObject({ ...ref, report: id }),
+  readers: z.strictObject(ref),
   invite: z.strictObject({
     ...ref,
     account,

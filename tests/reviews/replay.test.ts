@@ -423,6 +423,8 @@ it('checks request access on demand without retaining author previews or leaking
   const { review } = await ok('create', { page: '42', version: 1 })
   const size = db.size
   const input = { review, key: 'HELP-1' }
+  expect(await ok('projects', { review })).toEqual([{ key: 'HELP', name: 'Help Desk' }])
+  expect((await invoke('projects', { review }, 'stranger')).ok).toBe(false)
   expect(await ok('examples', { review })).toEqual([{ key: 'HELP-1', created: epoch }])
   expect(await ok('examples', { review, project: 'HELP' })).toEqual([
     { key: 'HELP-1', created: epoch },
@@ -668,6 +670,44 @@ it('denies MCP reads after revocation and rejects forbidden inputs and mismatche
   })
   flags.denied = true
   expect(await mcpCompare({ ...input, minutes: 90 }, who)).toMatchObject({ status: 'forbidden' })
+})
+it('resolves a unique review result and service for reads, never guesses or writes implicitly', async () => {
+  const { review, run, input } = await fixture()
+  const who = { principal: { accountId: 'owner' } }
+  const args = { review_id: review }
+  const link = { result_url: '/apps/123/reviews/' + review }
+  expect(await gatherContext(args, who)).toMatchObject({
+    observed: 1,
+    url: link.result_url + '/runs/' + run,
+  })
+  expect(await simulate({ ...args, minutes: 151 }, who)).toMatchObject({
+    tested: { service: 'Core', minutes: 151 },
+  })
+  expect(await simulate({ ...args, service: 'Unlisted', minutes: 151 }, who)).toMatchObject({
+    status: 'needs_input',
+  })
+  expect(await optimize(args, who)).toMatchObject({
+    status: 'needs_input',
+    services: ['Core', 'Integrations'],
+  })
+  expect(await generateReport({ ...args, operation_id: 'a'.repeat(32) }, who)).toMatchObject({
+    status: 'needs_input',
+  })
+  expect(await mcpCompare({ ...link, minutes: 151 }, who)).toMatchObject({ service: 'Core' })
+  expect(await mcpScope(link, { principal: { accountId: 'stranger' } })).toMatchObject({
+    status: 'forbidden',
+  })
+  const second = await ok('save', {
+    ...input,
+    scenarios: [{ ...draft, limits: [{ service: 'Core', minutes: 120 }] }],
+  })
+  expect(await optimize({ ...args, run_id: second.id }, who)).toMatchObject({
+    service: 'Core',
+    best: { minutes: 150 },
+  })
+  expect(await gatherContext(args, who)).toMatchObject({ status: 'needs_input' })
+  expect(await mcpScope(link, who)).toMatchObject({ status: 'needs_input' })
+  expect(await gatherContext({ ...args, run_id: run }, who)).toMatchObject({ observed: 1 })
 })
 it('validates five native tool results and rejects a forged actor or nested settings', async () => {
   const { review, run } = await fixture()
@@ -1794,6 +1834,11 @@ it('enforces granular grants on both saved scenarios and replay results', () =>
       ),
     ).not.toContain('estimatedMonthlyCost')
     await ok('invite', { ...invite, grants: ['contract', 'evidence', 'finance'] })
+    expect(await ok('readers', { review })).toEqual([
+      { account: 'reader', grants: ['contract', 'evidence', 'finance'] },
+    ])
+    expect((await invoke('readers', { review }, 'reader')).ok).toBe(false)
+    expect((await invoke('readers', { review }, 'stranger')).ok).toBe(false)
     expect((await read())?.results[0]?.terms.staffing).toEqual(staffPlan)
     await ok('invite', { ...invite, grants: ['contract', 'evidence', 'decisions'] })
     expect((await read())?.decisions[0]?.reason).toBe(args.reason)
@@ -2177,6 +2222,8 @@ it('tracks multiple obligations independently and restricts amendment activation
     const a = await beginLink(review, 'amendment', '2', 'Deliver within 45 days.')
     const b = await beginLink(review, 'amendment', '3', 'Deliver within 60 days.')
     const c = await beginLink(review, 'amendment', '4', 'Lease payments due monthly.')
+    expect((await ok('open', { review: a })).amendment?.plan?.id).toBe(first.id)
+    expect((await ok('open', { review: extra })).amendment).toBeUndefined()
     expect((await invoke('confirmPlan', await linkedPlan(c, 'lease'))).ok).toBe(false)
     expect((await ok('open', { review })).watch?.id).toBe(first.id)
     const pa = await linkedPlan(a),
@@ -2184,6 +2231,7 @@ it('tracks multiple obligations independently and restricts amendment activation
     const results = await Promise.all([invoke('confirmPlan', pa), invoke('confirmPlan', pb)])
     expect(results.filter((r) => r.ok)).toHaveLength(1)
     const winner = results[0]?.ok ? pa : pb
+    expect((await ok('open', { review: winner.review === a ? b : a })).amendment).toBeUndefined()
     expect((await ok('confirmPlan', winner)).id).toBe(winner.id)
     expect(await ok('open', { review })).toMatchObject({
       replacedBy: winner.review,
@@ -2209,6 +2257,11 @@ it('moves a reservation once on a confirmed amendment while retaining the origin
     await activateTerms(args)
     const child = await beginLink(review, 'amendment', '1')
     const sibling = await beginLink(review, 'obligation', '2')
+    expect((await ok('open', { review: child })).amendment).toMatchObject({
+      scope: settings.scope,
+      terms: { staffing: staffPlan },
+    })
+    expect((await ok('open', { review: sibling })).amendment).toBeUndefined()
     const load = async (id: string) =>
       (await ok('capacity', { review: id, pool: 'Desk' })).committed
     expect(await load(child)).toBe(0)

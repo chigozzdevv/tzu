@@ -9,6 +9,7 @@ import { access, installation } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
 import { transfer } from '@/server/transfer'
 import { id } from '@/server/validation'
+import { onlyRun } from '@/storage/reviews'
 
 const common = {
   result_url: z.string().trim().max(2048),
@@ -37,15 +38,15 @@ const schemas = {
 function selection(link: string) {
   // Parse a reference, never fetch it. Bind it to this installation even for a relative link.
   const [, site, review, run] =
-    /^(?:https:\/\/[a-z0-9-]+\.atlassian\.net)?\/apps\/([a-z0-9-]+)\/reviews\/([a-f0-9-]+)\/runs\/([a-f0-9-]+)\/?(?:[?#].*)?$/.exec(
+    /^(?:https:\/\/[a-z0-9-]+\.atlassian\.net)?\/apps\/([a-z0-9-]+)\/reviews\/([a-f0-9-]+)(?:\/runs\/([a-f0-9-]+))?\/?(?:[?#].*)?$/.exec(
       link,
     ) ?? []
   if (!site) throw new ReviewError('Use a saved Tzu service result link.')
   if (site !== installation().installation) denied()
   return {
     review: id.parse(review),
-    run: id.parse(run),
-    url: '/apps/' + site + '/reviews/' + review + '/runs/' + run,
+    run: id.optional().parse(run),
+    url: '/apps/' + site + '/reviews/' + review,
   }
 }
 
@@ -85,7 +86,12 @@ function tool(key: keyof typeof schemas) {
         minutes?: number
         times?: string
       } = schemas[key].parse(input)
-      const { review, run, url } = selection(args.result_url)
+      const link = selection(args.result_url)
+      const { review } = link
+      const run = link.run ?? (await onlyRun(review, actor))
+      if (!run)
+        return { status: 'needs_input', next_step: 'Choose a saved result in Tzu.', url: link.url }
+      const url = link.url + '/runs/' + run
       const { service: selected, minutes } = args
       const times = args.times?.split(',').map(Number)
       const result = await transfer(

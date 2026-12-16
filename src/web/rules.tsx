@@ -28,7 +28,7 @@ type Props = {
   draft?: Draft
   collectionError?: string
   checkReplies: (draft: Draft, form: HTMLFormElement) => void
-  reset: () => void
+  reset: (draft?: Draft) => void
 }
 export function Rules({
   term,
@@ -134,7 +134,11 @@ export function Rules({
     <section className="tc-card">
       <div className="tc-row">
         <h2>Confirm the terms</h2>
-        <button className="tc-link" type="button" onClick={reset}>
+        <button
+          className="tc-link"
+          type="button"
+          onClick={() => reset({ proposal, baseline, using })}
+        >
           Change mapping
         </button>
       </div>
@@ -167,9 +171,7 @@ export function Rules({
           {conditional && !question ? (
             <p>Check the conditions before entering the target and deadlines.</p>
           ) : (
-            (term ? term.target === undefined : clause?.target === undefined) && (
-              <p>Enter a monthly target for this test.</p>
-            )
+            proposal.target < 0 && <p>Enter a monthly target for this test.</p>
           )}
           <form
             onSubmit={(e) => {
@@ -262,7 +264,7 @@ export function Rules({
               <TermCard snapshot={snapshot} value={proposal} onEdit={setProposal} />
             </div>
             {needsTeam ? (
-              <Team review={review} project={settings.scope.project} client={client} />
+              <Team review={review} project={settings.scope.project} client={client} discover />
             ) : (
               <>
                 {(question || conditional || confirmed) && <p>{settings.assumption}</p>}

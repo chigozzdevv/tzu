@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Window } from '@/forecast/allocation'
-import { coverageLabel, scheduleProblem } from '@/monitor/rules'
+import { coverageLabel, datesFor, scheduleProblem, todayAt } from '@/monitor/rules'
 import {
   type Choice,
   dateLabel,
@@ -46,6 +46,7 @@ export function Switch({
   )
 }
 export function Decision({
+  zone,
   review,
   amendment,
   slot,
@@ -65,6 +66,7 @@ export function Decision({
   canFollow,
 }: {
   review: string
+  zone?: string
   amendment?: boolean
   slot?: Window
   initial?: Selection
@@ -91,9 +93,16 @@ export function Decision({
   const [limit, setLimit] = useState('')
   const [follow, track] = useState(false)
   const { task, error, busy } = useActivity()
-  const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
+  const clock = plan?.plan.zone ?? zone ?? 'UTC'
+  const today = todayAt(Date.now(), clock)
+  const day = (n: number) => today.add({ days: n }).toString()
   const [renewal, setRenewal] = useState('')
-  const [until, retain] = useState(day(365))
+  const [customUntil, retain] = useState<string>()
+  const through =
+    confirm && plan
+      ? datesFor({ plan, zone: clock, started: Date.now(), until: day(1093) }).at(-1)?.date
+      : undefined
+  const until = customUntil ?? (through && through > day(365) ? through : day(365))
   const [enabled, enable] = useState(watch?.policy.enabled ?? false)
   const selected = editing ? draft.choice : (initial?.choice ?? draft.choice)
   const defer = selected === 'defer'
@@ -172,7 +181,7 @@ export function Decision({
             Keep active terms through
             <input
               type="date"
-              min={renewal || day(1)}
+              min={renewal > day(0) ? renewal : day(1)}
               max={day(1093)}
               required
               aria-invalid={!!dateError}

@@ -84,6 +84,7 @@ for (const isPlan of [false, true])
                 source,
                 canEdit: true,
                 watch: input.review === review ? watch : undefined,
+                amendment: input.review === next && isPlan ? { plan: watch.plan } : undefined,
                 jira: true,
                 changed: false,
                 runs: [],
@@ -232,6 +233,16 @@ for (const isPlan of [false, true])
         expect(journal.records).toHaveLength(0)
         await app.getByRole('button', { name: 'Save import' }).click()
         await expect(app.getByText('Saved to the contract history.')).toBeVisible()
+        await app.getByText('Record a month').click()
+        await app.getByLabel('Month', { exact: true }).fill('2024-02')
+        await expect(app.getByLabel('Operating cost (USD)')).toHaveValue('10350')
+        await expect(app.getByLabel('Extra hours')).toHaveValue('45')
+        await expect(app.getByLabel('Evidence reference')).toHaveValue('Payroll')
+        await app.getByLabel('Month', { exact: true }).fill('2024-03')
+        await expect(app.getByLabel('Operating cost (USD)')).toHaveValue('')
+        await expect(app.getByLabel('Extra hours')).toHaveValue('')
+        await expect(app.getByLabel('Evidence reference')).toHaveValue('')
+        await app.getByRole('button', { name: 'Cancel', exact: true }).click()
         expect(
           await app.locator('.desk .body').evaluate((el) => el.scrollWidth <= el.clientWidth),
         ).toBe(true)
@@ -241,6 +252,14 @@ for (const isPlan of [false, true])
       }
       expect(journal.records).toHaveLength(1)
       await expect(app.getByRole('button', { name: 'Test service levels' })).toBeVisible()
+      if (isPlan) {
+        await app.getByRole('button', { name: 'Review payments or delivery' }).click()
+        await expect(app.getByLabel('Currency')).toHaveValue('USD')
+        await expect(app.locator('[name="Current-amount"]')).toHaveValue('250')
+        await expect(app.locator('[name="Proposal-amount"]')).toHaveValue('')
+        await app.getByLabel('Currency').fill('EUR')
+        await expect(app.locator('[name="Current-amount"]')).toHaveCount(0)
+      }
       expect(linked).toBe(isPlan ? 'amendmentUpdated terms' : 'obligation')
     },
   )

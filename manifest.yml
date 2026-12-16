@@ -116,7 +116,7 @@ modules:
       inputs:
         result_url:
           title: Tzu result link
-          description: Link to the saved Tzu service result, including /reviews/ and /runs/.
+          description: Tzu review link. Include the saved result link if there are multiple runs.
           type: string
           required: true
         cursor:
@@ -132,7 +132,7 @@ modules:
       inputs:
         result_url:
           title: Tzu result link
-          description: Link to the saved Tzu service result, including /reviews/ and /runs/.
+          description: Tzu review link. Include the saved result link if there are multiple runs.
           type: string
           required: true
         service:
@@ -158,7 +158,7 @@ modules:
       inputs:
         result_url:
           title: Tzu result link
-          description: Link to the saved Tzu service result, including /reviews/ and /runs/.
+          description: Tzu review link. Include the saved result link if there are multiple runs.
           type: string
           required: true
         service:
@@ -205,9 +205,9 @@ modules:
           required: true
         run_id:
           title: run id
-          description: Saved run ID from the selected review
+          description: Saved run ID when the review has multiple results
           type: string
-          required: true
+          required: false
         cursor:
           title: cursor
           description: Continuation returned by this action
@@ -226,9 +226,9 @@ modules:
           required: true
         run_id:
           title: run id
-          description: Saved run ID from the selected review
+          description: Saved run ID when the review has multiple results
           type: string
-          required: true
+          required: false
         service:
           title: service
           description: Exact service to change in the proposal
@@ -257,14 +257,14 @@ modules:
           required: true
         run_id:
           title: run id
-          description: Saved run ID from the selected review
+          description: Saved run ID when the review has multiple results
           type: string
-          required: true
+          required: false
         service:
           title: service
-          description: Exact name of a covered service
+          description: Service key when multiple services are covered
           type: string
-          required: true
+          required: false
         times:
           title: times
           description: Up to twenty allowed deadlines in minutes separated by commas

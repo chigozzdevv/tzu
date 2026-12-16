@@ -56,6 +56,12 @@ test('embedded review pins a passage, collects one request and locks the screen 
           runs: saved ? [run] : [],
           runDates: saved ? { [run]: Date.UTC(2026, 11, 14, 12, 30) } : {},
         }
+      case 'readers':
+        return [{ account: 'returning-reader', grants: ['contract', 'evidence', 'finance'] }]
+      case 'projects':
+        return [{ key: 'HELP', name: 'Help Desk' }]
+      case 'authors':
+        return [{ id: 'agent', name: 'Service desk', automated: false }]
       case 'examples':
         return [{ key: 'HELP-89', created: snapshot.tickets[0]?.created }]
       case 'probe':
@@ -130,7 +136,7 @@ test('embedded review pins a passage, collects one request and locks the screen 
   await app.getByLabel('Confirmed source').selectOption('p1')
   await app.getByText('Evidence settings').click()
   await app.getByText('Check access to a service request').click()
-  await app.getByLabel('Request key to check').fill('HELP')
+  await expect(app.getByLabel('Request key to check')).toHaveValue('HELP')
   await app.getByRole('button', { name: 'Find project requests' }).click()
   await app.getByRole('button', { name: /HELP-89 · 2026/ }).click()
   await expect(app.getByText(/Reporter comments 1/)).toBeVisible()
@@ -140,8 +146,7 @@ test('embedded review pins a passage, collects one request and locks the screen 
   await expect(app.getByLabel('From', { exact: true })).toHaveValue('2026-11')
   await app.getByLabel('Customer scope').selectOption('project')
   await app.getByLabel('Customer name').fill('Northwind')
-  await app.getByText('Enter account IDs').click()
-  await app.getByLabel('Support account IDs').fill('agent')
+  await app.getByLabel('Service desk', { exact: true }).check()
   await expect(app.getByLabel('Single request preview')).toHaveValue('HELP-89')
   await app.getByLabel('Assumptions').fill('Dedicated service project')
   await app.getByRole('button', { name: 'Preview matching requests' }).click()
@@ -171,6 +176,12 @@ test('embedded review pins a passage, collects one request and locks the screen 
   await app.getByRole('button', { name: 'More actions' }).click()
   await app.getByRole('button', { name: 'Share review' }).click()
   await expect(app.getByLabel('Reader account ID')).toBeVisible()
+  await app.getByLabel('Reader account ID').fill('returning-reader')
+  await expect(app.getByLabel('Saved costs and capacity')).toBeChecked()
+  await expect(app.getByRole('button', { name: 'Update access' })).toBeEnabled()
+  await app.getByLabel('Reader account ID').fill('new-reader')
+  await expect(app.getByLabel('Saved costs and capacity')).not.toBeChecked()
+  await expect(app.getByRole('button', { name: 'Remove reader' })).toBeDisabled()
   await app.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(app.getByLabel('Reader account ID')).toBeHidden()
   await view.click()
@@ -224,7 +235,9 @@ test('only owners can recover settings when Forge cannot verify saved Jira evide
   const run = 'b'.repeat(30)
   let owner = true
   let recoveries = 0
+  let lookups = 0
   await page.exposeFunction('checkEvidence', (method: string) => {
+    if (method === 'projects') lookups++
     if (method === 'welcome')
       return { ok: true, data: { jira: true, installation: 'local', recent: [] } }
     if (method === 'open')
@@ -301,6 +314,7 @@ test('only owners can recover settings when Forge cannot verify saved Jira evide
   await expect(app.getByText('Restricted service')).toHaveCount(0)
   await refresh.click()
   await expect(app.getByRole('heading', { name: 'Refresh results' })).toBeVisible()
+  expect(lookups).toBe(0)
   await expect(app.getByText('First reply within 2 hours.')).toBeVisible()
   owner = false
   await page.reload()

@@ -11,6 +11,7 @@ import { transfer } from '@/server/transfer'
 import { id } from '@/server/validation'
 import type { Suggestion } from '@/shared/review'
 import { recordActivity } from '@/storage/audit'
+import { onlyRun } from '@/storage/reviews'
 
 const payload = z
   .object({
@@ -38,6 +39,8 @@ export function rovo(tool: Suggestion['tool']) {
       const actor = context?.principal?.accountId
       if (!actor) denied()
       const { context: _, contextToken: _token, orgId: _org, cursor, ...args } = payload.parse(raw)
+      if (!args.run_id && tool !== 'read_contract' && tool !== 'generate_report')
+        args.run_id = await onlyRun(args.review_id, actor)
       const envelope = await transfer(
         actor,
         'rovo:' + tool,
@@ -121,8 +124,9 @@ export function rovo(tool: Suggestion['tool']) {
           const cap = maximumDeadline(terms.calendar)
           if (tool === 'simulate') {
             const results = [...ready.results]
+            const covered = proposal.limits.filter((l) => l.minutes !== null)
+            const service = args.service ?? (covered.length === 1 ? covered[0]?.service : undefined)
             if (args.minutes !== undefined || args.service) {
-              const service = args.service
               if (
                 !args.minutes ||
                 args.minutes > cap ||
@@ -132,6 +136,7 @@ export function rovo(tool: Suggestion['tool']) {
                 return {
                   ...base,
                   status: 'needs_input',
+                  services: proposal.limits.map((l) => l.service),
                   next_step: 'Supply a listed service and a valid deadline in minutes.',
                 }
               results.push(
@@ -143,7 +148,7 @@ export function rovo(tool: Suggestion['tool']) {
             }
             return {
               ...base,
-              tested: args.minutes ? { service: args.service, minutes: args.minutes } : undefined,
+              tested: args.minutes ? { service, minutes: args.minutes } : undefined,
               monthly: results.map(({ terms: t, monthly }) => ({
                 name: t.label,
                 months: monthly,
@@ -165,13 +170,13 @@ export function rovo(tool: Suggestion['tool']) {
             }
           }
           if (tool === 'optimize') {
-            if (
-              !args.service ||
-              !terms.limits.some((l) => l.service === args.service && l.minutes !== null)
-            )
+            const covered = terms.limits.filter((l) => l.minutes !== null)
+            const service = args.service ?? (covered.length === 1 ? covered[0]?.service : undefined)
+            if (!service || !covered.some((l) => l.service === service))
               return {
                 ...base,
                 status: 'needs_input',
+                services: covered.map((l) => l.service),
                 next_step: 'Select a covered service from the review.',
               }
             const allowed =
@@ -183,9 +188,10 @@ export function rovo(tool: Suggestion['tool']) {
                 next_step: 'Choose deadlines within the contract calendar.',
               }
             const options = allowed ?? standardDeadlines(cap)
-            const result = optimize(snapshot, terms, args.service, options)
+            const result = optimize(snapshot, terms, service, options)
             return {
               ...base,
+              service,
               metric: terms.metric ?? 'first-reply',
               coverageRestored: terms !== proposal,
               best: result.best,

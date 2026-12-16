@@ -1,3 +1,4 @@
+import { serviceProjects } from '@/integrations/jira/projects'
 import { recentKeys, verifyIssues } from '@/integrations/jira/search'
 import { comments, recentRequests, request } from '@/integrations/jsm/request'
 import { access, installation } from '@/server/access'
@@ -7,6 +8,11 @@ import type { Input, Output } from '@/shared/invoke'
 async function verifyOwner(actor: string, review: string) {
   await access(review, actor, true)
   if (!installation().jira) throw new ReviewError('Connect Jira before checking service requests.')
+}
+
+export async function projects(actor: string, { review }: Input<'projects'>) {
+  await verifyOwner(actor, review)
+  return serviceProjects()
 }
 
 async function available(key: string) {

@@ -6,7 +6,7 @@ import { interpretSource, matchServices } from '@/agent/read'
 import { scenariosFor } from '@/engine/options'
 import { collect } from '@/evidence/collect'
 import { correct } from '@/evidence/correct'
-import { authors, examples, probe } from '@/evidence/probe'
+import { authors, examples, probe, projects } from '@/evidence/probe'
 import { getPage } from '@/integrations/confluence/page'
 import { discover } from '@/integrations/confluence/search'
 import { changeFeed, readFeed } from '@/integrations/operations/feed'
@@ -116,6 +116,7 @@ export const handler = makeResolver<Bridge>({
   plan: route('plan', savePlan),
   confirmPlan: route('confirmPlan', confirmPlan),
   find: route('find', (_, p) => discover(p.query)),
+  projects: route('projects', projects),
   authors: route('authors', authors),
   examples: route('examples', examples),
   probe: route('probe', probe),
@@ -157,6 +158,10 @@ export const handler = makeResolver<Bridge>({
   decide: route('decide', decide),
   report: route('report', report),
   export: route('export', exportReport),
+  readers: route('readers', async (actor, p) => {
+    const { review } = await access(p.review, actor, true, true)
+    return review.viewers.map((account) => ({ account, grants: grantsFor(review, account) }))
+  }),
   invite: route('invite', (actor, p) => invite(p.review, actor, p.account, p.remove, p.grants)),
   remove: route('remove', (actor, p) => remove(p.review, actor)),
   chat: route('chat', async (actor, p) => {

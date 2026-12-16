@@ -5,12 +5,13 @@ import type { Client } from '@/ui/client'
 
 type Props = {
   review: string
+  initial?: string
   client: Client
   choose: (request: Output<'probe'>) => void
 }
 
-export function RequestCheck({ review, client, choose }: Props) {
-  const [key, setKey] = useState('')
+export function RequestCheck({ review, client, choose, initial }: Props) {
+  const [key, setKey] = useState(initial ?? '')
   const [rows, load] = useState<Output<'examples'>>()
   const [item, show] = useState<Output<'probe'>>()
   const { busy, task, error, note, setNote } = useActivity()

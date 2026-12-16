@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Decision, type Selection } from '@/review/decision'
 import { RevisedClause } from '@/review/offer'
 import { PlanForm, PriceFields, readPrice } from '@/review/plan-form'
-import { ReportView } from '@/review/report'
+import { ReportPanel, useReportDraft } from '@/review/report'
 import { Tabs, useTabs } from '@/review/tabs'
 import type { Obligation } from '@/shared/insights'
 import { dateLabel, money, type Plan, type Price, planTotal } from '@/shared/portfolio'
@@ -45,6 +45,7 @@ export function Schedule({
   const [editing, edit] = useState(!record)
   const [draft, offer] = useState<Price>()
   const tabs = useTabs()
+  const editor = useReportDraft()
   const { tab, go } = tabs
   const { task, error, busy } = useActivity()
   const locked = !!watch || !data.canEdit
@@ -74,6 +75,7 @@ export function Schedule({
             source={source}
             term={term}
             initial={record?.plan}
+            previous={data.amendment?.plan}
             save={(p) => task(() => submit(p))}
             busy={busy}
             cancel={() => (record ? edit(false) : (cancel ?? back)())}
@@ -264,7 +266,8 @@ export function Schedule({
         />
       )}
       {tab === 'Report' && (
-        <ReportView
+        <ReportPanel
+          editor={editor}
           build={reportModel}
           draft={async (opts) => {
             const current = await client.call('open', { review })

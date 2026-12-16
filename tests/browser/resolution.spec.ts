@@ -157,6 +157,26 @@ test('rechecks Jira without asking for the same confirmed service mapping twice'
   expect(matches).toHaveLength(0)
 })
 
+test('keeps edits across a new preview only for the same customer and service scope', async ({
+  page,
+}) => {
+  const { app } = await setup(page)
+  await app.getByLabel('Customer scope').selectOption('project')
+  await app.getByText('Preview matching requests').click()
+  await app.getByLabel('Core resolution minutes').fill('420')
+  await app.getByLabel('Monthly target percent').fill('92')
+  await app.getByLabel('I verified').check()
+  await app.getByText('Change mapping').click()
+  await app.getByText('Preview matching requests').click()
+  await expect(app.getByLabel('Core resolution minutes')).toHaveValue('420')
+  await expect(app.getByLabel('Monthly target percent')).toHaveValue('92')
+  await expect(app.getByLabel('I verified')).not.toBeChecked()
+  await app.getByText('Change mapping').click()
+  await app.getByLabel('Customer name').fill('Other')
+  await app.getByText('Preview matching requests').click()
+  await expect(app.getByLabel('Core resolution minutes')).toHaveValue('1440')
+})
+
 test('previews resolution without responder IDs or retyping known terms and confirms exceptions', async ({
   page,
 }) => {
@@ -239,7 +259,7 @@ test('switching a baseline to first reply rechecks comments and keeps the edited
   await app.getByLabel('Manual baseline · measure').selectOption('reply')
   await app.getByLabel('Core response minutes').fill('45')
   await expect(app.getByText('Run comparison')).toHaveCount(0)
-  await app.getByRole('button', { name: 'Choose responders' }).click()
+  await expect(app.getByLabel('Verified responder')).not.toBeChecked()
   await app.getByLabel('Verified responder').check()
   await app.getByRole('button', { name: 'Check replies' }).click()
   await expect(app.getByLabel('I verified')).toBeVisible()

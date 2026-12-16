@@ -94,7 +94,7 @@ export function Service({
   const { tab } = tabs
   const editor = useReportDraft()
   function go(target: typeof tab) {
-    if (tab === 'Report' && target !== tab) editor.change()
+    if (tab === 'Report' && target !== tab) editor.change(editor.settings)
     if (report && target !== 'Report') {
       const destination = reviewPath(review, initial.analysis.id)
       visited.set(destination, target)
@@ -587,6 +587,7 @@ export function Service({
       )}
       {tab === 'Decision' && (
         <Decision
+          zone={snapshot.zone}
           amendment={data.link?.kind === 'amendment'}
           slot={allocationFor(
             snapshot.zone,

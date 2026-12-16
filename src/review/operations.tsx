@@ -74,11 +74,6 @@ type Props = {
   children?: (feed: Feed) => ReactNode
 }
 
-export function Operations(props: Props) {
-  const state = usePayroll(props.review)
-  return <PayrollSettings {...props} state={state} />
-}
-
 export function PayrollSettings({
   review,
   zone,
@@ -102,7 +97,12 @@ export function PayrollSettings({
       className="adjust operations"
       onToggle={(e) => {
         if (e.target === e.currentTarget) reveal(e.currentTarget.open)
-        if (e.target === e.currentTarget && e.currentTarget.open && feed === undefined)
+        if (
+          e.target === e.currentTarget &&
+          e.currentTarget.open &&
+          feed === undefined &&
+          !state.loading
+        )
           void refresh()
       }}
     >

@@ -1,7 +1,7 @@
 import type { Run, Snapshot, Terms } from '@/engine/types'
 import type { Schedule } from '@/forecast/roster'
 import type { Prediction } from '@/forecast/simulate'
-import type { Brief, Finding, Mapping, PageReading } from '@/shared/insights'
+import type { Brief, Finding, Mapping, PageReading, Project } from '@/shared/insights'
 import type { Feed } from '@/shared/operations'
 import type {
   Actual,
@@ -111,6 +111,7 @@ export type Api = {
   }) => PlanRecord
   confirmPlan: (input: { review: string; id: string; enrollment: Enrollment }) => Watch
   find: (input: { query: string }) => Discovery[]
+  projects: (input: { review: string }) => Project[]
   authors: (input: {
     review: string
     project: string
@@ -178,6 +179,7 @@ export type Api = {
     operation: string
   }) => Report
   export: (input: { review: string; report: string }) => { report: Report; ready: Ready }
+  readers: (input: { review: string }) => { account: string; grants: ReaderAccess[] }[]
   invite: (input: {
     review: string
     account: string

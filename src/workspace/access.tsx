@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { Output } from '@/shared/invoke'
 import type { ReaderAccess } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { type Client, reviewPath } from '@/ui/client'
@@ -15,13 +16,33 @@ export function Access({
   installation: string
 }) {
   const [account, set] = useState('')
+  const [readers, update] = useState<Output<'readers'>>()
+  const [failed, fail] = useState(false)
+  useEffect(() => {
+    if (client.local || archived) return
+    let live = true
+    void client
+      .call('readers', { review })
+      .then((rows) => {
+        if (live) update(rows)
+      })
+      .catch(() => {
+        if (live) fail(true)
+      })
+    return () => {
+      live = false
+    }
+  }, [client, review, archived])
+  const existing = readers?.find((row) => row.account === account.trim())
   const [grants, grant] = useState<ReaderAccess[]>(['contract', 'evidence'])
   const [confirm, arm] = useState(false)
   const { task, error, note, setNote, busy } = useActivity()
   function change(remove: boolean) {
     task(async () => {
       await client.call('invite', { review, account: account.trim(), remove, grants })
-      setNote(remove ? 'Review access removed.' : 'Reader added.')
+      const others = readers?.filter((row) => row.account !== account.trim()) ?? []
+      update(remove ? others : [...others, { account: account.trim(), grants }])
+      setNote(remove ? 'Review access removed.' : existing ? 'Access updated.' : 'Reader added.')
       set('')
       grant(['contract', 'evidence'])
     })
@@ -64,14 +85,27 @@ export function Access({
           <div className="tc-actions">
             <input
               aria-label="Reader account ID"
+              list="review-readers"
+              disabled={busy || !readers}
               value={account}
-              onChange={(e) => set(e.target.value)}
+              onChange={(e) => {
+                const value = e.target.value
+                const row = readers?.find((r) => r.account === value.trim())
+                if (existing !== row) grant(row?.grants ?? ['contract', 'evidence'])
+                set(value)
+                setNote('')
+              }}
               placeholder="Atlassian account ID"
             />
+            <datalist id="review-readers">
+              {readers?.map((row) => (
+                <option key={row.account} value={row.account} />
+              ))}
+            </datalist>
             <button type="button" disabled={busy || !account.trim()} onClick={() => change(false)}>
-              Share review
+              {existing ? 'Update access' : 'Share review'}
             </button>
-            <button type="button" disabled={busy || !account.trim()} onClick={() => change(true)}>
+            <button type="button" disabled={busy || !existing} onClick={() => change(true)}>
               Remove reader
             </button>
             <button
@@ -92,6 +126,7 @@ export function Access({
           </div>
         </>
       )}
+      {failed && <p role="alert">Reopen sharing to verify current reader permissions.</p>}
       {note && <p role="status">{note}</p>}
       {error && <p role="alert">{error}</p>}
       <div className="tc-record">

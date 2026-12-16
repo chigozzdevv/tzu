@@ -6,7 +6,7 @@ import type { Configuration, Progress } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { Dialog } from '@/ui/overlay'
 import { RequestCheck } from '@/web/request-check'
-import { confirmedProposal } from '@/web/reuse'
+import { canRestoreDraft, confirmedProposal, sameScope } from '@/web/reuse'
 import { type Draft, Rules } from '@/web/rules'
 import { Team } from '@/web/team'
 import type { ScopeProps } from '@/workspace/review'
@@ -55,14 +55,25 @@ export function ScopeForm({
   } = data
   const [dates, setDates] = useState<{ from: string; through: string }>()
   const [draft, setDraft] = useState<Draft>()
+  const working = useRef<{
+    draft: Draft
+    settings: Configuration
+    snapshot: NonNullable<Progress['snapshot']>
+  }>()
   const [confirmed, setConfirmed] = useState<ReturnType<typeof confirmedProposal>>()
   const [checking, inspect] = useState(false)
   const [choosing, changePassage] = useState(false)
   const [edited, remember] = useState<Configuration>()
   const prev = edited ?? prior?.analysis.settings ?? recovered
-  const [zone, setZone] = useState(
-    prev?.scope.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
-  )
+  const linked = data.amendment?.scope
+  const compatible =
+    linked &&
+    (!reading?.reading?.project || reading.reading.project === linked.project) &&
+    (!reading?.reading?.customer || reading.reading.customer === linked.customer)
+  const original =
+    rule && rule.run === data.watch?.run ? data.activeScope : compatible ? linked : undefined
+  const known = prev?.scope ?? original
+  const [zone, setZone] = useState(known?.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone)
   const [asOf, setAsOf] = useState(() => monthAt(Date.now(), zone))
   const lastMonth = shiftMonth(asOf, -1)
   const history = forecast && !edited && prev
@@ -91,17 +102,39 @@ export function ScopeForm({
       '',
   )
   const [project, chooseProject] = useState(
-    prev?.scope.project ??
+    known?.project ??
       reading?.reading?.project ??
       (reading?.projects.length === 1 ? reading.projects[0]?.key : undefined) ??
       '',
   )
-  const projectName = reading?.projects.find((p) => p.key === project)?.name.trim()
+  const [discovered, setProjects] = useState<Output<'projects'>>([])
+  const projects = reading?.projects.length ? reading.projects : discovered
+  const picked = useRef(false)
+  useEffect(() => {
+    if (reading?.projects.length || known?.project || client.local) return
+    let live = true
+    void client
+      .call('projects', { review })
+      .then((rows) => {
+        if (!live) return
+        setProjects(rows)
+        if (rows.length === 1 && !picked.current)
+          chooseProject((value) => value || rows[0]?.key || '')
+      })
+      .catch(() => {
+        /* The project key can still be entered manually. */
+      })
+    return () => {
+      live = false
+    }
+  }, [review, client, reading?.projects.length, known?.project])
+  const projectName = projects.find((p) => p.key === project)?.name.trim()
   const [field, setField] = useState(
-    prev?.scope.customerField ??
+    known?.customerField ??
       (reading?.reading?.projectScope && reading.reading.project === project ? 'project' : ''),
   )
-  const [service, setService] = useState(prev?.scope.serviceField ?? 'requestType')
+  const [service, setService] = useState(known?.serviceField ?? 'requestType')
+  const [customerChanged, markCustomer] = useState(false)
   const [manualResolution, setManualResolution] = useState(!!prev?.resolutionOnly)
   const { busy, task, error } = useActivity()
   const stop = useRef(false)
@@ -128,7 +161,10 @@ export function ScopeForm({
     } catch {
       throw Error('Set a valid customer time zone before selecting a request.')
     }
-    chooseProject(item.key.split('-')[0] ?? '')
+    const selectedProject = item.key.split('-')[0] ?? ''
+    picked.current = true
+    if (selectedProject !== project) setField('')
+    chooseProject(selectedProject)
     field('single').value = item.key
     field('single').closest('details')?.setAttribute('open', '')
     setDates({ from: month, through: month })
@@ -145,7 +181,9 @@ export function ScopeForm({
   const effective = prior?.decisions.filter((d) => d.status === 'active').at(-1)
   const previous =
     rule?.terms ??
-    (effective ? prior?.results[effective.selected]?.terms : prior?.results[0]?.terms)
+    (effective ? prior?.results[effective.selected]?.terms : prior?.results[0]?.terms) ??
+    (compatible ? data.amendment?.terms : undefined)
+  const previousScope = prior?.analysis.settings.scope ?? original
   const manual = passage === 'manual' && !previous
   const samePassage = prev?.passage === passage
   const priorResolution =
@@ -167,6 +205,8 @@ export function ScopeForm({
   const automatic = defaultAssumption(field, service, resolutionOnly)
   const savedNote =
     prev &&
+    !customerChanged &&
+    zone === prev.scope.zone &&
     prev.passage === passage &&
     project === prev.scope.project &&
     prev.scope.customerField === field &&
@@ -174,12 +214,17 @@ export function ScopeForm({
     prev.assumption !== defaultAssumption(field, service, !!prev.resolutionOnly)
       ? prev.assumption
       : ''
-  function reset() {
+  function reset(next?: Draft) {
+    working.current =
+      next && progress?.settings && progress.snapshot
+        ? { draft: next, settings: progress.settings, snapshot: progress.snapshot }
+        : undefined
     setDraft(undefined)
     setConfirmed(undefined)
     const saved = progress?.settings
     if (saved) {
       remember(saved)
+      markCustomer(false)
       select(saved.passage)
       chooseProject(saved.scope.project)
       setField(saved.scope.customerField)
@@ -195,17 +240,27 @@ export function ScopeForm({
   }
   function collect(input?: Configuration, recheck?: Draft) {
     stop.current = false
-    if (recheck) setDraft(recheck)
+    if (recheck && input && progress?.snapshot) {
+      working.current = { draft: recheck, settings: input, snapshot: progress.snapshot }
+      setDraft(recheck)
+    }
     task(async () => {
       let item = input
         ? await client.call('start', { review, settings: input })
         : await client.call('resume', { review, collection: cursor })
       for (;;) {
         const selected = active?.passage === item.settings?.passage ? active : undefined
+        const restored =
+          working.current && canRestoreDraft(working.current, item)
+            ? working.current.draft
+            : undefined
+        if (item.snapshot) {
+          setDraft(restored)
+          working.current = undefined
+          match(undefined)
+        }
         const reuse =
-          selected || recheck || draft
-            ? undefined
-            : confirmedProposal(prior?.analysis, source, item)
+          selected || restored ? undefined : confirmedProposal(prior?.analysis, source, item)
         if (item.snapshot) setConfirmed(reuse)
         if (
           !reuse &&
@@ -213,8 +268,7 @@ export function ScopeForm({
           data.ai &&
           item.settings?.passage !== 'manual' &&
           !selected?.question &&
-          !recheck &&
-          !draft &&
+          !restored &&
           !stop.current
         ) {
           check(true)
@@ -305,7 +359,12 @@ export function ScopeForm({
             next,
           )
         }}
-        previous={data.rules?.find((r) => r.id === progress.settings?.effective)?.terms ?? previous}
+        previous={
+          data.rules?.find((r) => r.id === progress.settings?.effective)?.terms ??
+          (previousScope && sameScope(previousScope, progress.settings.scope)
+            ? previous
+            : undefined)
+        }
         reset={reset}
       />
     )
@@ -340,7 +399,7 @@ export function ScopeForm({
                   <button type="button" className="tc-primary" onClick={() => collect()}>
                     Resume import
                   </button>
-                  <button type="button" onClick={reset}>
+                  <button type="button" onClick={() => reset()}>
                     Start over
                   </button>
                 </>
@@ -354,6 +413,11 @@ export function ScopeForm({
           <RequestCheck
             review={review}
             client={client}
+            initial={
+              (formRef.current?.elements.namedItem('single') as HTMLInputElement | null)?.value ||
+              (prev?.scope.project === project && prev.single) ||
+              project
+            }
             choose={(item) => {
               selectRequest(item)
               inspect(false)
@@ -408,12 +472,15 @@ export function ScopeForm({
               required
               value={project}
               onChange={(e) => {
+                picked.current = true
+                const single = formRef.current?.elements.namedItem('single')
+                if (single instanceof HTMLInputElement) single.value = ''
                 chooseProject(e.target.value.toUpperCase())
                 setField('')
               }}
             />
             <datalist id="service-projects">
-              {reading?.projects.map((project) => (
+              {projects.map((project) => (
                 <option key={project.key} value={project.key}>
                   {project.name}
                 </option>
@@ -451,12 +518,13 @@ export function ScopeForm({
               {field === 'project' ? 'Customer name' : 'Customer value or option ID'}
               <input
                 name="customer"
+                onChange={(e) => markCustomer(e.target.value.trim() !== prev?.scope.customer)}
                 required
                 maxLength={100}
                 key={field + ':' + project}
                 defaultValue={
-                  (prev?.scope.project === project && prev.scope.customerField === field
-                    ? prev.scope.customer
+                  (known?.project === project && known.customerField === field
+                    ? known.customer
                     : undefined) ??
                   reading?.reading?.customer ??
                   (field === 'project' && projectName && projectName.length <= 100
@@ -520,10 +588,10 @@ export function ScopeForm({
             key={project}
             review={review}
             project={project}
-            discover={!!projectName && !!active}
+            discover={!!projectName}
             client={client}
-            initial={project === prev?.scope.project ? prev.scope.support : undefined}
-            bots={project === prev?.scope.project ? prev.scope.bots : undefined}
+            initial={project === known?.project ? known.support : undefined}
+            bots={project === known?.project ? known.bots : undefined}
           />
         )}
         <details className="adjust" open={!!edited?.single}>
@@ -564,6 +632,7 @@ export function ScopeForm({
           <label>
             Assumptions
             <textarea
+              key={JSON.stringify([passage, project, field, service, savedNote])}
               name="assumption"
               maxLength={1200}
               placeholder={automatic}

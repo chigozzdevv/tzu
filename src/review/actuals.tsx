@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { monthAt, monthStart } from '@/engine/clock'
 import { shiftMonth } from '@/forecast/demand'
 import { datesFor, todayAt } from '@/monitor/rules'
-import { Operations } from '@/review/operations'
+import { PayrollSettings, usePayroll } from '@/review/operations'
 import { expense } from '@/review/receipts'
 import { expenseColumns, readExpenses, variance } from '@/shared/expenses'
 import {
@@ -66,6 +66,7 @@ export function Actuals({ review, watch }: { review: string; watch: Watch }) {
   const [problem, warn] = useState(false)
   const staff = watch.terms?.staffing
   const id = watch.id
+  const payroll = usePayroll(review, !!staff && !past)
   const today = todayAt(Date.now(), watch.zone).toString()
   const last = shiftMonth(monthAt(Date.now(), watch.zone), -1)
   const dates = datesFor(watch)
@@ -90,6 +91,30 @@ export function Actuals({ review, watch }: { review: string; watch: Watch }) {
   if (!journal) return <p role="status">Loading recorded results…</p>
   const records = (past ?? journal).records
   const entries = records.filter((r) => 'month' in r).sort((a, b) => b.month.localeCompare(a.month))
+  function monthlyEntry(month: string, currency: string): Expense {
+    const saved = entries.find((row) => row.month === month && row.currency === currency)
+    if (saved)
+      return { month, currency, cost: saved.cost, hours: saved.hours, reference: saved.reference }
+    if (payroll.feed && staff?.pool && month >= start && month <= last) {
+      const imported = expense(payroll.feed, month, currency, staff.pool)
+      if (imported) return imported
+    }
+    return { month, currency, cost: Number.NaN, hours: Number.NaN, reference: '' }
+  }
+  function reviewImport(row: Expense) {
+    const saved = entries.find(
+      (entry) => entry.month === row.month && entry.currency === row.currency,
+    )
+    if (!saved || !staff?.pool || (Number.isFinite(row.cost) && Number.isFinite(row.hours)))
+      return begin(row)
+    const reference = row.reference + ' + ' + saved.reference
+    begin({
+      ...row,
+      hours: Number.isFinite(row.hours) ? row.hours : saved.hours,
+      cost: Number.isFinite(row.cost) ? row.cost : saved.cost,
+      reference: reference.length <= 100 ? reference : '',
+    })
+  }
   const due = dates.map((d) => ({
     ...d,
     done: records.find((r) => 'item' in r && r.item === d.item),
@@ -253,7 +278,7 @@ export function Actuals({ review, watch }: { review: string; watch: Watch }) {
         </>
       )}
       {staff && !past && (
-        <Operations review={review} zone={watch.zone} team={staff.pool}>
+        <PayrollSettings review={review} zone={watch.zone} team={staff.pool} state={payroll}>
           {(feed) => {
             const candidates = [...new Set(feed.receipts.map((r) => r.data.month))]
               .filter((m) => m >= start && m <= last)
@@ -261,11 +286,16 @@ export function Actuals({ review, watch }: { review: string; watch: Watch }) {
             return candidates.length ? (
               <>
                 <small>
-                  Confirm the pay period and use only hours assigned to this contract. Missing
-                  amounts stay blank.
+                  Check the pay period and contract hours. Saved figures fill gaps for the same team
+                  and month.
                 </small>
                 {candidates.map((row) => (
-                  <button type="button" key={row.month} disabled={busy} onClick={() => begin(row)}>
+                  <button
+                    type="button"
+                    key={row.month}
+                    disabled={busy}
+                    onClick={() => reviewImport(row)}
+                  >
                     Review {period(row.month)}
                   </button>
                 ))}
@@ -274,7 +304,7 @@ export function Actuals({ review, watch }: { review: string; watch: Watch }) {
               <small>Use matching team totals for a full closed month after activation.</small>
             )
           }}
-        </Operations>
+        </PayrollSettings>
       )}
       {staff && start <= last && (
         <details className="adjust">
@@ -289,15 +319,8 @@ export function Actuals({ review, watch }: { review: string; watch: Watch }) {
               <div className="actions">
                 <button
                   type="button"
-                  onClick={() =>
-                    begin({
-                      month: last,
-                      currency: staff.currency,
-                      cost: Number.NaN,
-                      hours: Number.NaN,
-                      reference: '',
-                    })
-                  }
+                  disabled={payroll.loading || payroll.busy}
+                  onClick={() => begin(monthlyEntry(last, staff.currency))}
                 >
                   Record a month
                 </button>
@@ -386,6 +409,9 @@ export function Actuals({ review, watch }: { review: string; watch: Watch }) {
               </label>
             ) : (
               <>
+                {draft.reference.match(/^(Gusto|Deputy)\b/) && (
+                  <small>Check that these team totals apply to this contract before saving.</small>
+                )}
                 <label>
                   Month
                   <input
@@ -394,7 +420,7 @@ export function Actuals({ review, watch }: { review: string; watch: Watch }) {
                     min={start}
                     max={last}
                     value={draft.month}
-                    onChange={(e) => edit({ ...draft, month: e.target.value })}
+                    onChange={(e) => edit(monthlyEntry(e.target.value, draft.currency))}
                   />
                 </label>
                 <label>

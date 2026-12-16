@@ -85,7 +85,13 @@ export function Verify({
             </label>
             <label>
               Evidence reference
-              <input name="reference" required minLength={2} maxLength={140} />
+              <input
+                name="reference"
+                required
+                minLength={2}
+                maxLength={140}
+                defaultValue={ticket.key}
+              />
             </label>
             <label>
               Reason

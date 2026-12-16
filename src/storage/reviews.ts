@@ -180,6 +180,14 @@ async function visibleRuns(id: string) {
   }>(keyFor(id, 'run:'))
   return records.filter((r) => r.expires > Date.now()).sort((a, b) => b.created - a.created)
 }
+// Read-only actions may resolve a review link to its only unexpired result.
+// The result still goes through the usual Jira and evidence permission checks.
+export async function onlyRun(id: string, actor: string) {
+  const { review } = await access(id, actor)
+  if (!grantsFor(review, actor).includes('evidence')) return
+  const history = await visibleRuns(id)
+  return history.length === 1 ? history[0]?.id : undefined
+}
 export async function updatedPage(actor: string, input: Input<'updatedPage'>) {
   const { review, source, changed } = await access(input.review, actor, true, true)
   if (
@@ -237,6 +245,19 @@ export async function retain(id: string, actor: string, current: Review) {
     actor,
   )
 }
+async function amendmentDefaults(link: Link, actor: string) {
+  // Never pull data from a different owner, a replaced agreement or a stale link.
+  try {
+    await access(link.parent, actor, true, true)
+    const previous = await tracking(link.parent)
+    if (!previous || previous.watch.id !== link.watch) return
+    const { terms, plan } = previous.watch
+    return { scope: previous.scope, terms, plan }
+  } catch {
+    // Revoked access to the original cannot block a separate review.
+    return undefined
+  }
+}
 export async function open(id: string, actor: string, includeHistory = false): Promise<ReviewData> {
   const { review: current, source, changed } = await access(id, actor, false, true)
   const review = changed ? current : await retain(id, actor, current)
@@ -246,7 +267,12 @@ export async function open(id: string, actor: string, includeHistory = false): P
   const grants = grantsFor(review, actor)
   const history = changed || !grants.includes('evidence') ? [] : await visibleRuns(id)
   const runs = history.map((r) => r.id)
-  const watch = owner === actor ? (await tracking(id))?.watch : undefined
+  const state = owner === actor ? await tracking(id) : undefined
+  const watch = state?.watch
+  const amendment =
+    owner === actor && !successor && !watch && !changed && link?.kind === 'amendment'
+      ? await amendmentDefaults(link, actor)
+      : undefined
   return {
     source,
     ...installation(),
@@ -258,6 +284,8 @@ export async function open(id: string, actor: string, includeHistory = false): P
     ai: enabled() && owner === actor && !successor,
     canEdit: owner === actor && !successor,
     ...(owner === actor && link && { link }),
+    ...(amendment && { amendment }),
+    ...(!changed && state?.scope && { activeScope: state.scope }),
     ...(successor && { replacedBy: successor.id }),
     ...(changed && owner === actor && !successor && watch ? { activeSource: true } : {}),
     ...(!changed && owner === actor ? { watch, plan: await planFor(id) } : {}),
