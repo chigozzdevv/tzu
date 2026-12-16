@@ -9,7 +9,7 @@ import { applyConfirmations } from '@/evidence/confirm'
 import { compareActual, type Ledger, roll } from '@/forecast/tracking'
 import { asOwner } from '@/integrations/identity'
 import { journalFor } from '@/monitor/actuals'
-import { healthFor, missingPending, publish, recordCheck } from '@/monitor/health'
+import { healthFor, missingRequests, publish, recordCheck, upgradeBaseline } from '@/monitor/health'
 import { evaluate, todayAt } from '@/monitor/rules'
 import { tracking } from '@/monitor/store'
 import { access } from '@/server/access'
@@ -84,11 +84,13 @@ export async function checkContract(id: string, cursor?: string, origin?: Job['o
   await asOwner(review.owner, async () => {
     let live: LiveResult | undefined
     let issue = false
-    const last = await healthFor(id)
+    let missing = false
+    let last = await healthFor(id)
     const resume = last?.openFrom ?? monthAt(last?.lastComplete ?? watch.started, watch.zone)
     let learned: Ledger | undefined
     const historyKey = keyFor(id, 'forecast-history:' + watch.id)
     try {
+      last = await upgradeBaseline(id, watch, expires, last)
       await access(id, review.owner, true)
       if (scope && watch.terms) {
         const binding = digest({ watch, scope })
@@ -126,8 +128,6 @@ export async function checkContract(id: string, cursor?: string, origin?: Job['o
         }
         now = batch.cutoff
         const tickets = batch.tickets.filter((t) => t.created >= watch.started)
-        if (await missingPending(id, last, tickets))
-          throw new ReviewError('A pending request disappeared from the verified scope.')
         await applyConfirmations(id, watch.id, tickets)
         const snapshot = {
           id: randomUUID(),
@@ -139,6 +139,8 @@ export async function checkContract(id: string, cursor?: string, origin?: Job['o
           gaps: batch.gaps,
         }
         live = { snapshot, result: replay(snapshot, watch.terms, 38) }
+        missing = await missingRequests(id, last, live)
+        if (missing) throw new ReviewError('Previously checked requests are missing.')
         if (prior) {
           if (through > prior.asOf && from < through) {
             const boundary = monthStart(through, zone)
@@ -176,7 +178,8 @@ export async function checkContract(id: string, cursor?: string, origin?: Job['o
     const journal = watch.plan && !issue ? await journalFor(id, watch.id) : undefined
     const facts = issue ? [] : evaluate(watch, now, live, journal)
     for (const event of facts) await publish(id, watch, event, now, expires)
-    if (await valid()) await recordCheck(id, watch, expires, now, last, live, issue, origin)
+    if (await valid())
+      await recordCheck(id, watch, expires, now, last, live, issue, origin, missing)
   })
 }
 export async function monitor(event: AsyncEvent<Job>) {

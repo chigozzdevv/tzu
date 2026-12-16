@@ -77,6 +77,7 @@ export async function statusFor(id: string) {
           origin: health?.origin,
           scheduled: health?.scheduled,
           late: !!late,
+          ...(health?.missing && { missing: true }),
           issue: !!(state.watch.policy.enabled && (health?.issue || late)),
         }
       : undefined

@@ -50,6 +50,13 @@ async function batches(count: number, operation: (index: number) => Promise<unkn
   for (let i = 0; i < count; i += 5)
     await Promise.all(Array.from({ length: Math.min(5, count - i) }, (_, j) => operation(i + j)))
 }
+// Only retire immutable blobs after the last pointer has been switched.
+export async function deleteBlob(key: string) {
+  const manifest = await kvs.get<Manifest>(key)
+  if (!manifest) return
+  await batches(manifest.parts, (i) => kvs.delete(key + ':' + manifest.version + ':' + i))
+  await kvs.delete(key)
+}
 export async function retainBlob(key: string, expires: number) {
   const manifest = await kvs.get<Manifest>(key)
   if (!manifest || manifest.expires <= Date.now()) expired()

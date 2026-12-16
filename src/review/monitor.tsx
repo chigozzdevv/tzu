@@ -148,9 +148,10 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
   const { access, client, items, tabs, reload } = useDesk()
   const { id } = data.review
   const { task, busy, error, note, setNote } = useActivity()
-  const [live, setLive] = useState<LiveResult | null>(null)
+  const [result, setLive] = useState<LiveResult | null>(null)
   const [problem, warn] = useState('')
   const status = items.find((r) => r.id === id)?.watch
+  const live = status?.missing ? null : result
   const checked = status?.checked
   const [queued, queue] = useState<{ after: number; waiting?: boolean }>()
   const [pending, wait] = useState(false)
@@ -371,12 +372,16 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
         {data.canEdit && <span>Owner · You</span>}
         {watch.policy.renewal && <span>Renews {dateLabel(watch.policy.renewal)}</span>}
       </div>
-      {status?.late && (
-        <p role="alert">
-          The hourly check is overdue. A manual check only refreshes these results.
-        </p>
+      {status?.missing ? (
+        <p role="alert">Previously checked requests are missing. Check Jira access and retry.</p>
+      ) : (
+        status?.late && (
+          <p role="alert">
+            The hourly check is overdue. A manual check only refreshes these results.
+          </p>
+        )
       )}
-      {!status?.late && watch.issue && (
+      {!status?.missing && !status?.late && watch.issue && (
         <p role="alert">
           Monitoring needs attention. Check access and unresolved requests before relying on these
           results.

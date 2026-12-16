@@ -25,6 +25,8 @@ import { getBlob, keyFor, list, putBlob } from '@/storage/records'
 
 const db = vi.hoisted(() => new Map<string, unknown>())
 const flags = vi.hoisted(() => ({
+  fastFirst: false,
+  skip: 0,
   repeated: false,
   denied: false,
   version: 1,
@@ -144,7 +146,7 @@ vi.mock('@forge/api', () => {
         const verifying = jql.startsWith('id in')
         const ids = verifying
           ? jql.match(/\d+/g).map(Number)
-          : Array.from({ length: flags.count }, (_, i) => i + 100)
+          : Array.from({ length: flags.count }, (_, i) => i + 100 + flags.skip)
         if (verifying && ids.length > 100) throw Error('Oversized JQL')
         const start = Number(nextPageToken ?? 0)
         const end = start + (verifying ? 38 : 73)
@@ -205,7 +207,12 @@ vi.mock('@forge/api', () => {
                     (flags.series
                       ? (Number(url.match(/request\/(\d+)/)?.[1]) - 100) * 86400000
                       : 0) +
-                    (i ? flags.delay : 1) * 60000,
+                    (i
+                      ? flags.fastFirst && url.includes('request/100/comment')
+                        ? 50
+                        : flags.delay
+                      : 1) *
+                      60000,
                 },
                 body: 'Do not retain',
               })),
@@ -370,6 +377,8 @@ beforeEach(() => {
   db.clear()
   jobs.length = 0
   flags.count = 1
+  flags.fastFirst = false
+  flags.skip = 0
   flags.rateFields = false
   flags.series = false
   flags.failRates = false
@@ -1097,7 +1106,8 @@ it('queues once, verifies the owner, rechecks Jira, and binds projections to dea
     expect(first?.forecast?.previous).toBeUndefined()
     expect(first?.forecast?.next).toMatchObject({ month: '2027-02', volume: { median: 28 } })
     expect(JSON.stringify(first?.forecast)).not.toContain('HELP-')
-    flags.created = Date.parse('2027-01-01T09:00Z')
+    // Add January requests without moving the December IDs into a new month.
+    flags.count = 62
     clock.mockReturnValue(Date.parse('2027-02-01T12:00Z'))
     await checkContract(review)
     await checkContract(review)
@@ -1112,7 +1122,7 @@ it('queues once, verifies the owner, rechecks Jira, and binds projections to dea
       },
       next: { month: '2027-03', volume: { median: 31 } },
     })
-    flags.count = 0
+    // February has no new requests. January is still in the rolling window.
     clock.mockReturnValue(Date.parse('2027-03-01T12:00Z'))
     await checkContract(review)
     const third = await continued('live', { review })
@@ -2063,4 +2073,65 @@ it('requires the chosen delivery, even with other dates, to fall in the activati
     expect(await confirm('2027-01-31')).toMatchObject({ ok: false, code: 'invalid' })
     expect(db.has('watch:' + review)).toBe(false)
     expect((await confirm(price.due)).ok).toBe(true)
+  }))
+
+async function activeExample(change: (s: string) => void) {
+  const { review, run, args } = await savedTerms()
+  await ok('decide', args)
+  await activateTerms(args)
+  flags.created = Date.parse('2026-12-15T04:00Z')
+  flags.delay = 300
+  flags.count = 3
+  change('2026-12-15T12:00Z')
+  await checkContract(review, undefined, 'scheduled')
+  const live = await ok('live', { review })
+  expect(live?.result.monthly[0]?.missed).toBe(3)
+  if (!live) throw Error('Missing live result')
+  return { review, run, live }
+}
+it('withholds a closed month when completed requests disappear, including same-size replacements', () =>
+  fixedDate(async (change) => {
+    const { review, args } = await savedTerms()
+    await ok('decide', args)
+    await activateTerms(args)
+    flags.created = Date.parse('2026-12-15T04:00Z')
+    flags.count = 4
+    flags.fastFirst = true
+    flags.delay = 300
+    const check = async (hour: number) => {
+      change('2027-01-01T0' + hour + ':00Z')
+      await checkContract(review, undefined, 'scheduled')
+      return ok('live', { review })
+    }
+    expect((await check(1))?.result.monthly[0]).toMatchObject({ met: 1, covered: 4, passed: false })
+    flags.count = 1
+    expect(await check(2)).toBeNull()
+    flags.count = 4
+    flags.skip = 1
+    expect(await check(3)).toBeNull()
+    const row = (await ok('welcome', {})).recent[0]
+    expect(row?.watch).toMatchObject({ issue: true, missing: true })
+    expect(row?.notices?.filter((n) => n.event === 'health')).toHaveLength(1)
+    flags.skip = 0
+    flags.count = 5
+    expect((await check(4))?.result.monthly[0]).toMatchObject({ met: 1, covered: 5, passed: false })
+    expect((await ok('welcome', {})).recent[0]?.watch?.issue).toBe(false)
+    expect(
+      [...db.keys()].filter((key) => key.startsWith(keyFor(review, 'population:'))),
+    ).toHaveLength(2)
+  }))
+
+it('recovers a complete legacy baseline and does not treat an empty replacement as healthy', () =>
+  fixedDate(async (change) => {
+    const { review } = await activeExample(change)
+    const health = db.get(keyFor(review, 'health')) as { population?: string }
+    delete health.population
+    flags.count = 0
+    change('2026-12-15T13:00Z')
+    await checkContract(review, undefined, 'scheduled')
+    expect(await ok('live', { review })).toBeNull()
+    expect((await ok('welcome', {})).recent[0]?.watch?.missing).toBe(true)
+    change('2026-12-18T13:00Z')
+    await checkContract(review, undefined, 'scheduled')
+    expect(await ok('live', { review })).toBeNull()
   }))

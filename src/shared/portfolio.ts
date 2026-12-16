@@ -53,6 +53,7 @@ export type Watch = Enrollment & {
   scheduled?: number
   late?: boolean
   issue?: boolean
+  missing?: boolean
   summary?: string
 }
 export type LiveResult = {

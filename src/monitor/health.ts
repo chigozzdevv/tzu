@@ -2,7 +2,7 @@ import { kvs } from '@forge/kvs'
 import { monthAt } from '@/engine/clock'
 import type { LiveResult, Notice, Watch } from '@/shared/portfolio'
 import { digest } from '@/storage/digest'
-import { claim, day, getBlob, keyFor, putBlob, ttl } from '@/storage/records'
+import { claim, day, deleteBlob, getBlob, keyFor, putBlob, ttl } from '@/storage/records'
 
 export type Health = {
   checked: number
@@ -12,7 +12,9 @@ export type Health = {
   since?: number
   lastComplete?: number
   openFrom?: string
-  pending?: string
+  missing?: boolean
+  population?: string
+  pending?: string // Older checks only retained unresolved request IDs.
 }
 export type Alert = Pick<Notice, 'event' | 'message' | 'detail'> & { key: string }
 export const healthFor = (id: string) => kvs.get<Health>(keyFor(id, 'health'))
@@ -43,6 +45,7 @@ export async function recordCheck(
   live: LiveResult | undefined,
   failed: boolean,
   origin?: Health['origin'],
+  missing = false,
 ) {
   const unresolved = live?.result.monthly.filter((m) => m.scope || m.unknown || m.pending)
   const gaps = !!live?.snapshot.gaps.length
@@ -66,19 +69,12 @@ export async function recordCheck(
         (r.status === 'missed' && r.deadline && r.deadline >= now - 30 * day),
     )
     if (earliest) health.openFrom = earliest.month
-    if (unresolved?.length && live) {
-      const ids = live.result.rows
-        .filter((r) => r.status === 'pending' || r.status === 'unknown' || r.status === 'scope')
-        .map((r) => digest(r.id))
-      if (ids.length) {
-        health.pending = 'pending:' + watch.id + ':' + digest(ids.sort())
-        if (health.pending !== previous?.pending)
-          await putBlob(keyFor(id, health.pending), ids, expires)
-      }
-    }
+    if (live) health.population = await rememberPopulation(id, live, expires, previous?.population)
   } else {
     health.openFrom =
       previous?.openFrom ?? monthAt(previous?.lastComplete ?? watch.started, watch.zone)
+    if (missing) health.missing = true
+    if (previous?.population) health.population = previous.population
     if (previous?.pending) health.pending = previous.pending
     if (previous?.lastComplete) health.lastComplete = previous.lastComplete
   }
@@ -89,26 +85,75 @@ export async function recordCheck(
       watch,
       {
         event: 'health',
-        key: (failed ? 'access:' : 'evidence:') + since,
+        key: (missing ? 'missing:' : failed ? 'access:' : 'evidence:') + since,
         message: failed ? 'Monitoring interrupted' : 'Incomplete evidence',
-        detail: failed
-          ? 'Check access and the contract version. Retry the check.'
-          : 'Some requests could not be verified. Check the evidence.',
+        detail: missing
+          ? 'Previously checked requests are missing. Check Jira access and retry.'
+          : failed
+            ? 'Check access and the contract version. Retry the check.'
+            : 'Some requests could not be verified. Check the evidence.',
       },
       now,
       expires,
     )
   }
   await kvs.set(keyFor(id, 'health'), health, { ttl: ttl(expires) })
+  if (previous?.population && previous.population !== health.population)
+    await deleteBlob(keyFor(id, previous.population))
+  if (previous?.pending && !health.pending) await deleteBlob(keyFor(id, previous.pending))
 }
 
-export async function missingPending(
+type Population = Record<string, string[]>
+function population(live: LiveResult) {
+  const months: Population = {}
+  for (const row of live.result.rows) {
+    const ids = months[row.month] ?? []
+    ids.push(digest(row.id))
+    months[row.month] = ids
+  }
+  for (const ids of Object.values(months)) ids.sort()
+  return months
+}
+async function rememberPopulation(
   id: string,
-  health: Health | undefined,
-  tickets: { id: string }[],
+  live: LiveResult,
+  expires: number,
+  previous?: string,
 ) {
-  if (!health?.pending) return false
+  const months = population(live)
+  const key = 'population:' + digest(months)
+  if (key !== previous) await putBlob(keyFor(id, key), months, expires)
+  return key
+}
+
+// Migrate the last available complete snapshot before a failed check can hide it.
+export async function upgradeBaseline(
+  id: string,
+  watch: Watch,
+  expires: number,
+  previous?: Health,
+) {
+  if (!watch.terms || previous?.population || !previous?.lastComplete) return previous
+  const marker = await kvs.get<{ watch: string; expires: number }>(keyFor(id, 'observed'))
+  if (marker?.watch !== watch.id || marker.expires <= Date.now()) return previous
+  const live = await getBlob<LiveResult>(keyFor(id, 'live'))
+  if (live.snapshot.gaps.length || live.snapshot.cutoff !== previous.lastComplete) return previous
+  return { ...previous, population: await rememberPopulation(id, live, expires) }
+}
+
+export async function missingRequests(id: string, health: Health | undefined, live: LiveResult) {
+  if (!health?.population && !health?.pending) return false
+  const seen = population(live)
+  if (health.population) {
+    const prior = await getBlob<Population>(keyFor(id, health.population))
+    for (const [month, ids] of Object.entries(prior)) {
+      if (month < live.snapshot.from || month > live.snapshot.through) continue
+      const current = new Set(seen[month])
+      if (ids.some((hash) => !current.has(hash))) return true
+    }
+  }
+  if (!health.pending) return false
   const expected = await getBlob<string[]>(keyFor(id, health.pending))
-  const seen = new Set(tickets.map((t) => digest(t.id)))
-  return expected.some((hash) => !seen.has(hash))
+  const current = new Set(Object.values(seen).flat())
+  return expected.some((hash) => !current.has(hash))
 }
