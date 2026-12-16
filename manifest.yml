@@ -88,7 +88,7 @@ modules:
       model: [ claude ]
   rovo:agent:
     - key: tzu-negotiator
-      name: Tzu Contracts
+      name: Tzu
       icon: resource:brand;tzu-icon.svg
       description: Check reply or resolution targets, compare costs and prepare a private negotiation brief.
       prompt: resource:agent-files;prompt.txt

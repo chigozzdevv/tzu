@@ -1,8 +1,8 @@
-# Tzu Contracts
+# Tzu
 
-**An agentic contract sandbox for enterprise teams.**
+**Agentic contract sandbox & monitoring for enterprise teams.**
 
-Understand the operational impact of every contract before you sign.
+Simulate the operational impact of every contract before you sign, then monitor it once it's active.
 
 Product and engineering decisions · 13 December 2026 · Confluence Cloud, Jira Service Management and Atlassian Forge  
 **Development update · 14 December 2026.** The first release is registered and deployed to a private Forge development environment. The [engineering record](docs/engineering.md) covers validation and remaining limits. This document describes the original design and release plan. Section 8 defines the five agent tools, result formats and report workflow.
@@ -35,7 +35,7 @@ Tzu runs alternative terms against the **same set of past requests**. The user c
 
 An agreement can contain clauses Tzu cannot evaluate. Always show **tested, needs clarification and unsupported** separately. Never give an entire contract a green check because one measurable obligation passed. A replay describes the recorded history. It cannot establish future capacity, staffing changes or a legal breach.
 
-**Brand and distribution.** Keep the headline and subtitle above. The public site uses **Install Tzu Contracts** and **Watch demo**. A visitor who cannot install gets the admin instructions. The public demo uses a labelled fictional account. The working product lives on Forge. No separate Tzu login or second customer database for this release.
+**Brand and distribution.** Keep the headline and subtitle above. The public site uses **Install Tzu** and **Watch demo**. A visitor who cannot install gets the admin instructions. The public demo uses a labelled fictional account. The working product lives on Forge. No separate Tzu login or second customer database for this release.
 
 ## 2. How Confluence works
 
@@ -58,7 +58,7 @@ See [organising spaces][con1], [pages and live docs][con0], [permissions][con2],
 
 ### How a user opens Tzu
 
-1. **Atlassian app switcher → Tzu Contracts.** Use Forge [`global:ui`][doc5] for the full workspace. Atlassian supplies the top navigation. UI Kit supplies the navigation shell. A [Frame][doc6] renders the React sandbox in the main area.
+1. **Atlassian app switcher → Tzu.** Use Forge [`global:ui`][doc5] for the full workspace. Atlassian supplies the top navigation. UI Kit supplies the navigation shell. A [Frame][doc6] renders the React sandbox in the main area.
 2. **Confluence page → ••• → Apps → Simulate with Tzu.** A [content action][con5] opens a small dialog. Show the page title, published version and proposed use. On confirmation, create a private review and open it in the workspace. If placement varies, use the page’s More actions menu.
 3. **Fallback.** If the preview shell or shared-install navigation fails on a clean site, mount the same React application as a [Confluence global page][doc7] under Apps. Keep the page action. Do not maintain duplicate dashboards.
 
@@ -239,7 +239,7 @@ app:
 | `rovo:mcp` | Optional module exposing selected existing action keys. Keep [app-level Rovo metadata][more5] from day one. |
 | `trigger` and `scheduledTrigger` | Later, listen for changes and reconcile stale references. No requirement to receive an event to complete a manual review. |
 
-The workspace runs at a site-specific URL like `https://<site>.atlassian.net/apps/<installation-id>`. Resolve the installation ID from trusted context. Never hard-code a development URL. Pass a short opaque review ID between the dialog and workspace, bound to the same installation and authorised caller. Test the deep link, Frame routing and browser refresh. If the host cannot preserve a route, show the new review first under **For you** and offer **Open Tzu Contracts**.
+The workspace runs at a site-specific URL like `https://<site>.atlassian.net/apps/<installation-id>`. Resolve the installation ID from trusted context. Never hard-code a development URL. Pass a short opaque review ID between the dialog and workspace, bound to the same installation and authorised caller. Test the deep link, Frame routing and browser refresh. If the host cannot preserve a route, show the new review first under **For you** and offer **Open Tzu**.
 
 ## 6. Reading the evidence
 

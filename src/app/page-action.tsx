@@ -46,7 +46,7 @@ function PageAction() {
       await router.navigate(`/apps/${installation}/reviews/${review}`)
       await view.close()
     } catch {
-      setError('Open Tzu Contracts from the app switcher and check For you.')
+      setError('Open Tzu from the app switcher and check For you.')
     } finally {
       setBusy(false)
     }

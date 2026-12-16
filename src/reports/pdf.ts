@@ -5,7 +5,7 @@ import { pct } from '@/ui/format'
 
 export function makePdf(model: Model) {
   const pdf = new jsPDF({ unit: 'pt', format: 'a4', compress: true })
-  pdf.setProperties({ title: model.title, author: 'Tzu Contracts' })
+  pdf.setProperties({ title: model.title, author: 'Tzu' })
   let y = 0
   function head() {
     pdf.setFillColor('#6e245a').rect(0, 0, 600, 48, 'F')
