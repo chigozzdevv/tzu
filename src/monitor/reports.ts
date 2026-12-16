@@ -2,6 +2,7 @@ import { kvs } from '@forge/kvs'
 import { getLive, tracking } from '@/monitor/store'
 import type { Model } from '@/reports/model'
 import { performanceReport } from '@/reports/monthly'
+import { shareable } from '@/reports/share'
 import { access, type Visibility, verifyVisibility, visibility } from '@/server/access'
 import { expired, ReviewError } from '@/server/errors'
 import type { Input } from '@/shared/invoke'
@@ -36,7 +37,7 @@ export async function statement(actor: string, { review, month, report }: Input<
       'This report predates Jira access checks. Save a new report from monitoring.',
     )
   await verifyVisibility(active.scope.project, document.checks)
-  return document.model
+  return shareable(document.model)
 }
 export async function saveStatement(actor: string, input: Input<'saveStatement'>) {
   const { review, month, snapshot, settings, operation } = input
@@ -64,11 +65,13 @@ export async function saveStatement(actor: string, input: Input<'saveStatement'>
   const ids = new Set(live.result.rows.filter((row) => row.month === month).map((row) => row.id))
   const tickets = live.snapshot.tickets.filter((t) => ids.has(t.id))
   const checks = tickets.map(visibility)
-  const model = performanceReport(
-    source.title,
-    { ...live, snapshot: { ...live.snapshot, tickets } },
-    month,
-    settings,
+  const model = shareable(
+    performanceReport(
+      source.title,
+      { ...live, snapshot: { ...live.snapshot, tickets } },
+      month,
+      settings,
+    ),
   )
   return serialized(
     review,

@@ -1,9 +1,48 @@
 import { chat, type Prompt } from '@forge/llm'
+import { z } from 'zod'
 import { enabled, maxBytes, maxOutput, model, reserve, Unavailable } from '@/agent/budget'
+import { modelInput } from '@/privacy/agent'
+import type { Passage } from '@/shared/review'
+import { digest } from '@/storage/digest'
 
 export { enabled }
 
-export async function requestModel(prompt: Prompt, tool: string) {
+export function prepareCall(options: {
+  review: string
+  tool: string
+  instructions: string
+  task: string
+  facts: unknown
+  source?: Passage[]
+  schema: z.ZodType
+  maxTokens?: number
+}) {
+  const { review, tool, task, facts, schema, instructions } = options
+  const input = modelInput(review, facts, options.source)
+  const { $schema: _, ...parameters } = z.toJSONSchema(schema, { target: 'draft-7' })
+  const prompt: Prompt = {
+    model,
+    max_completion_tokens: options.maxTokens ?? maxOutput,
+    messages: [
+      { role: 'system', content: instructions },
+      { role: 'user', content: input.content },
+    ],
+    tools: [{ type: 'function', function: { name: tool, description: task, parameters } }],
+    tool_choice: { type: 'function', function: { name: tool } },
+  }
+  if (Buffer.byteLength(JSON.stringify(prompt)) > maxBytes)
+    throw new Unavailable('This section is too long for AI review.')
+  return {
+    key: digest({ prompt, source: digest(facts) }),
+    read: input.read,
+    async send() {
+      const result = await callModel(prompt, tool)
+      if (result) return input.protect(result)
+    },
+  }
+}
+
+async function requestModel(prompt: Prompt, tool: string) {
   if (
     !enabled() ||
     prompt.model !== model ||
@@ -47,7 +86,7 @@ export function decode(value: unknown) {
   return JSON.parse(JSON.stringify(parsed, omitEmpty)) as unknown
 }
 
-export async function callModel(prompt: Prompt, tool: string) {
+async function callModel(prompt: Prompt, tool: string) {
   const response = await requestModel(prompt, tool)
   const choice = response.choices[0]
   const calls = choice?.message.tool_calls

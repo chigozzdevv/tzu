@@ -1,9 +1,11 @@
 import { jsPDF } from 'jspdf'
 import type { Tally } from '@/engine/types'
 import type { Model } from '@/reports/model'
+import { shareable } from '@/reports/share'
 import { pct } from '@/ui/format'
 
-export function makePdf(model: Model) {
+export function makePdf(source: Model) {
+  const model = shareable(source)
   const pdf = new jsPDF({ unit: 'pt', format: 'a4', compress: true })
   pdf.setProperties({ title: model.title, author: 'Tzu' })
   const top = 84

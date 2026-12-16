@@ -30,7 +30,7 @@ test('a saved report has one copy control and copies only the selected revision'
   const pinned = buildModel(session, first)
   pinned.sections.unshift({
     heading: 'Coverage at approval',
-    lines: ['Unchanged from the first revision.'],
+    lines: ['Unchanged from the first revision.', 'May Okafor, may@example.org. Due 31 May 2027.'],
   })
   const archived = { ...session, published: { id: first.id, model: pinned } }
   session.reports = [first, last]
@@ -134,6 +134,11 @@ test('a saved report has one copy control and copies only the selected revision'
   await expect(app.getByText('Unchanged from the first revision.')).toBeVisible()
   await button('Copy report').click()
   await expect(body).toHaveAttribute('data-copied', /Unchanged from the first revision/)
+  await expect(body).toHaveAttribute(
+    'data-copied',
+    /\[PERSON_[A-Z]+\], \[EMAIL_[A-Z]+\]\. Due 31 May 2027\./,
+  )
+  await expect(body).not.toHaveAttribute('data-copied', /Okafor|may@/)
   const pdf = page.waitForEvent('download')
   await button('Export PDF').click()
   expect((await pdf).suggestedFilename()).toBe('tzu-report.pdf')

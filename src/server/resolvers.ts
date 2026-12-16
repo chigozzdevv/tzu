@@ -140,7 +140,7 @@ export const handler = makeResolver<Bridge>({
       run.grants.includes('decisions')
         ? revisions(actor, p.review, p.run)
         : { reports: [], decisions: [] },
-      run.owner && enabled() ? savedBrief(p.review, p.run).catch(() => undefined) : undefined,
+      run.owner && enabled() ? savedBrief(run.ready).catch(() => undefined) : undefined,
       run.owner ? savedRoster(run.ready) : undefined,
     ])
     const selected =

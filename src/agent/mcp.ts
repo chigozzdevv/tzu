@@ -4,6 +4,7 @@ import { restoreCoverage, scenariosFor } from '@/engine/options'
 import { replay } from '@/engine/replay'
 import { maximumDeadline } from '@/engine/schedule'
 import type { Tally } from '@/engine/types'
+import { reviewFilter, serviceSelection } from '@/privacy/agent'
 import { requireRun } from '@/results/runs'
 import { access, installation } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
@@ -119,14 +120,23 @@ function tool(key: keyof typeof schemas) {
             limitation: 'Historical requests only. A provisional month cannot confirm a pass.',
           }
           const covered = terms.limits.filter((l) => l.minutes !== null)
+          const filter = reviewFilter(review)
           if (key === 'scope')
             return {
               ...info,
-              services: terms.limits.map(({ service, minutes }) => ({ service, minutes })),
+              services: terms.limits.map(({ service, minutes }) => ({
+                service: filter.mask(service),
+                minutes,
+              })),
               monthly: replay(snapshot, terms).monthly.map(counts),
             }
+          const requested = serviceSelection(
+            filter,
+            covered.map((l) => l.service),
+            selected,
+          )
           const choice = selected
-            ? covered.find((l) => l.service === selected)
+            ? covered.find((l) => l.service === requested)
             : covered.length === 1
               ? covered[0]
               : undefined
@@ -134,7 +144,7 @@ function tool(key: keyof typeof schemas) {
             return {
               ...info,
               status: 'needs_input',
-              services: covered.map((l) => l.service),
+              services: covered.map((l) => filter.mask(l.service)),
               next_step: 'Select one of the covered services.',
             }
           const cap = maximumDeadline(terms.calendar)
@@ -142,7 +152,7 @@ function tool(key: keyof typeof schemas) {
             if (minutes > cap) throw new ReviewError('Check the calendar.')
             return {
               ...info,
-              service: choice.service,
+              service: filter.mask(choice.service),
               proposedMinutes: choice.minutes,
               testedMinutes: minutes,
               proposal: replay(snapshot, terms).monthly.map(counts),
@@ -155,7 +165,7 @@ function tool(key: keyof typeof schemas) {
           const options = optimize(snapshot, terms, choice.service, times ?? standardDeadlines(cap))
           return {
             ...info,
-            service: choice.service,
+            service: filter.mask(choice.service),
             coverageRestored: terms !== proposal,
             shortestPassingMinutes: options.best?.minutes ?? null,
             tested: options.tested.map(({ minutes, violations }) => ({

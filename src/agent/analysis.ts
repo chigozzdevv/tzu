@@ -6,6 +6,7 @@ import { changeLimit } from '@/engine/optimize'
 import { fits, monthlyCost, restoreCoverage, scenariosFor, suggest } from '@/engine/options'
 import { maximumDeadline } from '@/engine/schedule'
 import type { Run, Snapshot, Terms } from '@/engine/types'
+import { reviewFilter } from '@/privacy/agent'
 import { requireRun } from '@/results/runs'
 import { access } from '@/server/access'
 import type { Brief, Finding } from '@/shared/insights'
@@ -133,11 +134,22 @@ export function checkBrief(value: Brief, ready: Ready) {
 }
 
 export function adviceKey(review: string, run: string) {
-  return keyFor(review, 'advice:v2:' + model + ':' + run)
+  return keyFor(review, 'advice:v3:' + model + ':' + run)
 }
-export async function savedBrief(review: string, run: string) {
-  const value = await kvs.get<{ brief: Brief; expires: number }>(adviceKey(review, run))
-  return value && value.expires > Date.now() ? value.brief : undefined
+export async function savedBrief({ analysis }: Ready): Promise<Brief | undefined> {
+  const value = await kvs.get<{
+    brief: Omit<Brief, 'alternative'>
+    option?: { index: number; minutes: number }
+    expires: number
+  }>(adviceKey(analysis.review, analysis.id))
+  if (!value || value.expires <= Date.now()) return
+  if (!value.option) return value.brief
+  const limit = analysis.scenarios.flatMap((t) => t.limits)[value.option.index]
+  if (limit)
+    return {
+      ...value.brief,
+      alternative: { service: limit.service, minutes: value.option.minutes },
+    }
 }
 function cost(terms: Terms) {
   const input = terms.staffing
@@ -148,7 +160,7 @@ function cost(terms: Terms) {
 
 export async function analyze(actor: string, { review, run }: Input<'analyze'>): Promise<Finding> {
   const ready = await requireRun(actor, { review, run }, true)
-  const previous = await savedBrief(review, run)
+  const previous = await savedBrief(ready)
   if (previous) return { brief: previous }
   if (!enabled()) return { problem: 'AI is off for this workspace.' }
   const { source } = await access(review, actor, true)
@@ -175,7 +187,10 @@ export async function analyze(actor: string, { review, run }: Input<'analyze'>):
         'Explain the verified set of changes together. Only supply a single alternative when it independently passes every measured month. Never present an untested alternative as feasible.',
       ].join(' '),
       facts: {
-        source: clause ? clause.text.slice(0, 1500) : 'Manual scenario. No verified contract text.',
+        source:
+          clause && !clause.blocked
+            ? reviewFilter(review, source.passages).mask(clause.text).slice(0, 1500)
+            : 'Manual scenario. No verified contract text.',
         ...facts(result, snapshot),
         history: ready.results.map(metrics),
         eligibleMonths: result.monthly
@@ -185,9 +200,14 @@ export async function analyze(actor: string, { review, run }: Input<'analyze'>):
         alternative: candidate?.limits,
       },
     })
+    const { alternative, ...summary } = brief
+    const option = alternative && {
+      index: scenarios.flatMap((t) => t.limits).findIndex((l) => l.service === alternative.service),
+      minutes: alternative.minutes,
+    }
     await kvs.set(
       adviceKey(review, run),
-      { brief, expires: ready.expires },
+      { brief: summary, ...(option && { option }), expires: ready.expires },
       { ttl: ttl(ready.expires) },
     )
     return { brief }
@@ -217,8 +237,8 @@ export async function investigate(review: string, live: LiveResult, expires: num
   } catch {}
 }
 export async function reportNote(ready: Ready, audience: string) {
-  const { review, id, scenarios } = ready.analysis
-  const brief = await savedBrief(review, id)
+  const { review, scenarios } = ready.analysis
+  const brief = await savedBrief(ready)
   if (audience === 'Negotiation') {
     if (!enabled()) return
     const { proposal, offer } = scenariosFor(scenarios)

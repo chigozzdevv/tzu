@@ -170,6 +170,7 @@ export async function interpretSource(
       review,
       expires: ref.expires,
       tool: 'read_contract',
+      source: source.passages,
       task: [
         'Read passages in context. Extract only explicit current or proposed obligations. Apply amendments and exceptions, including those in amendments supplied for context only. Never extract cancelled, superseded, historical, optional, disclaimed, illustrative or negated promises. If none apply, return an empty list.',
         'Quote one measurable obligation at a time from passages. Separate first public reply from resolution, lease, delivery and other commitments. Bind each clock, percentage and service to the same promise. Include qualifications verbatim. Use passage IDs only in the passage field. Minutes are whole minutes. Monthly percentages are basis points. Use working only for business hours.',
@@ -177,7 +178,6 @@ export async function interpretSource(
         'Only suggest a project with a matching uppercase key. Supply projectScope as an exact quote only if ALL requests in that project are explicitly covered. Omit unknown optional fields. Summarize scope in one sentence.',
       ].join(' '),
       facts: {
-        projects: projects.map((p) => [p.key, p.name.slice(0, 60)]),
         passages: passages.filter((p) => !p.blocked).map((p) => [p.id, p.text]),
         amendments,
       },
@@ -223,6 +223,7 @@ export async function matchServices(
       review,
       expires: data.expires,
       tool: 'match_services',
+      source: source.passages,
       schema: mapping,
       task: 'Map only services supported by this clause to their explicit deadlines in minutes. Use each supplied Jira service ID at most once. Explain briefly. Do not guess exclusions. Ask one concise question for ambiguous scope, conflicts or missing exceptions.',
       facts: {

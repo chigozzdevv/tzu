@@ -32,7 +32,8 @@ export function RevisedClause({ text, original }: { text: string; original: stri
             aria-label="Copy revised wording"
             onClick={() =>
               task(async () => {
-                await navigator.clipboard.writeText(text)
+                const { redactor } = await import('@/shared/redact')
+                await navigator.clipboard.writeText(redactor().mask(text))
                 setNote('Copied')
                 window.setTimeout(() => setNote(''), 1800)
               })

@@ -161,7 +161,9 @@ export function ReportPanel({
             disabled={busy}
             onClick={() =>
               task(async () => {
-                const report = await verified()
+                const source = await verified()
+                const { shareable } = await import('@/reports/share')
+                const report = shareable(source)
                 await navigator.clipboard.writeText(
                   [
                     report.title,

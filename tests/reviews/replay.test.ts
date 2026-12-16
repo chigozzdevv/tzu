@@ -17,13 +17,14 @@ import { calculate, type Job } from '@/jobs/replay'
 import { publish } from '@/monitor/health'
 import { coverageLabel, scheduleProblem } from '@/monitor/rules'
 import { checkContract, monitor, schedule } from '@/monitor/worker'
+import * as privacy from '@/privacy/agent'
 import { cleanup } from '@/privacy/cleanup'
 import { expense } from '@/review/receipts'
 import { gatherContext, generateReport, optimize, readContract, simulate } from '@/rovo'
 import { current, draft } from '@/samples/renewal'
 import { transfer } from '@/server/transfer'
 import { variance } from '@/shared/expenses'
-import type { Envelope, Input, Method, Output } from '@/shared/invoke'
+import type { Envelope, Input, Method, Output, Ready } from '@/shared/invoke'
 import { pairing } from '@/shared/operations'
 import { defaultPolicy } from '@/shared/portfolio'
 import type { Configuration } from '@/shared/review'
@@ -1462,6 +1463,125 @@ function mockTool(name: string, args: object) {
     ],
   })
 }
+it('keeps the private source intact while protecting the model, its cache and Rovo', async () => {
+  vi.stubEnv('TZU_AI', 'development')
+  const text = 'May Okafor must provide a first public reply within 2 hours for Muwa Technologies.'
+  const email = 'may@example.org'
+  const { review } = await ok('intake', {
+    documents: [
+      { kind: 'file', title: 'May Okafor.pdf', text },
+      { kind: 'text', title: 'Contacts', text: 'Email ' + email + ' or phone +234 803 555 0198.' },
+    ],
+  })
+  const filter = privacy.reviewFilter(review)
+  const quote = filter.mask(text)
+  const customer = filter.mask('Muwa Technologies')
+  const term = { kind: 'reply', passage: 'p1', quote, minutes: 120, subject: 'Public replies' }
+  mockTool('read_contract', { summary: 'First reply commitment.', terms: [term], customer })
+  const input = { review, offset: 0 }
+  for (let i = 0; i < 2; i++) {
+    const result = await ok('interpret', input)
+    expect(result.reading).toMatchObject({
+      terms: [{ ...term, quote: text }],
+      customer: 'Muwa Technologies',
+    })
+    expect(result.projects).toEqual([{ key: 'HELP', name: 'Help Desk' }])
+  }
+  expect(chat).toHaveBeenCalledOnce()
+  const prompt = JSON.stringify(vi.mocked(chat).mock.calls)
+  expect(prompt).toContain(quote)
+  expect(prompt).not.toContain('Help Desk')
+  const cache = [...db].filter(([key]) => key.includes('assistant:'))
+  expect(cache).toHaveLength(1)
+  const args = { review_id: review }
+  const rovo = await readContract(args, { principal: { accountId: 'owner' } })
+  expect(rovo).toMatchObject({
+    passages: [{ text: quote }, { text: expect.stringContaining('[EMAIL_') }],
+  })
+  expect(JSON.stringify([prompt, cache, rovo])).not.toMatch(/Okafor|Muwa|may@|555 0198/)
+  expect(await readContract(args, { principal: { accountId: 'other' } })).toMatchObject({
+    status: 'forbidden',
+  })
+  expect((await ok('open', { review })).source.passages[0]?.text).toBe(text)
+})
+it('leaves authorised review access intact and skips the model when filtering fails', async () => {
+  vi.stubEnv('TZU_AI', 'development')
+  const { review, run } = await fixture()
+  const failure = vi.spyOn(privacy, 'modelInput').mockImplementation(() => {
+    throw Error('Private value should not reach the caller')
+  })
+  try {
+    const answer = await ok('interpret', { review, offset: 0 })
+    expect(answer.reading).toBeUndefined()
+    expect(answer.problem).not.toContain('Private value')
+    expect(
+      (await invoke('chat', { review, run, prompt: 'What if Core had three hours?' })).ok,
+    ).toBe(false)
+    expect(chat).not.toHaveBeenCalled()
+    expect((await ok('result', { review, run }))?.results[1]?.monthly[0]?.missed).toBe(1)
+  } finally {
+    failure.mockRestore()
+  }
+})
+it('rejects fabricated privacy references and never sends the original as a fallback', async () => {
+  vi.stubEnv('TZU_AI', 'development')
+  const { review } = await ok('intake', {
+    documents: [
+      { kind: 'text', title: 'Agreement', text: 'Alice Jones must reply within 2 hours.' },
+    ],
+  })
+  mockTool('read_contract', {
+    summary: 'Reply terms',
+    terms: [
+      {
+        kind: 'reply',
+        passage: 'p1',
+        quote: '[PERSON_UNKNOWN] must reply within 2 hours.',
+        minutes: 120,
+        subject: 'Replies',
+      },
+    ],
+  })
+  const result = await ok('interpret', { review, offset: 0 })
+  expect(result.problem).toBeTruthy()
+  expect(result.reading).toBeUndefined()
+  expect(chat).toHaveBeenCalledOnce()
+  expect(JSON.stringify(vi.mocked(chat).mock.calls)).not.toMatch(/Alice|Jones/)
+})
+it('uses protected chat quotes while verifying the proposed duration against the private question', async () => {
+  vi.stubEnv('TZU_AI', 'development')
+  const { review, run } = await fixture()
+  const prompt = 'What if Jane Smith at jane@example.org asked for Core within 3 hours?'
+  const change = { quote: privacy.reviewFilter(review).mask(prompt), minutes: 180, service: 'Core' }
+  mockTool('review_question', { intent: 'simulate', changes: [change] })
+  expect(await ok('chat', { review, run, prompt })).toMatchObject({
+    changes: [{ minutes: 180, service: 'Core' }],
+  })
+  expect(JSON.stringify(vi.mocked(chat).mock.calls)).not.toMatch(/Jane|Smith|jane@/)
+})
+it('round trips service aliases through MCP and Rovo without returning personal labels', async () => {
+  const { review, run } = await fixture()
+  const key = keyFor(review, 'ready:' + run)
+  const ready = await getBlob<Ready>(key)
+  const name = 'Jane Smith'
+  for (const terms of [...ready.analysis.scenarios, ...ready.results.map((r) => r.terms)]) {
+    for (const l of terms.limits) if (l.service === 'Integrations') l.service = name
+  }
+  await putBlob(key, ready, ready.expires)
+  const service = privacy.reviewFilter(review).mask(name)
+  const who = { principal: { accountId: 'owner' } }
+  const link = { result_url: '/apps/123/reviews/' + review + '/runs/' + run }
+  const args = { review_id: review, run_id: run }
+  const scoped = await mcpScope(link, who)
+  expect(scoped).toMatchObject({ services: [{ service: 'Core' }, { service }] })
+  const context = await gatherContext(args, who)
+  expect(context).toMatchObject({ services: ['Core', service] })
+  const result = await optimize({ ...args, service, times: '180' }, who)
+  expect(result).toMatchObject({ service })
+  const tested = await mcpDeadlines({ ...link, service, times: '180' }, who)
+  expect(tested).toMatchObject({ service })
+  expect(JSON.stringify([scoped, context, result, tested])).not.toContain(name)
+})
 it('decodes structured and JSON encoded responses without parsing document strings or guessing types', () => {
   const data = { terms: [{ quote: '{"term":true}', target: 0, working: false, minutes: 120 }] }
   expect(decode(data)).toEqual(data)

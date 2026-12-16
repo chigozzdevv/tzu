@@ -7,6 +7,7 @@ import { baseline, reportForecast } from '@/jobs/forecast'
 import { activity, enrollRun, tracking, validateEnrollment } from '@/monitor/store'
 import { buildModel, forecastSection, type Model } from '@/reports/model'
 import { reserveRevision } from '@/reports/sequence'
+import { shareable } from '@/reports/share'
 import { loadRun, requireRun } from '@/results/runs'
 import { denied, expired, ReviewError } from '@/server/errors'
 import type { Input } from '@/shared/invoke'
@@ -203,7 +204,7 @@ export async function report(actor: string, input: Input<'report'>): Promise<Rep
     created: Date.now(),
     revision,
   }
-  const model = buildModel(ready, record)
+  const model = shareable(buildModel(ready, record))
   return serialized(
     review,
     async () => {
@@ -228,7 +229,7 @@ export async function report(actor: string, input: Input<'report'>): Promise<Rep
 export async function publishedModel(review: string, report?: Report) {
   if (!report?.modelVersion) return
   const model = await getBlob<Model>(keyFor(review, 'report-model:' + report.id))
-  return { id: report.id, model }
+  return { id: report.id, model: shareable(model) }
 }
 
 export async function exportReport(actor: string, input: Input<'export'>) {

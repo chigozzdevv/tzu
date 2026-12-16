@@ -3,6 +3,7 @@ import { changeLimit, optimize, standardDeadlines } from '@/engine/optimize'
 import { extraCost, monthlyCost, restoreCoverage, scenariosFor, suggest } from '@/engine/options'
 import { compare, replay } from '@/engine/replay'
 import { maximumDeadline } from '@/engine/schedule'
+import { reviewFilter, serviceSelection } from '@/privacy/agent'
 import { report } from '@/reports/revisions'
 import { requireRun } from '@/results/runs'
 import { access, installation } from '@/server/access'
@@ -50,6 +51,7 @@ export function rovo(tool: Suggestion['tool']) {
         async () => {
           const review = args.review_id
           const { source } = await access(review, actor)
+          const filter = reviewFilter(review, source.passages)
           const url = `/apps/${installation().installation}/reviews/${review}`
           if (tool === 'read_contract')
             return {
@@ -61,8 +63,8 @@ export function rovo(tool: Suggestion['tool']) {
                 .slice(args.offset ?? 0, (args.offset ?? 0) + 5)
                 .map((p) => ({
                   id: p.id,
-                  location: p.location,
-                  text: p.text,
+                  location: filter.mask(p.location),
+                  text: p.blocked ? 'Embedded content requires review.' : filter.mask(p.text),
                   status: p.state,
                   minutes: p.minutes,
                   businessDays: p.businessDays,
@@ -106,7 +108,7 @@ export function rovo(tool: Suggestion['tool']) {
           const base = {
             url: link,
             cutoff: snapshot.cutoff,
-            gaps: snapshot.gaps,
+            gaps: snapshot.gaps.map(filter.mask),
             observed: snapshot.tickets.length,
             limitation: 'Observed requests only. Historical replay, no future guarantee.',
           }
@@ -116,7 +118,7 @@ export function rovo(tool: Suggestion['tool']) {
               from: snapshot.from,
               through: snapshot.through,
               zone: snapshot.zone,
-              services: terms.limits.map((x) => x.service),
+              services: terms.limits.map((x) => filter.mask(x.service)),
               metric: terms.metric ?? 'first-reply',
               calendar: terms.calendar ?? '24/7',
               targetPercent: terms.target / 100,
@@ -125,7 +127,15 @@ export function rovo(tool: Suggestion['tool']) {
           if (tool === 'simulate') {
             const results = [...ready.results]
             const covered = proposal.limits.filter((l) => l.minutes !== null)
-            const service = args.service ?? (covered.length === 1 ? covered[0]?.service : undefined)
+            const service = args.service
+              ? serviceSelection(
+                  filter,
+                  proposal.limits.map((l) => l.service),
+                  args.service,
+                )
+              : covered.length === 1
+                ? covered[0]?.service
+                : undefined
             if (args.minutes !== undefined || args.service) {
               if (
                 !args.minutes ||
@@ -136,7 +146,7 @@ export function rovo(tool: Suggestion['tool']) {
                 return {
                   ...base,
                   status: 'needs_input',
-                  services: proposal.limits.map((l) => l.service),
+                  services: proposal.limits.map((l) => filter.mask(l.service)),
                   next_step: 'Supply a listed service and a valid deadline in minutes.',
                 }
               results.push(
@@ -148,9 +158,12 @@ export function rovo(tool: Suggestion['tool']) {
             }
             return {
               ...base,
-              tested: args.minutes ? { service, minutes: args.minutes } : undefined,
+              tested:
+                args.minutes && service
+                  ? { service: filter.mask(service), minutes: args.minutes }
+                  : undefined,
               monthly: results.map(({ terms: t, monthly }) => ({
-                name: t.label,
+                name: filter.mask(t.label),
                 months: monthly,
                 metric: t.metric ?? 'first-reply',
                 targetPercent: t.target / 100,
@@ -171,12 +184,20 @@ export function rovo(tool: Suggestion['tool']) {
           }
           if (tool === 'optimize') {
             const covered = terms.limits.filter((l) => l.minutes !== null)
-            const service = args.service ?? (covered.length === 1 ? covered[0]?.service : undefined)
+            const service = args.service
+              ? serviceSelection(
+                  filter,
+                  covered.map((l) => l.service),
+                  args.service,
+                )
+              : covered.length === 1
+                ? covered[0]?.service
+                : undefined
             if (!service || !covered.some((l) => l.service === service))
               return {
                 ...base,
                 status: 'needs_input',
-                services: covered.map((l) => l.service),
+                services: covered.map((l) => filter.mask(l.service)),
                 next_step: 'Select a covered service from the review.',
               }
             const allowed =
@@ -191,11 +212,21 @@ export function rovo(tool: Suggestion['tool']) {
             const result = optimize(snapshot, terms, service, options)
             return {
               ...base,
-              service,
+              service: filter.mask(service),
               metric: terms.metric ?? 'first-reply',
               coverageRestored: terms !== proposal,
-              best: result.best,
-              combined: result.best || allowed ? undefined : suggest(snapshot, terms)?.limits,
+              best: result.best && {
+                minutes: result.best.minutes,
+                worst: result.best.worst,
+                margin: result.best.margin,
+              },
+              combined:
+                result.best || allowed
+                  ? undefined
+                  : suggest(snapshot, terms)?.limits.map((l) => ({
+                      ...l,
+                      service: filter.mask(l.service),
+                    })),
               options: result.tested.map((t) => ({ minutes: t.minutes, failed: t.violations })),
             }
           }
