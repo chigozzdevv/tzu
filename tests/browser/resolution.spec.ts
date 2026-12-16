@@ -320,7 +320,10 @@ test('uses a unique contract customer without exposing field IDs and reuses it o
     organization: '2',
     customerField: 'customfield_17',
   })
-  await app.getByRole('button', { name: 'Change customer' }).click()
+  const change = app.getByRole('button', { name: 'Change customer' })
+  await change.hover()
+  await expect(change).toHaveCSS('text-decoration-line', 'none')
+  await change.click()
   await app.getByRole('button', { name: 'Northwind Logistics' }).click()
   await app.getByText('Preview matching requests').click()
   await expect.poll(() => starts[1]?.scope.organization).toBe('1')

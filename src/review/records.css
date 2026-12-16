@@ -101,9 +101,8 @@
 .desk .history-item .history-link span {
   color: var(--accent);
 }
-.desk .history-link:hover span {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.desk .history-item .history-link:hover span {
+  color: var(--hover);
 }
 .desk .history-item time {
   color: var(--sub);

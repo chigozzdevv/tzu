@@ -383,6 +383,60 @@ test('the tour fits the result and PDF action without an inner scrollbar at ever
   }
 })
 
+test('setup offers an inline copy icon with keyboard feedback and plain action styling', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (value: string) => {
+          document.body.dataset.copied = value
+        },
+      },
+    })
+  })
+  await page.goto('/setup/')
+  const button = page.getByRole('button', { name: 'Copy rent summary' })
+  await expect(button).toHaveText('')
+  await expect(button.locator('svg g')).toBeVisible()
+  for (const action of [
+    button,
+    page.getByRole('link', { name: /Request an installation link/ }),
+    page.locator('header nav [aria-current]'),
+  ]) {
+    await action.hover()
+    await expect(action).toHaveCSS('text-decoration-line', 'none')
+  }
+  await button.focus()
+  await button.press('Enter')
+  await expect(page.locator('body')).toHaveAttribute(
+    'data-copied',
+    await page.locator('#sample').innerText(),
+  )
+  await expect(button.locator('svg > path')).toBeVisible()
+  await expect(page.getByRole('status')).toHaveText('Copied')
+  await expect(button.locator('svg g')).toBeVisible()
+})
+
+test('the Jira setup link opens an expandable example and keeps the review steps intact', async ({
+  page,
+}) => {
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/setup/#jira')
+    const example = page.getByRole('link', { name: 'Enlarge screenshot. Choose Jira requests' })
+    await expect(example).toBeVisible()
+    await example.locator('img').evaluate((el) => (el as HTMLImageElement).decode())
+    await example.click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.locator('img')).toHaveAttribute('src', /guide\/jira\.png$/)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await expect(page.locator('.step[open]')).toHaveCount(1)
+  }
+})
+
 test('setup keeps the rent example available when clipboard access is blocked', async ({
   page,
 }) => {

@@ -323,6 +323,9 @@
 .desk .setup .team h3 {
   font-size: 14px;
 }
+.desk .setup .team > .tc-fields {
+  margin-block: 8px 2px;
+}
 .desk .manual-start summary,
 .desk .setup summary,
 .desk .work-week summary {

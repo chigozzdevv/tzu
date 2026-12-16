@@ -4,17 +4,25 @@ const image = dialog?.querySelector('img')
 const title = document.getElementById('enlarged-title')
 const copy = document.getElementById('copy-summary')
 const sample = document.getElementById('sample')
-const copyStatus = document.querySelector('.copy-row [role="status"]')
+const copyStatus = document.getElementById('copy-status')
 if (copy && sample && copyStatus && navigator.clipboard?.writeText) {
   copy.hidden = false
   sample.hidden = true
+  let reset: number | undefined
   copy.addEventListener('click', async () => {
+    window.clearTimeout(reset)
     try {
       await navigator.clipboard.writeText(sample.textContent ?? '')
+      copy.classList.add('copied')
       copyStatus.textContent = 'Copied'
+      reset = window.setTimeout(() => {
+        copy.classList.remove('copied')
+        copyStatus.textContent = ''
+      }, 1800)
     } catch {
       sample.hidden = false
       copy.hidden = true
+      copyStatus.classList.add('manual')
       copyStatus.textContent = 'Select and copy the summary below.'
     }
   })

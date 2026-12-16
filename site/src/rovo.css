@@ -162,8 +162,7 @@
   font-weight: 600;
 }
 .rovo-thread a:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  color: #48143a;
 }
 @media (prefers-reduced-motion: no-preference) {
   .rovo-actions button {

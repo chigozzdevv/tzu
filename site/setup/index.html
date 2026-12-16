@@ -22,8 +22,8 @@
    <p>Compare a year of rent using the figures from <a href="https://www.sec.gov/Archives/edgar/data/1645260/000149315222024814/ex10-1.htm">section 1.06 of the Cleburne lease</a>. This review works without Jira.</p>
    <details class="step" name="review" open>
  <summary><span aria-hidden="true">01</span>Add the clause</summary>
- <p class="body">Open <strong>Tzu</strong> in the Atlassian app switcher. Choose <strong>New review</strong>, paste the rent summary and select <strong>Continue</strong>. You can also upload a searchable PDF, DOCX or TXT file.</p>
- <p class="copy-row"><button type="button" id="copy-summary" class="text-link" hidden>Copy rent summary</button><span role="status"></span></p>
+ <p class="body">Open <strong>Tzu</strong> in the Atlassian app switcher. Choose <strong>New review</strong>, paste the <span class="copy-inline">rent summary<button type="button" id="copy-summary" aria-label="Copy rent summary" title="Copy rent summary" hidden><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 4V3a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></g><path d="m5 12 4 4L19 6"/></svg></button></span> and select <strong>Continue</strong>. You can also upload a searchable PDF, DOCX or TXT file.</p>
+ <p id="copy-status" role="status"></p>
  <p class="body" id="sample">Cleburne lease · Base rent
 From September 2026 through August 2027, monthly rent is USD 21,394.51. The previous monthly rent was USD 20,771.37. Rent is due on the first of each month.</p>
  <div class="preview"><a href="/guide/clause.png" data-title="Add the clause" aria-label="Enlarge screenshot. Add the clause"><img src="/guide/clause.png" width="1620" height="1080" alt="New review with both monthly rent amounts in the clause field"><span class="expand" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7"/></svg></span></a></div>
@@ -50,9 +50,10 @@ From September 2026 through August 2027, monthly rent is USD 21,394.51. The prev
   <div>
    <details id="jira"><summary>Test a deadline against Jira requests</summary>
     <p class="body">Open a published Confluence page and select <strong>Simulate with Tzu</strong> from the page actions. You can also start with a clause in <strong>New review</strong>.</p>
-    <p class="body">Choose <strong>Test in Jira</strong> next to a deadline. Check the project, customer, month and time zone. Tzu lists customer organizations for service desk agents and selects a customer when one name matches the contract exactly. Choose <strong>Entire project</strong> only if every request belongs in this review.</p>
-    <p class="body">For first replies, confirm who counts as support. For resolution, check how the contract measures time. Preview matching requests and confirm the target. Open <strong>Evidence</strong> to see why a request missed the deadline.</p>
-    <a class="text-link" href="/demo.html">Try a service review in the sandbox →</a>
+    <p class="body">Select <strong>Test in Jira</strong> beside a deadline to open <strong>Choose Jira requests</strong>. Check the project and review period. If you’re a service desk agent, Tzu lists the project’s customer organizations. If exactly one name matches the contract, Tzu selects it for you. Choose <strong>Entire project</strong> only if the contract covers every request.</p>
+    <div class="preview"><a href="/guide/jira.png" data-title="Choose Jira requests" aria-label="Enlarge screenshot. Choose Jira requests"><img src="/guide/jira.png" width="1900" height="1374" loading="lazy" alt="Northwind example with the Help Desk project, customer, review period and first reply responder selected"><span class="expand" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7"/></svg></span></a></div>
+    <p class="body">For first replies, confirm who counts as support. For resolution, check how the contract measures time. Select <strong>Preview matching requests</strong> and confirm the target. Open <strong>Evidence</strong> to see why a request missed the deadline.</p>
+    <a class="text-link" href="/demo.html">Try the sandbox <span aria-hidden="true">→</span></a>
    </details>
    <details id="rovo"><summary>Ask Tzu in Rovo</summary>
     <p class="body">On a site with Rovo enabled, open <strong>Ask Rovo</strong>, choose <strong>Browse agents</strong> and select <strong>Tzu</strong>. Paste the saved service result link and ask “Which months missed the target? What changes if we allow four hours?”</p>

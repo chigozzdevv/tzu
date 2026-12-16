@@ -131,8 +131,7 @@
 }
 .tc-app .tc-link:enabled:hover {
   background: transparent;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  color: var(--hover, #5c1e4b);
 }
 .tc-app [hidden] {
   display: none;
