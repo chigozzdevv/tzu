@@ -2,6 +2,10 @@
 
 Keep this record with changes to the product. Each entry should name the decision it supports, the evidence it uses, how it can fail, and what was verified. Keep customer wording, Jira records and credentials out of this file.
 
+## 16 December 2026 · Can the owner reconcile a closed month against the estimate?
+
+A [controlled integration test](../tests/reviews/replay.test.ts) runs the Gusto and Deputy adapters with local responses, signs the aggregates and passes them through the ingestion handler for an activated review. Preview leaves the journal empty. After saving, the journal shows USD 10,350 and 45 hours against USD 10,200 and 40 hours planned. The [provider checks](../tests/evidence/operations.test.ts) reject partial payroll and unapproved time. Live provider access remains unverified.
+
 ## 16 December 2026 · Can resolution history support a staffing forecast?
 
 Resolution reviews skip comment collection. Requiring a complete comment timeline prevented valid resolution history from reaching the staffing simulator. Collection, simulation and monthly monitoring now accept an explicit open status or a recorded resolution between creation and the observation cutoff. First reply still requires complete comment evidence. Either path withholds the forecast for gaps, uncertain customer scope or missing service types.

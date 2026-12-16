@@ -1,4 +1,4 @@
-import { generateKeyPairSync, randomBytes } from 'node:crypto'
+import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto'
 import { gunzipSync } from 'node:zlib'
 import { kvs } from '@forge/kvs'
 import { chat } from '@forge/llm'
@@ -7,6 +7,8 @@ import { adviceKey, validateMeasure } from '@/agent/analysis'
 import { reserve } from '@/agent/budget'
 import { decode } from '@/agent/provider'
 import { grounded } from '@/agent/read'
+import { deputy } from '@/cli/deputy'
+import { gusto } from '@/cli/gusto'
 import { send, signed } from '@/cli/operations'
 import { handler, ingest } from '@/index'
 import { type ForecastJob, runForecast } from '@/jobs/forecast'
@@ -15,9 +17,11 @@ import { publish } from '@/monitor/health'
 import { coverageLabel, scheduleProblem } from '@/monitor/rules'
 import { checkContract, monitor, schedule } from '@/monitor/worker'
 import { cleanup } from '@/privacy/cleanup'
+import { expense } from '@/review/receipts'
 import { gatherContext, generateReport, optimize, readContract, simulate } from '@/rovo'
 import { current, draft } from '@/samples/renewal'
 import { transfer } from '@/server/transfer'
+import { variance } from '@/shared/expenses'
 import type { Envelope, Input, Method, Output } from '@/shared/invoke'
 import { pairing } from '@/shared/operations'
 import { defaultPolicy } from '@/shared/portfolio'
@@ -1854,6 +1858,83 @@ it('tracks overdue confirmations independently of payment reminders and keeps co
     await checkContract(review)
     expect(await alerts()).toHaveLength(1)
   }))
+it('previews signed payroll and approved hours before recording the active contract variance', () =>
+  fixedDate(async (change) => {
+    const { review, args } = await savedTerms()
+    await ok('decide', args)
+    await activateTerms(args)
+    const watch = (await ok('open', { review })).watch
+    const staff = watch?.terms?.staffing
+    if (!watch || !staff) throw Error('Missing active estimate')
+    change('2027-02-01T12:00Z')
+    const month = '2027-01'
+    const env = {
+      GUSTO_TOKEN: 'ignored',
+      GUSTO_COMPANY: randomUUID(),
+      DEPUTY_HOST: 'example.au.deputy.com',
+      DEPUTY_TOKEN: 'ignored',
+      DEPUTY_UNIT: '10',
+    }
+    const payroll = await gusto(month, env, async () =>
+      Response.json(
+        [
+          {
+            uuid: randomUUID(),
+            company_uuid: env.GUSTO_COMPANY,
+            check_date: '2027-01-29',
+            processed: true,
+            off_cycle: false,
+            external: false,
+            totals: { gross_pay: '9999.99', employer_taxes: '350.01' },
+          },
+        ],
+        {
+          headers: {
+            'X-Page': '1',
+            'X-Total-Pages': '1',
+            'X-Total-Count': '1',
+            'X-Per-Page': '100',
+          },
+        },
+      ),
+    )
+    const shifts = Array.from({ length: 6 }, (_, i) => ({
+      Id: i + 1,
+      Date: '2027-01-0' + (i + 1),
+      TotalTime: 7.5,
+      OperationalUnit: 10,
+      IsLeave: false,
+      TimeApproved: true,
+      PayRuleApproved: true,
+      Discarded: false,
+      IsInProgress: false,
+    }))
+    const hours = await deputy('timesheet', month, env, async () => Response.json(shifts.splice(0)))
+    const { privateKey, publicKey } = generateKeyPairSync('ed25519')
+    const paired = await ok('changeFeed', {
+      review,
+      previous: null,
+      connect: { team: 'Desk', publicKey: publicKey.export({ format: 'jwk' }).x as string },
+    })
+    if (!paired) throw Error('Connection missing')
+    const target = pairing.parse(JSON.parse(Buffer.from(paired.pairing, 'base64url').toString()))
+    for (const data of [payroll, hours]) {
+      const body = signed(data, target, privateKey)
+      expect(await ingest({ method: 'POST', body })).toEqual({ outputKey: 'accepted' })
+    }
+    const feed = await ok('readFeed', { review })
+    if (!feed) throw Error('Missing totals')
+    const preview = expense(feed, month, staff.currency, staff.pool)
+    if (!preview) throw Error('Missing expense')
+    expect(preview).toMatchObject({ cost: 10350, hours: 45, reference: 'Gusto + Deputy · 2027-01' })
+    const scope = { review, watch: watch.id }
+    expect((await ok('actuals', scope)).records).toEqual([])
+    await ok('recordActuals', { ...scope, revision: 0, records: [preview] })
+    const saved = (await ok('actuals', scope)).records[0]
+    if (!saved || !('cost' in saved)) throw Error('Missing saved expense')
+    expect(variance(staff, saved)).toEqual({ estimate: 10200, cost: 150, hours: 5 })
+  }))
+
 it('restricts costs to the active currency and full closed months in an atomic batch', () =>
   fixedDate(async (change) => {
     const { review, args } = await savedTerms()
