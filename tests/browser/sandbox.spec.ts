@@ -225,6 +225,9 @@ test('FAQ answers open individually by click or keyboard without shifting the se
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/#faq')
     await page.evaluate(() => document.fonts.ready)
+    // Clicking an off-screen question would scroll it into view and hide a broken deep link.
+    await expect(page.locator('#rovo-tools [role="tablist"]')).toBeVisible()
+    await expect(questions.last()).toBeInViewport({ ratio: 1 })
     await expect(faq.locator('details[open]')).toHaveCount(0)
     const top = () => faq.locator('h2').evaluate((el) => el.getBoundingClientRect().top)
     const start = await top()
