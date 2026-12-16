@@ -95,8 +95,6 @@ The [checks workflow](.github/workflows/checks.yml) runs these commands on pull 
 
 The backend entry is `src/index.ts`. An esbuild step resolves `@/` imports to the generated `src/bundle.js` used by Forge. Vite builds the embedded app into `static/workspace` and the independent public site into `site/dist`. Generated output stays outside Git.
 
-See [Product and simulation rules](tzu.md) for the original design and release plan.
-
 ## Atlassian Rovo MCP
 
 Tzu exposes three read-only tools through [Atlassian's Rovo MCP server](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/). In Rovo Studio, add the Tzu tools to an agent. Open a saved service result in Tzu and give the agent its link, including the `/runs/` part.
