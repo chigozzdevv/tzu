@@ -18,9 +18,13 @@ An active agreement can have several linked obligations. Owners can review an am
 
 **Forecasting** uses complete Jira months to estimate next month's request volume, then tests a confirmed roster against the current terms, proposal and counteroffer. The [engineering record](docs/engineering.md) explains the evidence thresholds, monthly accuracy checks, limitations and verification history.
 
-Owners can verify an uncertain first reply from **Evidence** after the deadline using a reference and reason. Each correction creates a new result. Active monitoring reuses a verification for up to seven days while the Jira request is unchanged. Review history includes an owner-only activity log. Reopening a draft as its owner renews its 30-day retention. Raw review evidence retains its own seven-day expiry. Active terms follow their enrollment dates.
+Owners can verify an uncertain first reply from **Evidence** after the deadline using a reference and reason. Each correction creates a new result. Active monitoring reuses a verification for up to seven days while the Jira request is unchanged. Review history includes an owner-only activity log. Reopening a draft as its owner renews its 30-day retention.
 
-**More actions** includes a review question field for finding tickets, checking scope and trying a deadline. Confirming a proposed deadline updates the counteroffer locally. A separate decision activates agreed terms. Active monitoring reports use the selected month's verified counts and store aggregate revisions separately from the proposal.
+A Jira snapshot can be used for edits for seven days from collection. Accepting a proposal or recording a counteroffer retains a copy of that run, including its request keys, event timeline, decision and saved reports, until the date shown on Decision. Activation can extend this through the selected end date. A deferred decision alone does not extend retention. After seven days use **More actions → Refresh results** to make edits. Retained records remain available until their stated expiry with permission checks.
+
+**More actions** includes a review question field for finding tickets, checking scope and trying a deadline. Confirming a proposed deadline updates the counteroffer locally. A separate decision activates agreed terms.
+
+New saved service briefs preserve their wording and figures at the selected revision. Active monitoring reports use the selected month's verified counts and store aggregate revisions separately from the proposal. Tzu verifies current Jira access before showing a saved statement or detailed service alert. [Monitoring and retention](docs/engineering.md#monitoring-and-retention) covers incomplete checks, older reports and closed accounts.
 
 Jira collection, permission checks and monitoring follow paginated results. Large snapshots use compressed storage and resumable transfers.
 
@@ -62,7 +66,7 @@ npm run check:manifest
 npm run test:e2e
 ```
 
-Browser tests use locally installed Chrome. With Playwright Chromium installed, set `TZU_CHROMIUM=bundled`. The offline manifest check validates resources against a separate temporary manifest and leaves the project identity untouched.
+The [checks workflow](.github/workflows/checks.yml) runs these commands on pull requests and pushes to main with bundled Chromium. Local browser tests use installed Chrome. With Playwright Chromium installed, set `TZU_CHROMIUM=bundled`. The offline manifest check validates resources against a separate temporary manifest and leaves the project identity untouched.
 
 ## Implementation map
 
