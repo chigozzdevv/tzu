@@ -48,6 +48,29 @@ describe('Private report model', () => {
     const content = pdf.internal.pages.flat().join('\n')
     expect(content.split(insight)).toHaveLength(2)
   })
+  it('keeps a monthly comparison with its legend and both bars near a PDF page break', () => {
+    const model = buildModel(exampleState, report)
+    const chart = model.sections.find((s) => s.chart)?.chart
+    if (!chart) throw Error('Expected a monthly comparison')
+    const pdf = makePdf({
+      ...model,
+      context: 'Scope',
+      warning: '',
+      insight: undefined,
+      sections: [
+        { heading: 'Background', lines: Array(23).fill('One row') },
+        {
+          heading: 'November 2026',
+          lines: ['Original terms', 'Revised terms', 'Results'],
+          chart: { names: ['Proposal', 'Counteroffer'], rows: chart.rows.slice(0, 2) },
+        },
+      ],
+    })
+    expect(pdf.getNumberOfPages()).toBe(2)
+    const page = pdf.internal.pages.slice(2).flat().join('\n')
+    for (const text of ['November 2026', 'Bar order', 'Proposal', 'Counteroffer'])
+      expect(page).toContain(text)
+  })
   it('carries all four scored alternatives and no request keys by default', () => {
     const model = buildModel(exampleState, report)
     const all = JSON.stringify(model)

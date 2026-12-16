@@ -6,6 +6,8 @@ import { pct } from '@/ui/format'
 export function makePdf(model: Model) {
   const pdf = new jsPDF({ unit: 'pt', format: 'a4', compress: true })
   pdf.setProperties({ title: model.title, author: 'Tzu' })
+  const top = 84
+  const bottom = 790
   let y = 0
   function head() {
     pdf.setFillColor('#6e245a').rect(0, 0, 600, 48, 'F')
@@ -17,26 +19,31 @@ export function makePdf(model: Model) {
       .setTextColor('#65746d')
       .setFontSize(9)
       .text('Private copy    /    Access to this download cannot be revoked.', 42, 814)
-    y = 84
+    y = top
   }
   function space(h: number) {
-    if (y + h > 790) {
+    if (y + h > bottom) {
       pdf.addPage()
       head()
     }
   }
-  function line(text: string, size = 10, bold = false) {
+  function wrap(text: string, size: number, bold: boolean) {
     pdf.setFont('helvetica', bold ? 'bold' : 'normal').setFontSize(size)
-    for (const piece of pdf.splitTextToSize(text, 510) as string[]) {
+    return pdf.splitTextToSize(text, 510) as string[]
+  }
+  function height(text: string, size = 10, bold = false) {
+    return wrap(text, size, bold).length * size * 1.45 + 4
+  }
+  function line(text: string, size = 10, bold = false) {
+    for (const piece of wrap(text, size, bold)) {
       space(size * 1.5)
       pdf.setTextColor(bold ? '#6e245a' : '#253c35').text(piece, 42, y)
       y += size * 1.45
     }
     y += 4
   }
-  function bar(name: string, m: Tally) {
-    space(45)
-    line(name + '   /   ' + pct(m.rate), 10, true)
+  function bar(label: string, m: Tally) {
+    line(label, 10, true)
     const total = m.covered + m.excluded + m.scope
     if (!total) return
     let x = 42
@@ -57,16 +64,34 @@ export function makePdf(model: Model) {
   line(model.context, 12)
   if (model.warning) line(model.warning, 12, true)
   if (model.insight) line(model.insight, 12)
+  const legend = 'Bar order    /    Met, missed, unresolved, excluded'
   for (const section of model.sections) {
     y += 9
-    space(62)
+    const { chart } = section
+    const bars = chart?.rows.map((row, i) => {
+      const label = (chart.names[i] ?? 'Terms') + '   /   ' + pct(row.rate)
+      return { label, row, size: height(label, 10, true) + 23 }
+    })
+    let chartHeight = 0
+    let needed = 62
+    if (bars) {
+      chartHeight = height(legend, 9) + bars.reduce((sum, b) => sum + b.size, 0)
+      const month =
+        height(section.heading, 14, true) +
+        section.lines.reduce((sum, text) => sum + height(text), 0) +
+        chartHeight
+      if (month <= bottom - top) needed = month
+    }
+    space(needed)
     line(section.heading, 14, true)
     for (const text of section.lines) line(text)
-    if (section.chart) {
-      const { names, rows } = section.chart
-      space(64)
-      line('Bar order    /    Met, missed, unresolved, excluded', 9)
-      for (const [i, row] of rows.entries()) bar(names[i] ?? 'Terms', row)
+    if (bars) {
+      space(chartHeight)
+      line(legend, 9)
+      for (const { label, row, size } of bars) {
+        space(size)
+        bar(label, row)
+      }
     }
   }
   return pdf
