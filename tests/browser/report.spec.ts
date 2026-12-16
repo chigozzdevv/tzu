@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { buildModel } from '@/reports/model'
 import { example } from '@/samples/session'
 import type { Report } from '@/shared/review'
 import { reviewPath } from '@/ui/client'
@@ -25,7 +26,15 @@ test('a saved report has one copy control and copies only the selected revision'
     revision: 2,
     settings: { ...first.settings, audience: 'Negotiation' },
   }
+  first.modelVersion = 1
+  const pinned = buildModel(session, first)
+  pinned.sections.unshift({
+    heading: 'Coverage at approval',
+    lines: ['Unchanged from the first revision.'],
+  })
+  const archived = { ...session, published: { id: first.id, model: pinned } }
   session.reports = [first, last]
+  archived.reports = session.reports
   await page.exposeFunction(
     'reportCall',
     (method: string, input: { report?: string; history?: boolean }) => {
@@ -42,9 +51,12 @@ test('a saved report has one copy control and copies only the selected revision'
             installation: 'site',
           }
         case 'result':
-          return session
+          return input.report === first.id ? archived : session
         case 'export':
-          return { ready: session, report: session.reports.find((r) => r.id === input.report) }
+          return {
+            ready: input.report === first.id ? archived : session,
+            report: session.reports.find((r) => r.id === input.report),
+          }
         default:
           throw Error(method)
       }
@@ -119,6 +131,12 @@ test('a saved report has one copy control and copies only the selected revision'
   expect(await body.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(320)
   await button('Open Executive report').click()
   await expect(app.getByText(/^Executive · Saved/)).toBeVisible()
+  await expect(app.getByText('Unchanged from the first revision.')).toBeVisible()
+  await button('Copy report').click()
+  await expect(body).toHaveAttribute('data-copied', /Unchanged from the first revision/)
+  const pdf = page.waitForEvent('download')
+  await button('Export PDF').click()
+  expect((await pdf).suggestedFilename()).toBe('tzu-report.pdf')
   await actions.click()
   await expect(link).toBeInViewport({ ratio: 1 })
   await link.click()

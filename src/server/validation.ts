@@ -228,7 +228,7 @@ export const schemas = {
       .max(5)
       .refine((rows) => new Set(rows.map((t) => t.label)).size === rows.length),
   }),
-  result: z.strictObject(run),
+  result: z.strictObject({ ...run, report: id.optional() }),
   decide: z.strictObject({
     ...run,
     selected: z.int().min(0).max(4),

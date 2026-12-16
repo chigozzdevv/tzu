@@ -32,9 +32,10 @@ export async function collectResult(
   run: string,
   notified?: () => void,
   onDenied?: () => void,
+  report?: string,
 ) {
   for (let attempt = 0; attempt < 24; attempt++) {
-    const result = await client.call('result', { review, run }, onDenied)
+    const result = await client.call('result', { review, run, ...(report && { report }) }, onDenied)
     if (result) return result
     notified?.()
     await new Promise((resolve) => setTimeout(resolve, 2500))

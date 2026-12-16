@@ -5,7 +5,7 @@ import { evaluateMonths } from '@/engine/evaluation'
 import { scheduledHours } from '@/forecast/allocation'
 import { baseline, reportForecast } from '@/jobs/forecast'
 import { activity, enrollRun, tracking, validateEnrollment } from '@/monitor/store'
-import { forecastSection } from '@/reports/model'
+import { buildModel, forecastSection, type Model } from '@/reports/model'
 import { reserveRevision } from '@/reports/sequence'
 import { loadRun, requireRun } from '@/results/runs'
 import { denied, expired, ReviewError } from '@/server/errors'
@@ -16,7 +16,7 @@ import { digest } from '@/storage/digest'
 import { activate } from '@/storage/effective'
 import { serialized } from '@/storage/lock'
 import { preserve } from '@/storage/preserve'
-import { claim, keyFor, list, replayUntil } from '@/storage/records'
+import { claim, getBlob, keyFor, list, putBlob, replayUntil } from '@/storage/records'
 
 type Stored<T> = T & { expires: number; actor: string }
 
@@ -148,6 +148,8 @@ export async function report(actor: string, input: Input<'report'>): Promise<Rep
     if (existing.actor !== actor || existing.id !== id) denied()
     if (
       existing.run !== run ||
+      (settings.audience !== 'Negotiation' &&
+        (existing.decision?.revision ?? 0) !== (input.decision ?? 0)) ||
       existing.outlook?.id !== forecast ||
       digest(existing.settings) !== digest(settings)
     )
@@ -183,8 +185,13 @@ export async function report(actor: string, input: Input<'report'>): Promise<Rep
       }
     : undefined
   const insight = await reportNote(ready, settings.audience)
-  const revision = await reserveRevision(review, id, ready.analysis.source.expires)
+  const revision = await reserveRevision(
+    review,
+    id,
+    Math.max(ready.analysis.source.expires, ready.expires),
+  )
   const record: Stored<Report> = {
+    modelVersion: 1,
     ...(outlook && { outlook }),
     ...(insight ? { insight } : {}),
     id,
@@ -196,7 +203,32 @@ export async function report(actor: string, input: Input<'report'>): Promise<Rep
     created: Date.now(),
     revision,
   }
-  return check((await claim(key, record, record.expires)).value)
+  const model = buildModel(ready, record)
+  return serialized(
+    review,
+    async () => {
+      const concurrent = await kvs.get<Stored<Report>>(key)
+      if (concurrent) return check(concurrent)
+      if (
+        number !== undefined &&
+        (await kvs.get(keyFor(review, 'decision:' + run + ':' + (number + 1))))
+      )
+        throw new ReviewError(
+          'The decision changed. Reopen this review before saving a report.',
+          'changed',
+        )
+      await putBlob(keyFor(review, 'report-model:' + id), model, record.expires)
+      return check((await claim(key, record, record.expires)).value)
+    },
+    actor,
+  )
+}
+
+// Only the author can load this model, after the source and run have been reauthorized.
+export async function publishedModel(review: string, report?: Report) {
+  if (!report?.modelVersion) return
+  const model = await getBlob<Model>(keyFor(review, 'report-model:' + report.id))
+  return { id: report.id, model }
 }
 
 export async function exportReport(actor: string, input: Input<'export'>) {
@@ -204,7 +236,8 @@ export async function exportReport(actor: string, input: Input<'export'>) {
   if (!row || row.actor !== actor) denied()
   const ready = await requireRun(actor, { review: input.review, run: row.run })
   if (row.expires <= Date.now()) expired()
-  return { report: strip(row), ready }
+  const published = await publishedModel(input.review, row)
+  return { report: strip(row), ready: published ? { ...ready, published } : ready }
 }
 
 export async function revisions(actor: string, review: string, run: string) {

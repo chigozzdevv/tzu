@@ -32,7 +32,12 @@ import type {
 } from '@/shared/review'
 import type { JiraStaffing } from '@/shared/staffing'
 
-export type Ready = { analysis: Analysis; results: Run[]; expires: number }
+export type Ready = {
+  analysis: Analysis
+  results: Run[]
+  expires: number
+  published?: { id: string; model: import('@/reports/model').Model }
+}
 export type Saved = { id: string; ready: boolean }
 export type IndexItem = { id: string; page: string; version: number; created: number }
 export type Api = {
@@ -142,7 +147,7 @@ export type Api = {
     reference: string
   }) => Saved
   save: (input: { review: string; snapshot: string; scenarios: Terms[] }) => Saved
-  result: (input: { review: string; run: string }) =>
+  result: (input: { review: string; run: string; report?: string }) =>
     | (Ready & {
         editableUntil?: number
         reports: Report[]

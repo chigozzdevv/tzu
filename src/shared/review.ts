@@ -94,6 +94,7 @@ export type ReportSettings = {
   detailed: boolean
 }
 export type Report = {
+  modelVersion?: 1
   outlook?: { id: string; heading: string; lines: string[] }
   insight?: string
   decision?: Decision

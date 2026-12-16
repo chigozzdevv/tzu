@@ -22,7 +22,7 @@ import {
   updatePolicy,
 } from '@/monitor/store'
 import { refresh } from '@/monitor/worker'
-import { decide, exportReport, report, revisions } from '@/reports/revisions'
+import { decide, exportReport, publishedModel, report, revisions } from '@/reports/revisions'
 import { loadRun, recover, requireRun, save } from '@/results/runs'
 import { access, grantsFor } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
@@ -141,8 +141,12 @@ export const handler = makeResolver<Bridge>({
       run.owner && enabled() ? savedBrief(p.review, p.run).catch(() => undefined) : undefined,
       run.owner ? savedRoster(run.ready) : undefined,
     ])
+    const selected =
+      run.owner && p.report ? history.reports.find((row) => row.id === p.report) : undefined
+    const published = await publishedModel(p.review, selected)
     return {
       ...run.ready,
+      ...(published && { published }),
       editableUntil: Math.min(run.ready.expires, replayUntil(run.ready.analysis.snapshot.cutoff)),
       ...history,
       ...(roster && { roster }),

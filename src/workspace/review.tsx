@@ -96,6 +96,7 @@ export function Review({ scope: ScopeForm, client, review, run, report, mode }: 
                   }
                 }
               : undefined,
+            report,
           )
           if (!live) return
           if (run && (first || !latest.canEdit)) setReady(result)
@@ -126,7 +127,7 @@ export function Review({ scope: ScopeForm, client, review, run, report, mode }: 
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', recheck)
     }
-  }, [client, review, run, mode, prior, recovered])
+  }, [client, review, run, mode, prior, recovered, report])
 
   if (blocked)
     return (

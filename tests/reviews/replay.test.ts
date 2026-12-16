@@ -708,12 +708,21 @@ it('pins the exact decision on private reports and withholds notes from negotiat
   }
   const saved = await ok('report', input)
   expect(saved.decision).toEqual(expected)
+  expect(saved.modelVersion).toBe(1)
+  const pinned = (await ok('result', { review, run, report: saved.id }))?.published
+  expect(pinned?.id).toBe(saved.id)
+  expect(JSON.stringify(pinned?.model)).toContain('Internal costs')
+  expect((await ok('result', { review, run }))?.published).toBeUndefined()
+  expect((await invoke('report', { ...input, decision: 0 })).ok).toBe(false)
   const negotiation = await ok('report', {
     ...input,
     settings: { ...input.settings, audience: 'Negotiation' },
     operation: input.operation + 'a',
   })
   expect(negotiation.decision).toBeUndefined()
+  expect(
+    JSON.stringify((await ok('export', { review, report: negotiation.id })).ready.published?.model),
+  ).not.toContain('Internal costs')
   expect((await ok('open', { review })).reports).toEqual([])
   const history = { review, history: true }
   const files = (await ok('open', history)).reports
@@ -732,8 +741,13 @@ it('pins the exact decision on private reports and withholds notes from negotiat
     grants: ['contract', 'evidence', 'decisions', 'finance'],
   })
   expect((await ok('open', history, 'reader')).reports).toEqual([])
+  expect(
+    (await ok('result', { review, run, report: saved.id }, 'reader'))?.published,
+  ).toBeUndefined()
   await ok('decide', { ...original, revision: 1, reason: 'Changed decision', status: 'defer' })
-  expect((await ok('export', { review, report: saved.id })).report.decision).toEqual(expected)
+  const exported = await ok('export', { review, report: saved.id })
+  expect(exported.report.decision).toEqual(expected)
+  expect(exported.ready.published).toEqual(pinned)
   expect(await invoke('report', { ...input, operation: input.operation + 'b' })).toMatchObject({
     ok: false,
     code: 'changed',
@@ -1508,7 +1522,17 @@ it('retains signed decisions and exportable reports after the short replay lifet
       'approve',
       'active',
     ])
-    expect((await ok('export', { review, report: doc.id })).report.id).toBe(doc.id)
+    const archived = await ok('export', { review, report: doc.id })
+    expect(archived.report.id).toBe(doc.id)
+    expect(archived.ready.published?.id).toBe(doc.id)
+    const more = await ok('report', {
+      review,
+      run,
+      operation: 'f'.repeat(32),
+      settings: doc.settings,
+      decision: 2,
+    })
+    expect(more.revision).toBeGreaterThan(doc.revision)
     flags.denied = true
     expect((await invoke('export', { review, report: doc.id })).ok).toBe(false)
   }))

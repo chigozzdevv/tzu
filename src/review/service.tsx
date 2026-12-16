@@ -353,8 +353,13 @@ export function Service({
     }
   }
   const actions = actionsFor(client, session, data.installation)
+  function documentFor(data: import('@/shared/invoke').Ready, item: Report) {
+    if (data.published?.id === item.id) return data.published.model
+    if (item.modelVersion) throw Error('Reopen this report to check its saved revision.')
+    return buildModel(data, item)
+  }
   async function savedModel(item: Report) {
-    return buildModel(await actions.export(session, item), item)
+    return documentFor(await actions.export(session, item), item)
   }
   async function exportDraft(options: ReportSettings) {
     const current = client.local
@@ -645,7 +650,7 @@ export function Service({
             snapshot={snapshot}
             initial={protectedReport}
             draft={exportDraft}
-            build={(options, saved) => (saved ? buildModel(session, saved) : summary(options))}
+            build={(options, saved) => (saved ? documentFor(session, saved) : summary(options))}
             runs={runs}
             month={month}
             save={

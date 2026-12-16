@@ -6,7 +6,7 @@ import { ReportView } from '@/review/report'
 import { Tabs, useTabs } from '@/review/tabs'
 import type { Obligation } from '@/shared/insights'
 import { dateLabel, money, type Plan, type Price, planTotal } from '@/shared/portfolio'
-import type { ReviewData } from '@/shared/review'
+import type { ReportSettings, ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { Heading, useDesk } from '@/ui/desk'
 
@@ -125,6 +125,12 @@ export function Schedule({
       heading: 'Obligations',
       lines: plan.dates.map((d) => d.name + ' · ' + dateLabel(d.date)),
     })
+  const reportModel = (opts: ReportSettings) => ({
+    title: source.title,
+    context: opts.audience + ' · ' + plan.currency,
+    warning: '',
+    sections: opts.audience === 'Negotiation' ? sections.slice(1, 3) : sections,
+  })
   return (
     <Tabs
       {...tabs}
@@ -259,12 +265,13 @@ export function Schedule({
       )}
       {tab === 'Report' && (
         <ReportView
-          build={(opts) => ({
-            title: source.title,
-            context: opts.audience + ' · ' + plan.currency,
-            warning: '',
-            sections: opts.audience === 'Negotiation' ? sections.slice(1, 3) : sections,
-          })}
+          build={reportModel}
+          draft={async (opts) => {
+            const current = await client.call('open', { review })
+            if (current.changed || current.plan?.id !== record.id)
+              throw Error('The schedule changed. Reopen the agreement before exporting.')
+            return reportModel(opts)
+          }}
         />
       )}
     </Tabs>
