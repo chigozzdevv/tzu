@@ -28,6 +28,8 @@ function workload({ result, quantity, days }: Investigation) {
     counts,
   }
 }
+const minutes = proposal.terms.limits[0]?.minutes
+if (!minutes) throw Error('Missing service deadline.')
 if (!lease.current) throw Error('A previous rent is needed.')
 const usd = (value: number) => money(value, 'USD')
 const annual = planTotal(lease, lease.proposal)
@@ -43,6 +45,7 @@ export const stats = {
   service: {
     ...performance(proposal),
     target: proposal.terms.target / 100,
+    hours: minutes / 60,
     trial: performance(replay(support, trial)),
     offer: performance(replay(support, offer)),
     offerDays,

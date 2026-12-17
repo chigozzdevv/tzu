@@ -32,21 +32,18 @@ export default defineConfig({
       },
     },
     {
-      name: 'delivery-headline',
+      name: 'service-headline',
       async transformIndexHtml(html) {
-        if (!html.includes('{{required}}')) return
-        const { delivery: d } = (await readStats()).module.stats
+        if (!html.includes('{{target}}')) return
+        const { service } = (await readStats()).module.stats
         const values: Record<string, number> = {
-          quantity: d.quantity,
-          weeks: d.weeks,
-          required: d.required,
-          best: d.best,
-          reserved: d.reserved,
-          periods: d.periods,
-          offer: d.offer.quantity,
-          offerWeeks: d.offer.weeks,
-          met: d.offer.met,
-          tested: d.offer.periods,
+          target: service.target,
+          hours: service.hours,
+          met: service.met,
+          total: service.total,
+          rate: service.rate,
+          offerDays: service.offerDays,
+          offerRate: service.offer.rate,
         }
         return html.replace(/{{(\w+)}}/g, (_, key: string) => {
           if (values[key] === undefined) throw Error('Unknown homepage figure ' + key)

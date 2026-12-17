@@ -9,8 +9,10 @@ import '@/site/site.css'
 import '@/site/faq.css'
 import '@/site/closing.css'
 
+const landingScenario = 'service'
+
 function Landing() {
-  const [scenario, onSelect] = useState(initialScenario)
+  const [scenario, onSelect] = useState(() => initialScenario(landingScenario))
   const props = { scenario, onSelect }
   const rovo = document.getElementById('rovo-tools')
   useLayoutEffect(() => {
@@ -18,7 +20,7 @@ function Landing() {
       if (!link.closest('#rovo-tools')) link.href = sandboxUrl(scenario)
     }
     const url = new URL(location.href)
-    if (scenario === 'delivery') url.searchParams.delete('scenario')
+    if (scenario === landingScenario) url.searchParams.delete('scenario')
     else url.searchParams.set('scenario', scenario)
     history.replaceState(history.state, '', url)
   }, [scenario])

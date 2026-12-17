@@ -8,9 +8,9 @@ export type Scenario = (typeof scenarios)[number]
 export function isScenario(value: unknown): value is Scenario {
   return scenarios.some((s) => s === value)
 }
-export function initialScenario() {
+export function initialScenario(fallback: Scenario = 'delivery') {
   const value = new URLSearchParams(location.search).get('scenario')
-  return isScenario(value) ? value : 'delivery'
+  return isScenario(value) ? value : fallback
 }
 export function sandboxUrl(scenario: Scenario, view?: string) {
   const params = new URLSearchParams()

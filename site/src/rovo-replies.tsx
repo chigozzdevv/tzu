@@ -95,13 +95,13 @@ const replies: Record<Scenario, Answer[]> = {
       question: 'Which incidents does this cover?',
       text: `The proposal covers priority 2 incidents. The team must resolve ${s.target}% within one day each month.`,
       facts: [
-        ['Resolution deadline', '24 hours'],
+        ['Resolution deadline', s.hours + ' hours'],
         ['Clock', '24/7'],
       ],
     },
     {
       question: 'How many incidents missed the deadline?',
-      text: `Of ${s.total} incidents opened in May, ${s.missed} took longer than 24 hours to resolve.`,
+      text: `Of ${s.total} incidents opened in May, ${s.missed} took longer than ${s.hours} hours to resolve.`,
       facts: [
         ['Review period', 'May 2016'],
         ['Resolved on time', s.met + ' of ' + s.total],
@@ -111,7 +111,7 @@ const replies: Record<Scenario, Answer[]> = {
       question: 'Would 72 hours work?',
       text: `${s.trial.met} of ${s.trial.total} incidents would have met a three-day deadline. That still falls short of ${s.target}%.`,
       facts: [
-        ['24 hours', s.rate],
+        [s.hours + ' hours', s.rate],
         ['72 hours', s.trial.rate],
       ],
       rates: true,
@@ -120,7 +120,7 @@ const replies: Record<Scenario, Answer[]> = {
       question: 'Which deadline from 1 to 14 days met the target?',
       text: `The shortest whole-day deadline was ${s.offerDays} days. It covered ${s.offer.met} of ${s.total} incidents, just above ${s.target}%.`,
       facts: [
-        ['24 hours', s.rate],
+        [s.hours + ' hours', s.rate],
         [s.offerDays + ' days', s.offer.rate],
       ],
       rates: true,

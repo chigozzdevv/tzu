@@ -49,7 +49,7 @@
  <div class="nav__item"><a class="nav__link" href="#features">Product tour</a></div>
  <div class="nav__item"><a class="nav__link" href="#how-it-works">How it works</a></div>
  <div class="nav__item"><a class="nav__link" href="#rovo"><span>Rovo<sup class="tm" aria-hidden="true">TM</sup> tools</span></a></div>
- <div class="nav__item"><a class="nav__link" href="/demo.html">Sandbox</a></div>
+ <div class="nav__item"><a class="nav__link" href="/demo.html?scenario=service">Sandbox</a></div>
  <div class="nav__item"><a class="nav__link" href="#faq">FAQ</a></div>
 </nav>
 <div class="nav__actions"><a class="btn btn--primary" href="/setup/" data-install aria-label="Install Tzu">Install<span class="action-name"> Tzu</span></a></div>
@@ -61,20 +61,20 @@
   <div class="hero__text span-7">
    <h1 id="hero-h"><span>Agentic contract</span> <span>sandbox &amp; monitoring</span> <span>for enterprise teams.</span></h1>
    <p class="hero__lead">See what your team can deliver, what it will cost and what to negotiate before signing. Track commitments once they’re active.</p>
-   <div class="btn-row"><a class="btn btn--primary" href="/setup/" data-install aria-label="Install Tzu for Atlassian"><img src="/atlassian.svg" alt="" width="24" height="24">Install Tzu<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="/demo.html">Try the sandbox</a></div>
+   <div class="btn-row"><a class="btn btn--primary" href="/setup/" data-install aria-label="Install Tzu for Atlassian"><img src="/atlassian.svg" alt="" width="24" height="24">Install Tzu<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="/demo.html?scenario=service">Try the sandbox</a></div>
   </div>
-  <figure class="pledge span-5 start-8" aria-label="Project delivery review">
+  <figure class="pledge span-5 start-8" aria-label="Service agreement review">
    <div class="pledge__sheet">
-    <p class="pledge__title">Software delivery proposal</p>
-    <p class="pledge__state">Example terms · Public Jira history</p>
+    <p class="pledge__title">Service agreement</p>
+    <p class="pledge__state">Example terms · May 2016 data</p>
     <span class="pledge__line" aria-hidden="true"></span><span class="pledge__line" aria-hidden="true"></span>
-    <p class="pledge__clause">We will fix {{quantity}} additional bugs within <mark>{{weeks}} weeks</mark>.</p>
+    <p class="pledge__clause">Resolve {{target}}% of priority 2 incidents within <mark>{{hours}} hours</mark>.</p>
    </div>
    <figcaption class="pledge__note">
     <img class="pledge__logo" src="/brand/tzu.svg" alt="Tzu" width="40" height="20">
-    <strong class="pledge__verdict">{{required}} fixes required <span class="pledge__target">Best result · {{best}}</span></strong>
-    <span class="pledge__why">The team has {{reserved}} bugs in progress. It never reached {{required}} fixes in the last {{periods}} six-week periods.</span>
-    <span class="pledge__fix"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="var(--accent)"/><path d="m5.8 10.4 2.9 2.9 5.5-6" fill="none" stroke="var(--accent-ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Try <strong>{{offer}} additional fixes in {{offerWeeks}} weeks</strong>. The team met that pace in {{met}} of {{tested}} periods.</span></span>
+    <strong class="pledge__verdict">{{rate}}% resolved on time</strong>
+    <span class="pledge__why">{{met}} of {{total}} incidents met the deadline.</span>
+    <span class="pledge__fix"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="var(--accent)"/><path d="m5.8 10.4 2.9 2.9 5.5-6" fill="none" stroke="var(--accent-ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>A <strong>{{offerDays}}-day deadline</strong> would have covered <strong>{{offerRate}}%</strong>.</span></span>
    </figcaption>
   </figure>
  </div></div>
@@ -147,7 +147,7 @@
  </div>
  <div class="closing__links"><div class="wrap grid">
  <div class="span-6 stack-4"><a class="nav__logo" href="#top"><img loading="lazy" src="/brand/tzu.svg" width="44" height="22" alt="Tzu"></a><p class="footer__lede">Test contract terms before you sign and track them afterwards.</p></div>
- <div class="span-2 footer__col"><h3>Product</h3><ul><li><a href="#features">Product tour</a></li><li><a href="#how-it-works">How it works</a></li><li><a href="/demo.html">Sandbox</a></li></ul></div>
+ <div class="span-2 footer__col"><h3>Product</h3><ul><li><a href="#features">Product tour</a></li><li><a href="#how-it-works">How it works</a></li><li><a href="/demo.html?scenario=service">Sandbox</a></li></ul></div>
  <div class="span-2 footer__col"><h3>Resources</h3><ul><li><a href="/setup/">Setup guide</a></li><li><a href="#rovo">Rovo tools</a></li><li><a href="/setup/#mcp">Atlassian MCP</a></li></ul></div>
  <div class="span-2 footer__col"><h3>Help</h3><ul><li><a href="#faq">FAQ</a></li><li><a href="/setup/#support">Support</a></li><li><a href="/privacy/">Privacy</a></li></ul></div>
  </div><div class="wrap footer__legal"><span>© 2026 Tzu</span><span>Tzu is published by Muwa. Jira, Confluence and Rovo are Atlassian trademarks.</span></div></div>

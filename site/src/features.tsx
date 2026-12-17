@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react'
+import { type KeyboardEvent, useState } from 'react'
 import { useTour } from '@/site/use-tour'
 import '@/site/features.css'
 
@@ -26,7 +26,7 @@ const examples = {
   service: {
     title: `Can we resolve ${s.target}% of incidents in a day?`,
     detail: [
-      `Only ${s.met} of ${s.total} priority 2 incidents closed within 24 hours. Inspect the ${s.missed} that ran late.`,
+      `Only ${s.met} of ${s.total} priority 2 incidents closed within ${s.hours} hours. Inspect the ${s.missed} that ran late.`,
       `Try ${s.offerDays} days, the shortest whole-day deadline that met the target in May 2016.`,
       'Prepare a negotiation brief with resolution times and individual incident records.',
       'Replay May 2016 under the proposed terms and inspect each missed deadline.',
@@ -44,6 +44,7 @@ const examples = {
 }
 
 export function Features({ scenario, onSelect }: PickerProps) {
+  const [previewUrl] = useState('/demo.html?tour&scenario=' + scenario)
   const { preview, index, select } = useTour(scenario)
   const example = examples[scenario]
   function navigate(event: KeyboardEvent, position: number) {
@@ -96,7 +97,7 @@ export function Features({ scenario, onSelect }: PickerProps) {
         </a>
       </div>
       <div className="tour-screen" id="review-screen">
-        <iframe ref={preview} title="Tzu workspace" src="/demo.html?tour" loading="lazy" />
+        <iframe ref={preview} title="Tzu workspace" src={previewUrl} loading="lazy" />
       </div>
     </div>
   )

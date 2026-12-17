@@ -317,7 +317,7 @@ test('FAQ navigation keeps setup and sandbox links distinct on desktop and mobil
     await expect(faq.getByRole('heading', { level: 2 })).toBeInViewport()
     await expect(faq.locator('a[href*=demo]')).toHaveCount(0)
     await page.getByRole('contentinfo').getByRole('link', { name: 'Sandbox' }).click()
-    await expect(page.getByRole('heading', { name: 'Bug fix proposal' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Incident resolution' })).toBeVisible()
   }
 })
 
@@ -334,7 +334,7 @@ test('the closing action goes to installation and the hero keeps its sandbox', a
     await page.goto('/')
     await expect(page.getByRole('link', { name: 'Try the sandbox' })).toHaveAttribute(
       'href',
-      '/demo.html',
+      '/demo.html?scenario=service',
     )
   }
 })
@@ -381,7 +381,7 @@ test('scrolling leaves the tour on the selected step and the keyboard changes it
   await expect(app.getByRole('tabpanel', { name: 'Counteroffer' })).toBeVisible()
   await page.evaluate((y) => window.scrollTo(0, y), origin)
   await step.press('End')
-  await expect(app.getByRole('heading', { name: 'Bug fix proposal · Replay' })).toBeVisible()
+  await expect(app.getByRole('heading', { name: 'Incident resolution · Replay' })).toBeVisible()
   await step.press('Home')
   await expect(app.getByRole('tabpanel', { name: 'Impact' })).toBeVisible()
   await app.getByRole('tab', { name: 'Report' }).click()
@@ -551,9 +551,7 @@ test('the setup guide shows each real review screen, opens full images and links
   }
 })
 
-test('the Jira proposal and the matching tour, sandbox and Rovo choices stay in sync', async ({
-  page,
-}) => {
+test('the service example, tour, sandbox and Rovo choices stay in sync', async ({ page }) => {
   const tour = page.locator('#features')
   const rovo = page.locator('#rovo')
   const frame = page.frameLocator('iframe[title="Tzu workspace"]')
@@ -561,22 +559,30 @@ test('the Jira proposal and the matching tour, sandbox and Rovo choices stay in 
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 850 })
     await page.goto('/#features')
-    const card = page.getByRole('figure', { name: 'Project delivery review' })
+    const card = page.getByRole('figure', { name: 'Service agreement review' })
     for (const claim of [
-      '15 additional bugs',
-      '51 fixes required',
-      'Best result · 39',
-      '2 additional fixes in 8 weeks',
-      '3 of 3 periods',
+      'Resolve 90% of priority 2 incidents within 24 hours',
+      '54.3% resolved on time',
+      '44 of 81 incidents',
+      '13-day deadline',
+      '90.1%',
     ])
       await expect(card).toContainText(claim)
-    await expect(frame.getByRole('heading', { name: 'Bug fix proposal' })).toBeVisible()
+    await expect(card).not.toContainText('Best result')
+    await expect(
+      tour.getByRole('button', { name: 'Service agreement', pressed: true }),
+    ).toBeVisible()
+    await expect(frame.getByRole('heading', { name: 'Incident resolution' })).toBeVisible()
+    await expect(frame.getByRole('tabpanel', { name: 'Impact' })).toContainText('44 of 81')
     for (const [label, id, title, value] of [
       ['Financial agreement', 'lease', 'Cleburne lease', '7,477.68'],
       ['Service agreement', 'service', 'Incident resolution', '44 of 81'],
       ['Project delivery', 'delivery', 'Bug fix proposal', '51 bugs'],
     ] as const) {
       await tour.getByRole('button', { name: label }).click()
+      await expect(page).toHaveURL(
+        (url) => url.searchParams.get('scenario') === (id === 'service' ? null : id),
+      )
       await expect(frame.getByRole('heading', { name: title, exact: true })).toBeVisible()
       await expect(frame.getByRole('tab', { name: 'Impact', selected: true })).toBeVisible()
       await expect(frame.getByRole('tabpanel', { name: 'Impact' })).toContainText(value)

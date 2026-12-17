@@ -243,21 +243,12 @@
   display: block;
 }
 .pledge__verdict {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  align-items: baseline;
-  justify-content: space-between;
+  display: block;
   margin: 15px 0 5px;
   font-size: 20px;
   line-height: 1.25;
   letter-spacing: -0.02em;
   text-wrap: balance;
-}
-.pledge__target {
-  font-size: 0.8em;
-  color: var(--accent);
-  white-space: nowrap;
 }
 .pledge__why {
   display: block;
@@ -266,6 +257,7 @@
 }
 .pledge__fix {
   display: flex;
+  text-wrap: balance;
   gap: 11px;
   margin-top: 15px;
   padding-top: 15px;
@@ -412,7 +404,6 @@
     padding: 14px;
   }
   .pledge__verdict {
-    gap: 4px;
     font-size: 16px;
   }
 }

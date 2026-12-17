@@ -29,7 +29,7 @@ async function openSandbox() {
 }
 
 describe('public contract examples', () => {
-  it('reproduces the homepage figures from distinct Jira issues', () => {
+  it('reproduces the delivery figures from distinct Jira issues', () => {
     const items = delivery.history?.items ?? []
     expect(new Set(items.map((item) => item.key)).size).toBe(164)
     expect(items.filter((item) => item.done)).toHaveLength(128)
@@ -94,6 +94,8 @@ describe('public contract examples', () => {
   it('finds the first whole-day deadline to reach 90% for the May cohort', () => {
     expect(new Set(support.tickets.map((t) => t.key)).size).toBe(81)
     expect(stats.service).toMatchObject({
+      hours: 24,
+      target: 90,
       met: 44,
       total: 81,
       rate: 54.3,
