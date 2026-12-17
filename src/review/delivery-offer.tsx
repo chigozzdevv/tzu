@@ -1,9 +1,9 @@
-import { useState } from 'react'
 import { compare, labour, revision, suggestion, summary } from '@/reports/assessment'
 import { deliverySummary } from '@/reports/delivery'
-import { series } from '@/reports/series'
+import { periodSeries } from '@/reports/series'
 import { Chart } from '@/review/chart'
 import { RevisedClause } from '@/review/offer'
+import { useTabDraft } from '@/review/tab-drafts'
 import type { Obligation } from '@/shared/insights'
 import type { Alternative, Investigation } from '@/shared/investigation'
 import { useActivity } from '@/ui/activity'
@@ -22,8 +22,14 @@ export function DeliveryOffer({
   next: () => void
 }) {
   const proposed = data.selection?.offer ?? suggestion(data)
-  const [quantity, setQuantity] = useState(String(proposed?.quantity ?? data.quantity ?? ''))
-  const [days, setDays] = useState(String(proposed?.days ?? data.days ?? ''))
+  const [{ quantity, days }, change] = useTabDraft(
+    'offer',
+    JSON.stringify([data.stamp, data.selection?.revision]),
+    {
+      quantity: String(proposed?.quantity ?? data.quantity ?? ''),
+      days: String(proposed?.days ?? data.days ?? ''),
+    },
+  )
   const { error, task, busy } = useActivity()
   const offer = { quantity: Number(quantity), days: Number(days) }
   const valid =
@@ -37,7 +43,7 @@ export function DeliveryOffer({
   const preview = valid ? compare(data, offer) : undefined
   const chart =
     preview?.result && term.work
-      ? series(term.work, preview.result, offer.quantity, true)
+      ? periodSeries(term.work, preview.result, offer.quantity, true)
       : undefined
   if (locked && !data.selection?.offer) return <p>The original proposal was accepted.</p>
   return (
@@ -69,7 +75,7 @@ export function DeliveryOffer({
             required
             disabled={locked}
             value={quantity}
-            onChange={(e) => setQuantity(e.target.value)}
+            onChange={(e) => change({ quantity: e.target.value })}
           />
         </label>
         <label>
@@ -82,7 +88,7 @@ export function DeliveryOffer({
             required
             disabled={locked}
             value={days}
-            onChange={(e) => setDays(e.target.value)}
+            onChange={(e) => change({ days: e.target.value })}
           />
         </label>
       </div>

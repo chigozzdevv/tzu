@@ -62,7 +62,7 @@ export function InitialReview({
         ' · ' +
         month.met +
         ' of ' +
-        month.covered +
+        (month.met + month.missed) +
         ' requests on time (' +
         pct(month.rate) +
         ')'

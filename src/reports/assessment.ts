@@ -1,11 +1,17 @@
 import { dateOf, dayMs, deliveryForecast, utcDay } from '@/engine/delivery'
-import { deliveryReport, deliverySummary, staffingSection, unitsOf } from '@/reports/delivery'
+import {
+  deliveryReport,
+  deliverySummary,
+  periodSection,
+  staffingSection,
+  unitsOf,
+} from '@/reports/delivery'
 import type { Model, Section } from '@/reports/model'
-import { series } from '@/reports/series'
+import { periodSeries } from '@/reports/series'
 import type { Obligation } from '@/shared/insights'
 import type { Alternative, Investigation } from '@/shared/investigation'
 import { money } from '@/shared/portfolio'
-import type { ReportSettings } from '@/shared/review'
+import type { ReportSettings, ReportTable } from '@/shared/review'
 
 export function compare(data: Investigation, offer: Alternative): Investigation {
   const evidence = data.history ?? data.series
@@ -79,11 +85,107 @@ export function revision(term: Obligation, offer: Alternative) {
     (offer.days === 1 ? ' calendar day.' : ' calendar days.')
   )
 }
+export function deliveryComparison(term: Obligation, data: Investigation, other?: Investigation) {
+  const r = data.result
+  const scored = (d?: Investigation) =>
+    d?.result && d.result.status !== 'insufficient'
+      ? d.result.met + ' of ' + d.result.periods.length
+      : undefined
+  const deadline = (d?: Investigation) =>
+    d?.days ? d.days + (d.days === 1 ? ' day' : ' days') : undefined
+  const reserved = !!(r?.reserved || other?.result?.reserved)
+  const unit = term.work ? unitsOf(term.work.unit, 2).slice(2) : 'items'
+  const existing =
+    r?.reserved && r.status !== 'insufficient'
+      ? r.periods.filter((p) => p.completed >= r.reserved).length + ' of ' + r.periods.length
+      : undefined
+  const rows: [
+    string,
+    (string | number | undefined)?,
+    (string | number | undefined)?,
+    (string | number | undefined)?,
+  ][] = [
+    [
+      reserved ? 'New ' + unit : 'Quantity',
+      reserved ? 0 : undefined,
+      data.quantity,
+      other?.quantity,
+    ],
+    ['Comparison window', deadline(data), deadline(data), deadline(other)],
+    [
+      'Total required',
+      r?.reserved,
+      r && data.quantity ? r.reserved + data.quantity : undefined,
+      other?.result && other.quantity ? other.result.reserved + other.quantity : undefined,
+    ],
+    ['Periods meeting target', existing, scored(data), scored(other)],
+    ['Estimated hours', r?.remainingHours, r?.estimatedHours, other?.result?.estimatedHours],
+    ['Estimated labour cost', undefined, labour(data), other && labour(other)],
+  ]
+  const current = reserved || r?.remainingHours !== undefined
+  return { rows, unit, current, reserved }
+}
+
+function deliveryTable(term: Obligation, data: Investigation, other?: Investigation): ReportTable {
+  const { unit, rows, current, reserved } = deliveryComparison(term, data, other)
+  const columns = [
+    unit.charAt(0).toUpperCase() + unit.slice(1),
+    ...(current ? ['Current'] : []),
+    'Proposal',
+    ...(other ? ['Counteroffer'] : []),
+  ]
+  const notes = []
+  if (other && data.selection?.offer)
+    notes.push('Counteroffer · ' + revision(term, data.selection.offer))
+  const baseline = data.result
+  if (baseline && baseline.status !== 'insufficient') {
+    const typical = (r?: Investigation['result']) =>
+      r?.status === 'insufficient' ? undefined : r?.typical
+    rows.push([
+      'Median completed',
+      current ? typical(baseline) : undefined,
+      typical(baseline),
+      typical(other?.result),
+    ])
+    if (baseline.shortfall || other?.result?.shortfall)
+      rows.push([
+        'Shortfall at median pace',
+        reserved && baseline.typical !== undefined
+          ? Math.max(0, baseline.reserved - Math.floor(baseline.typical))
+          : undefined,
+        baseline.shortfall,
+        other?.result?.shortfall,
+      ])
+  }
+  for (const [label, d] of [
+    ['Proposal', data],
+    ['Counteroffer', other],
+  ] as const)
+    if (d?.result?.status === 'insufficient' && term.work)
+      notes.push(label + ' · ' + deliverySummary(d, term.work.unit))
+  return {
+    columns,
+    notes,
+    widths: [1.65, ...columns.slice(1).map(() => 1)],
+    rows: rows
+      .filter(
+        ([name, ...values]) =>
+          (reserved || name !== 'Total required') && values.some((v) => v !== undefined),
+      )
+      .map(([key, base, proposal, alternative]) =>
+        [key, ...(current ? [base] : []), proposal, ...(other ? [alternative] : [])].map((v) =>
+          String(v ?? '—'),
+        ),
+      ),
+  }
+}
 export function assessment(term: Obligation, data: Investigation, settings: ReportSettings): Model {
   const { selection: s, quantity, days, result: r } = data
   const extra = s?.offer && compare(data, s.offer)
   const negotiation = settings.audience === 'Negotiation'
   const full = r && quantity && days && term.work ? deliveryReport(term, data) : undefined
+  const table =
+    !negotiation && full && (!extra || extra.result) ? deliveryTable(term, data, extra) : undefined
   const sections: Section[] = [{ heading: 'Contract', lines: [term.quote] }]
   for (const [label, d] of [
     ['Proposal', data],
@@ -97,11 +199,12 @@ export function assessment(term: Obligation, data: Investigation, settings: Repo
       if (d === extra && labour(d)) lines.push('Estimated labour cost · ' + labour(d))
     }
     sections.push({
+      ...(table && { kind: 'scenario', ...(d === data && { table }) }),
       heading: label,
       lines,
       plot:
         !negotiation && settings.charts && d.result && d.quantity && term.work
-          ? series(term.work, d.result, d.quantity, !!extra && d === extra)
+          ? periodSeries(term.work, d.result, d.quantity, !!extra && d === extra)
           : undefined,
     })
   }
@@ -118,18 +221,19 @@ export function assessment(term: Obligation, data: Investigation, settings: Repo
           ...(s.reason ? [s.reason] : []),
         ],
       })
-    if (full)
-      sections.push(
-        ...full.sections
-          .slice(2)
-          .filter(
-            (part) =>
-              term.work?.chart === 'table' ||
-              settings.audience === 'Operations' ||
-              part.heading !== 'Completed per period · UTC',
-          ),
-      )
-    else {
+    if (full) {
+      for (const part of full.sections.slice(2)) {
+        if (part.kind !== 'periods') sections.push(part)
+        else if (term.work?.chart === 'table' || settings.audience === 'Operations') {
+          if (extra?.result?.periods.length && extra.days !== days) {
+            sections.push(
+              { ...part, heading: 'Proposal · completed per period · UTC' },
+              periodSection(extra.result.periods, 'Counteroffer · completed per period · UTC'),
+            )
+          } else sections.push(part)
+        }
+      }
+    } else {
       const staffing = staffingSection(data)
       if (staffing) sections.push(staffing)
       if (data.gaps.length) sections.push({ heading: 'Evidence gaps', lines: data.gaps })

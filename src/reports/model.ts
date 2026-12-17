@@ -3,7 +3,7 @@ import { extraCost, monthlyCost } from '@/engine/options'
 import { roles, statuses, type Tally } from '@/engine/types'
 import { type Forecast, recommended } from '@/forecast/simulate'
 import type { Ready } from '@/shared/invoke'
-import type { Report } from '@/shared/review'
+import type { Report, ReportTable } from '@/shared/review'
 import {
   fraction,
   pct,
@@ -17,7 +17,9 @@ import {
 } from '@/ui/format'
 
 export type Section = {
-  kind?: 'summary' | 'references'
+  kind?: 'summary' | 'references' | 'scenario' | 'month' | 'source' | 'evidence' | 'periods'
+  table?: ReportTable
+  changes?: ReportTable
   heading: string
   lines: string[]
   plot?: import('@/reports/series').Plot
@@ -26,36 +28,47 @@ export type Section = {
 export function forecastSection(result: Forecast) {
   const { demand, rows, trials, goal, version } = result
   const { median, low, high } = demand.requests
-  return {
-    heading: period(demand.month) + ' forecast',
-    lines: [
-      median + ' requests expected. Planning range of ' + low + ' to ' + high + '.',
-      ...rows.map((row) => {
-        const extra = recommended(row.options, goal)
-        const regular = row.options[0]
-        return (
-          row.label +
-          ' · Regular shifts met the monthly target in ' +
-          regular?.successes +
-          ' of ' +
-          trials +
-          ' simulations. ' +
-          (extra
-            ? extra.hours + ' extra hours to reach the ' + goal + '% goal.'
-            : 'No tested schedule reached the ' + goal + '% goal.')
-        )
-      }),
-      ...(result.backlog ? ['Opening backlog of ' + result.backlog + ' requests.'] : []),
-      ...(demand.seasonal ? ['The simulation used the same month in the preceding year.'] : []),
-      'Demand error was ' +
-        pct(demand.error) +
-        ' across ' +
-        demand.tests.length +
-        ' historical tests. Staffing depends on the supplied coverage and handling time. Model ' +
-        version +
-        '.',
-    ],
+  const lines = [
+    median + ' requests expected. Planning range of ' + low + ' to ' + high + '.',
+    ...rows.map((row) => {
+      const extra = recommended(row.options, goal)
+      const regular = row.options[0]
+      return (
+        row.label +
+        ' · Regular shifts met the monthly target in ' +
+        regular?.successes +
+        ' of ' +
+        trials +
+        ' simulations. ' +
+        (extra
+          ? extra.hours + ' extra hours to reach the ' + goal + '% goal.'
+          : 'No tested schedule reached the ' + goal + '% goal.')
+      )
+    }),
+    ...(result.backlog ? ['Opening backlog of ' + result.backlog + ' requests.'] : []),
+    ...(demand.seasonal ? ['The simulation used the same month in the preceding year.'] : []),
+    'Demand error was ' +
+      pct(demand.error) +
+      ' across ' +
+      demand.tests.length +
+      ' historical tests. Staffing depends on the supplied coverage and handling time. Model ' +
+      version +
+      '.',
+  ]
+  const table: ReportTable = {
+    columns: ['Terms', 'Regular shifts', 'Extra hours for ' + goal + '% goal'],
+    rows: rows.map((row) => {
+      const extra = recommended(row.options, goal)
+      const regular = row.options[0]
+      return [
+        row.label,
+        regular ? regular.successes + ' of ' + trials + ' simulations' : 'Unavailable',
+        extra ? String(extra.hours) : 'Goal not reached',
+      ]
+    }),
+    notes: [...lines.slice(0, 1), ...lines.slice(rows.length + 1)],
   }
+  return { heading: period(demand.month) + ' forecast', lines, table }
 }
 export function buildModel(data: Ready, report: Report) {
   const { analysis, results } = data
@@ -79,6 +92,7 @@ export function buildModel(data: Ready, report: Report) {
     lines: results.map((r) => r.terms.label + ' · ' + wording(r.terms, snapshot)),
   }
   const provenance: Section = {
+    kind: 'source',
     heading: 'Source and assumptions',
     lines: [
       (sandbox
@@ -103,17 +117,24 @@ export function buildModel(data: Ready, report: Report) {
     ],
   }
   const empty = first.monthly.filter(inactive).length
+  const months: ReportTable = {
+    columns: ['Terms', 'Met target', 'Below target', 'Unresolved'],
+    rows: [],
+  }
   const summary: Section = {
+    table: months,
     kind: 'summary',
     heading: 'Monthly performance',
     lines: results.map((r) => {
       const passed = r.monthly.filter((m) => m.passed === true).length
       const incomplete = r.monthly.filter((m) => m.passed === null).length - empty
       const failed = r.monthly.length - passed - incomplete - empty
+      months.rows.push([r.terms.label, String(passed), String(failed), String(incomplete)])
       return `${r.terms.label} · ${passed} met the target, ${failed} below target, ${incomplete} unresolved.`
     }),
   }
   if (empty) summary.lines.push('No requests in ' + empty + (empty === 1 ? ' month.' : ' months.'))
+  if (empty) months.notes = summary.lines.slice(results.length)
   const sections: Section[] =
     audience === 'Negotiation'
       ? [terms, summary]
@@ -145,10 +166,29 @@ export function buildModel(data: Ready, report: Report) {
     })
   }
   if (report.outlook && audience !== 'Negotiation')
-    sections.push({ heading: report.outlook.heading, lines: report.outlook.lines })
+    sections.push({
+      heading: report.outlook.heading,
+      lines: report.outlook.lines,
+      ...(report.outlook.table && { table: report.outlook.table }),
+    })
+  const costs: ReportTable = {
+    columns: ['Terms', 'Base', 'Extra hours', 'Hourly rate', 'Monthly cost'],
+    rows: [],
+    widths: [1.4, 1.1, 1, 1.1, 1.5],
+  }
   const expense = results.flatMap((r) => {
     const s = r.terms.staffing
     if (!s) return []
+    const cash = (n: number) =>
+      s.currency + ' ' + n.toLocaleString('en-US', { maximumFractionDigits: 10 })
+    const total = monthlyCost(s)
+    costs.rows.push([
+      r.terms.label,
+      s.base === undefined ? 'Not supplied' : cash(s.base),
+      String(s.hours),
+      cash(s.hourly),
+      total === undefined ? cash(extraCost(s)) + ' extra only' : cash(total),
+    ])
     if (s.base === undefined)
       return [
         r.terms.label +
@@ -178,7 +218,7 @@ export function buildModel(data: Ready, report: Report) {
     ]
   })
   if (expense.length && audience !== 'Negotiation')
-    sections.splice(1, 0, { heading: 'Estimated operating cost', lines: expense })
+    sections.splice(1, 0, { heading: 'Estimated operating cost', lines: expense, table: costs })
   for (const [index, entry] of first.monthly.entries()) {
     if (!(entry.covered + entry.excluded + entry.scope)) {
       if (results.some((r) => r.monthly[index]?.month !== entry.month))
@@ -187,6 +227,19 @@ export function buildModel(data: Ready, report: Report) {
     }
     const lines: string[] = []
     const rows: Tally[] = []
+    const notes: string[] = []
+    const changes: ReportTable = {
+      columns: [
+        'Compared with ' + first.terms.label,
+        'Left scope',
+        'Entered',
+        'New misses',
+        'On time before',
+        'On time after',
+      ],
+      widths: [1.65, 1, 0.92, 1.08, 1.3, 1.2],
+      rows: [],
+    }
     for (const [i, run] of results.entries()) {
       const m = run.monthly[index]
       if (!m || m.month !== entry.month) throw Error('The saved windows do not match.')
@@ -208,9 +261,24 @@ export function buildModel(data: Ready, report: Report) {
           .filter(Boolean)
           .join(' · '),
       )
+      const unresolved = [
+        m.pending && m.pending + ' pending',
+        m.unknown && m.unknown + ' unverified',
+        m.scope && m.scope + ' unknown scope',
+        m.open && 'Month still open',
+      ].filter(Boolean)
+      if (unresolved.length) notes.push(run.terms.label + ' · ' + unresolved.join(' · '))
       if (i) {
         const c = movement(first, run, m.month)
-        if (c.left.length || c.entered.length || c.misses || c.common.before !== c.common.after)
+        if (c.left.length || c.entered.length || c.misses || c.common.before !== c.common.after) {
+          changes.rows.push([
+            run.terms.label,
+            String(c.left.length),
+            String(c.entered.length),
+            String(c.misses),
+            c.common.before + ' / ' + c.common.count,
+            c.common.after + ' / ' + c.common.count,
+          ])
           lines.push(
             'Compared with ' +
               first.terms.label +
@@ -228,7 +296,9 @@ export function buildModel(data: Ready, report: Report) {
               c.common.after +
               ' after.',
           )
+        }
       }
+      const detail = lines.length
       if (detailed && m.lower !== null && m.upper !== null && m.lower < m.upper)
         lines.push(
           'Possible rate on known coverage ranges from ' +
@@ -237,8 +307,30 @@ export function buildModel(data: Ready, report: Report) {
             pct(m.upper) +
             '.',
         )
+      for (const line of lines.slice(detail)) notes.push(run.terms.label + ' · ' + line)
+    }
+    const excluded = rows.some((m) => m.excluded)
+    const table: ReportTable = {
+      columns: ['Terms', 'On time', 'Rate', 'Missed', ...(excluded ? ['Excluded'] : []), 'Result'],
+      widths: [1.55, 1.05, 0.85, 0.87, ...(excluded ? [1] : []), 1.34],
+      rows: results.map((run, i) => {
+        const m = rows[i]
+        if (!m) throw Error('Missing monthly result.')
+        return [
+          run.terms.label,
+          m.met + m.missed ? fraction(m) : 'None measured',
+          m.rate === null ? '—' : pct(m.rate),
+          String(m.missed),
+          ...(excluded ? [String(m.excluded)] : []),
+          verdict(m),
+        ]
+      }),
+      notes,
     }
     sections.push({
+      kind: 'month',
+      table,
+      ...(changes.rows.length ? { changes } : {}),
       heading: period(entry.month),
       lines,
       ...(charts ? { chart: { names: results.map((r) => r.terms.label), rows } } : {}),
@@ -260,18 +352,22 @@ export function buildModel(data: Ready, report: Report) {
     for (const [index, row] of first.rows.entries()) {
       const ticket = tickets.get(row.id)
       if (!ticket) throw Error('Missing evidence reference.')
+      const table: ReportTable = {
+        columns: ['Terms', 'Outcome', 'Evidence'],
+        widths: [1.4, 1, 3.8],
+        left: [0, 1, 2],
+        rows: [],
+        notes: ['Opened ' + time(ticket.created) + ' · ' + snapshot.zone],
+      }
       sections.push({
+        table,
         heading: ticket.key + ' · ' + serviceName(ticket.service, snapshot),
         lines: [
           'Opened ' + time(ticket.created) + ' · ' + snapshot.zone,
           ...results.map((r) => {
             const v = r.rows[index]
             if (!v || v.id !== row.id) throw Error('Check the request references.')
-            return (
-              r.terms.label +
-              ' · ' +
-              statuses[v.status] +
-              '. ' +
+            const details =
               v.reason +
               (v.deadline ? ' Due ' + time(v.deadline) + '.' : '') +
               (ticket.confirmation ? ' Owner verified.' : '') +
@@ -284,7 +380,8 @@ export function buildModel(data: Ready, report: Report) {
                   time(v.reply.at) +
                   '.'
                 : '')
-            )
+            table.rows.push([r.terms.label, statuses[v.status], details])
+            return r.terms.label + ' · ' + statuses[v.status] + '. ' + details
           }),
         ],
       })

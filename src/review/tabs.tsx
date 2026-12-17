@@ -1,5 +1,14 @@
 import { CalendarDays } from 'lucide-react'
-import { createContext, type ReactNode, useContext, useEffect, useState } from 'react'
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
+import { TabDrafts } from '@/review/tab-drafts'
 import type { ReviewData } from '@/shared/review'
 import { ContractLinks } from '@/ui/contract-links'
 import { Heading, useDesk } from '@/ui/desk'
@@ -56,10 +65,30 @@ export function Tabs({
 }: FrameProps & { subtitle: string; preserve?: boolean } & ReturnType<typeof useTabs>) {
   const navigation = useContext(TabNavigation)
   const { path } = useDesk()
+  const rail = useRef<HTMLDivElement>(null)
+  const previous = useRef(tab)
+  useLayoutEffect(() => {
+    const changed = previous.current !== tab
+    previous.current = tab
+    const row = rail.current
+    if (!changed || !row || navigation) return
+    if (row.getBoundingClientRect().top < 0) {
+      row.parentElement?.scrollIntoView({ block: 'start', behavior: 'instant' })
+    }
+    const selected = row.querySelector<HTMLButtonElement>('[aria-selected="true"]')
+    selected?.focus({ preventScroll: true })
+    if (selected?.parentElement) {
+      const list = selected.parentElement
+      const bounds = list.getBoundingClientRect()
+      const target = selected.getBoundingClientRect()
+      if (target.left < bounds.left) list.scrollLeft += target.left - bounds.left
+      else if (target.right > bounds.right) list.scrollLeft += target.right - bounds.right
+    }
+  }, [navigation, tab])
   useEffect(() => navigation?.subscribe(path, go), [navigation, path, go])
   return (
     <ReviewFrame {...frame}>
-      <div className="rail">
+      <div className="rail" ref={rail}>
         <div role="tablist" aria-label="Contract review">
           {names.map((name, i) => (
             <button
@@ -94,15 +123,17 @@ export function Tabs({
           </small>
         )}
       </div>
-      <div
-        role="tabpanel"
-        key={preserve ? 'review' : tab}
-        id="review-body"
-        aria-labelledby={'tab-' + tab}
-        className="appear"
-      >
-        {children}
-      </div>
+      <TabDrafts key={frame.data.review.id}>
+        <div
+          role="tabpanel"
+          key={preserve ? 'review' : tab}
+          id="review-body"
+          aria-labelledby={'tab-' + tab}
+          className="appear"
+        >
+          {children}
+        </div>
+      </TabDrafts>
     </ReviewFrame>
   )
 }

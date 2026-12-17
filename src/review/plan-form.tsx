@@ -4,6 +4,13 @@ import type { Obligation } from '@/shared/insights'
 import type { Plan, PlanRecord, Price } from '@/shared/portfolio'
 import type { Source } from '@/shared/review'
 
+export function hasCounteroffer({ offer, proposal }: Plan) {
+  return (
+    offer.amount !== proposal.amount ||
+    offer.charge !== proposal.charge ||
+    offer.due !== proposal.due
+  )
+}
 export function PriceFields({
   title,
   price,
@@ -120,13 +127,7 @@ export function PlanForm({
       months: lease ? Number(f.get('months')) : 1,
       proposal,
       offer:
-        saved &&
-        saved.currency === currency &&
-        (saved.offer.amount !== saved.proposal.amount ||
-          saved.offer.charge !== saved.proposal.charge ||
-          saved.offer.due !== saved.proposal.due)
-          ? saved.offer
-          : proposal,
+        saved && saved.currency === currency && hasCounteroffer(saved) ? saved.offer : proposal,
       ...(baseline ? { current: readPrice(f, 'Current') } : {}),
       dates,
     })

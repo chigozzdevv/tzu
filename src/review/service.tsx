@@ -216,13 +216,14 @@ export function Service({
 
   const [asking, ask] = useState(false)
   const [focus, pick] = useState<{
+    visit: number
     index: number
     group?: Group
     service?: string
     ticket?: string
-  }>({ index })
+  }>({ index, visit: 0 })
   const inspect: Inspect = (index, group, service) => {
-    pick({ index, group, service })
+    pick((prev) => ({ index, group, service, visit: prev.visit + 1 }))
     go('Evidence')
   }
   const evidence = runs[focus.index] ?? proposal
@@ -436,10 +437,7 @@ export function Service({
       refresh={
         collect && (!dirty || archived) && !active && canEdit ? () => collect(session) : undefined
       }
-      go={(target) => {
-        if (target === 'Evidence') pick({ index })
-        go(target)
-      }}
+      go={go}
       data={data}
       active={!!watch}
       subtitle={requestCount(snapshot.tickets.length) + ' · ' + periodLabel}
@@ -455,7 +453,7 @@ export function Service({
           close={() => ask(false)}
           inspect={(row, group, ticket) => {
             select(row.month)
-            pick({ index, group, ticket })
+            pick((prev) => ({ index, group, ticket, visit: prev.visit + 1 }))
             go('Evidence')
           }}
         />
@@ -512,6 +510,7 @@ export function Service({
           )}
           <Evidence
             key={JSON.stringify([month, focus])}
+            visit={focus.visit}
             ticketKey={focus.ticket}
             run={evidence}
             verify={
@@ -587,6 +586,7 @@ export function Service({
       )}
       {tab === 'Decision' && (
         <Decision
+          version={JSON.stringify([session.analysis.id, recorded?.revision, terms])}
           zone={snapshot.zone}
           amendment={data.link?.kind === 'amendment'}
           slot={allocationFor(

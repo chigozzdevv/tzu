@@ -1,7 +1,8 @@
 import { ExternalLink, Info, Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { dateOf, dayMs, utcDay } from '@/engine/delivery'
 import { staffingSection } from '@/reports/delivery'
+import { useTabDraft } from '@/review/tab-drafts'
 import type { Obligation } from '@/shared/insights'
 import type { Investigation } from '@/shared/investigation'
 import { dateLabel } from '@/shared/portfolio'
@@ -142,9 +143,12 @@ export function workRows(data: Investigation, term: Obligation) {
 
 export function WorkEvidence({ data, term }: { data: Investigation; term: Obligation }) {
   const { client } = useDesk()
-  const [kind, filter] = useState('')
-  const [search, type] = useState('')
-  const [index, select] = useState(0)
+  const [{ kind, search, index }, change] = useTabDraft(
+    'work',
+    JSON.stringify([term.passage, data.stamp]),
+    { kind: '', search: '', index: 0 },
+  )
+  const select = (index: number) => change({ index })
   const rows = useMemo(() => workRows(data, term), [data, term])
   const matches = rows.filter(
     (row) =>
@@ -171,8 +175,7 @@ export function WorkEvidence({ data, term }: { data: Investigation; term: Obliga
           aria-label="Evidence type"
           value={kind}
           onChange={(e) => {
-            filter(e.target.value)
-            select(0)
+            change({ kind: e.target.value, index: 0 })
           }}
         >
           <option value="">All evidence ({rows.length})</option>
@@ -190,8 +193,7 @@ export function WorkEvidence({ data, term }: { data: Investigation; term: Obliga
             placeholder="Find evidence"
             value={search}
             onChange={(e) => {
-              type(e.target.value)
-              select(0)
+              change({ search: e.target.value, index: 0 })
             }}
           />
         </div>

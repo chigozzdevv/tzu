@@ -44,10 +44,19 @@ export function series(
     role: alternative ? 'counteroffer' : 'proposal',
   }
 }
-export function layout(plot: Plot) {
+// Each window stands on its own. Surplus completions cannot carry over to the next deadline.
+export function periodSeries(work: Work, r: DeliveryResult, quantity: number, alternative = false) {
+  return series(
+    work.chart === 'cumulative' ? { ...work, chart: 'bars' } : work,
+    r,
+    quantity,
+    alternative,
+  )
+}
+export function layout(plot: Plot, minimum = 1) {
   const count = plot.points.length
   const limit = Math.max(
-    1,
+    minimum,
     ...plot.points.map((p) => p.value),
     plot.target * (plot.kind === 'cumulative' ? count : 1),
   )

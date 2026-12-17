@@ -59,10 +59,17 @@ export function performanceReport(
     entry.total++
     groups.set(key, entry)
   }
+  const rows: string[][] = []
   const byService = terms.limits.flatMap((l) => {
     const entry = groups.get(l.service)
     if (!entry) return []
     const unresolved = entry.total - entry.met - entry.late
+    rows.push([
+      serviceName(l.service, snapshot),
+      ...(l.minutes === null
+        ? ['—', '—', '—', String(entry.total)]
+        : [String(entry.met), String(entry.late), String(unresolved), '0']),
+    ])
     return [
       serviceName(l.service, snapshot) +
         ' · ' +
@@ -77,7 +84,16 @@ export function performanceReport(
               .join(' · ')),
     ]
   })
-  if (byService.length) sections.push({ heading: 'By service', lines: byService })
+  if (byService.length)
+    sections.push({
+      heading: 'By service',
+      lines: byService,
+      table: {
+        columns: ['Service', 'On time', 'Late', 'Unresolved', 'Excluded'],
+        widths: [2.2, 1, 0.8, 1.1, 1],
+        rows,
+      },
+    })
   sections.push({ heading: 'Active terms', lines: [wording(terms, snapshot)] })
   if (options.audience === 'Operations')
     sections.push({

@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import type { Section } from '@/reports/model'
 import { Decision, type Selection } from '@/review/decision'
 import { RevisedClause } from '@/review/offer'
-import { PlanForm, PriceFields, readPrice } from '@/review/plan-form'
+import { hasCounteroffer, PlanForm, PriceFields, readPrice } from '@/review/plan-form'
 import { ReportPanel, useReportDraft } from '@/review/report'
 import { ScenarioHeader } from '@/review/scenario-header'
 import { Tabs, useTabs } from '@/review/tabs'
@@ -18,9 +19,10 @@ function terms(plan: Plan, price: Price) {
   return (
     'The monthly payment is ' +
     amount +
-    ', including a service charge of ' +
-    money(price.charge, plan.currency) +
-    ', for ' +
+    (price.charge
+      ? ', including a service charge of ' + money(price.charge, plan.currency) + ','
+      : '') +
+    ' for ' +
     plan.months +
     ' months starting ' +
     dateLabel(price.due) +
@@ -95,12 +97,26 @@ export function Schedule({
       : delta === 0
         ? 'The total cost stays the same'
         : 'The proposal ' + (delta < 0 ? 'saves ' : 'adds ') + cash(Math.abs(delta))
-  const prices = [...(plan.current ? [plan.current] : []), plan.proposal, plan.offer]
+  const alternative = hasCounteroffer(plan) || choice === 'revise'
+  const prices = [
+    ...(plan.current ? [plan.current] : []),
+    plan.proposal,
+    ...(alternative ? [plan.offer] : []),
+  ]
   const wording = source.passages.find((p) => p.id === plan.passage)?.text ?? ''
   const revised = terms(plan, draft ?? plan.offer)
   const current = plan.current
   const selection = choice ? { choice, reason, notify } : undefined
-  const sections = [
+  const comparison: [string, (price: Price) => string][] = [
+    [lease ? 'Monthly rent' : 'Delivery cost', (p) => cash(p.amount)],
+    [lease ? 'Service charge' : 'Other costs', (p) => cash(p.charge)],
+    [lease ? 'First payment' : 'Due date', (p) => dateLabel(p.due)],
+    [lease ? plan.months + ' months' : 'Total', (p) => cash(cost(p))],
+  ]
+  if (!prices.some((p) => p.charge)) comparison.splice(1, 1)
+  const proposals: Section[] = [{ heading: 'Proposal', lines: [terms(plan, plan.proposal)] }]
+  if (alternative) proposals.push({ heading: 'Counteroffer', lines: [terms(plan, plan.offer)] })
+  const sections: Section[] = [
     {
       heading: 'Decision',
       lines: [
@@ -112,27 +128,41 @@ export function Schedule({
         ...(reason ? [reason] : []),
       ],
     },
-    { heading: 'Proposal', lines: [terms(plan, plan.proposal)] },
-    { heading: 'Counteroffer', lines: [terms(plan, plan.offer)] },
+    ...proposals,
     {
       heading: 'Operating cost',
+      table: {
+        columns: [
+          'Terms',
+          ...(current ? ['Current'] : []),
+          'Proposal',
+          ...(alternative ? ['Counteroffer'] : []),
+        ],
+        rows: comparison.map(([name, render]) => [name, ...prices.map(render)]),
+        notes: delta === null ? [] : [headline],
+      },
       lines: [
         headline,
         'Proposal · ' + cash(cost(plan.proposal)),
-        'Counteroffer · ' + cash(cost(plan.offer)),
+        ...(alternative ? ['Counteroffer · ' + cash(cost(plan.offer))] : []),
       ],
     },
   ]
   if (plan.dates.length)
     sections.push({
       heading: 'Obligations',
+      table: {
+        columns: ['Obligation', 'Date'],
+        widths: [3, 1],
+        rows: plan.dates.map((d) => [d.name, dateLabel(d.date)]),
+      },
       lines: plan.dates.map((d) => d.name + ' · ' + dateLabel(d.date)),
     })
   const reportModel = (opts: ReportSettings) => ({
     title: source.title,
     context: opts.audience + ' · ' + plan.currency,
     warning: '',
-    sections: opts.audience === 'Negotiation' ? sections.slice(1, 3) : sections,
+    sections: opts.audience === 'Negotiation' ? proposals : sections,
   })
   return (
     <Tabs
@@ -155,17 +185,11 @@ export function Schedule({
                 <th>Terms</th>
                 {current && <ScenarioHeader label="Current" />}
                 <ScenarioHeader label="Proposal" />
-                <ScenarioHeader label="Counteroffer" />
+                {alternative && <ScenarioHeader label="Counteroffer" />}
               </tr>
             </thead>
             <tbody>
-              {[
-                [lease ? 'Monthly rent' : 'Delivery cost', (p: Price) => cash(p.amount)],
-                [lease ? 'Service charge' : 'Other costs', (p: Price) => cash(p.charge)],
-                [lease ? 'First payment' : 'Due date', (p: Price) => dateLabel(p.due)],
-                [lease ? plan.months + ' months' : 'Total', (p: Price) => cash(cost(p))],
-              ].map((row) => {
-                const [key, render] = row as [string, (p: Price) => string]
+              {comparison.map(([key, render]) => {
                 return (
                   <tr key={key}>
                     <th>{key}</th>
@@ -247,6 +271,8 @@ export function Schedule({
       )}
       {tab === 'Decision' && (
         <Decision
+          version={JSON.stringify([record.id, record.revision])}
+          noOffer={!alternative}
           amendment={data.link?.kind === 'amendment'}
           review={review}
           watch={watch}

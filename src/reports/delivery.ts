@@ -36,6 +36,21 @@ export function deliverySummary(data: Investigation, unit: Work['unit']) {
       : ''
   return demand + comparison + gap
 }
+export function periodSection(
+  periods: NonNullable<Investigation['result']>['periods'],
+  heading = 'Completed per period · UTC',
+): Section {
+  return {
+    kind: 'periods',
+    heading,
+    table: {
+      columns: ['From', 'Through', 'Completed'],
+      left: [0, 1],
+      rows: periods.map((p) => [p.from, p.through, String(p.completed)]),
+    },
+    lines: periods.map((p) => p.from + ' to ' + p.through + ' · ' + p.completed),
+  }
+}
 export function deliveryReport(term: Obligation, data: Investigation, alternative = false): Model {
   const { result: r, project, type, repository, code, days, quantity } = data
   if (!r || !term.work || !quantity || !days) throw Error('Check the delivery evidence first.')
@@ -57,9 +72,8 @@ export function deliveryReport(term: Obligation, data: Investigation, alternativ
       r.pending +
         ' open, including ' +
         r.reserved +
-        ' in progress or due within the window. ' +
-        r.unscheduled +
-        ' have no date and have not started.',
+        ' in progress or due within the window.' +
+        (r.unscheduled ? ' ' + r.unscheduled + ' have no date and have not started.' : ''),
     )
     if (data.other?.count)
       lines.push(
@@ -122,15 +136,12 @@ export function deliveryReport(term: Obligation, data: Investigation, alternativ
       ],
     },
   ]
-  if (lines.length) sections.push({ heading: 'Evidence', lines })
+  if (lines.length) sections.push({ kind: 'evidence', heading: 'Evidence', lines })
   const staffing = staffingSection(data)
   if (staffing) sections.push(staffing)
-  if (r.periods.length)
-    sections.push({
-      heading: 'Completed per period · UTC',
-      lines: r.periods.map((p) => p.from + ' to ' + p.through + ' · ' + p.completed),
-    })
-  if (data.gaps.length) sections.push({ heading: 'Evidence gaps', lines: data.gaps })
+  if (r.periods.length) sections.push(periodSection(r.periods))
+  if (data.gaps.length)
+    sections.push({ kind: 'evidence', heading: 'Evidence gaps', lines: data.gaps })
   return {
     title: 'Delivery assessment',
     context: 'Checked ' + dateOf(data.checked) + ' · ' + term.passage,
@@ -143,15 +154,25 @@ export function deliveryReport(term: Obligation, data: Investigation, alternativ
 export function staffingSection({ work, result: r }: Investigation) {
   if (work) {
     const facts: string[] = []
-    if (work.shifts)
+    const rows: string[][] = []
+    if (work.shifts) {
+      rows.push(['Scheduled hours · Deputy', period(work.shifts.month), String(work.shifts.hours)])
       facts.push(
         work.shifts.hours + ' hours scheduled in Deputy for ' + period(work.shifts.month) + '.',
       )
-    if (work.worked)
+    }
+    if (work.worked) {
+      rows.push(['Approved hours · Deputy', period(work.worked.month), String(work.worked.hours)])
       facts.push(
         work.worked.hours + ' approved hours in Deputy for ' + period(work.worked.month) + '.',
       )
-    if (work.payroll)
+    }
+    if (work.payroll) {
+      rows.push([
+        'Payroll including taxes · Gusto',
+        period(work.payroll.month),
+        'USD ' + (work.payroll.cents / 100).toFixed(2),
+      ])
       facts.push(
         'Gusto payroll including taxes of USD ' +
           (work.payroll.cents / 100).toFixed(2) +
@@ -159,6 +180,8 @@ export function staffingSection({ work, result: r }: Investigation) {
           period(work.payroll.month) +
           '.',
       )
+    }
+    const sources = facts.length
     if (
       work.payroll &&
       work.worked &&
@@ -181,6 +204,19 @@ export function staffingSection({ work, result: r }: Investigation) {
           ' extra hours per month reserved for other contracts.' +
           (work.committed.conflict ? ' Capacity limits conflict.' : ''),
       )
-    if (facts.length) return { heading: work.team, lines: facts }
+    if (facts.length)
+      return {
+        heading: work.team,
+        lines: facts,
+        ...(rows.length > 1 && {
+          table: {
+            columns: ['Staffing', 'Month', 'Value'],
+            rows,
+            left: [0, 1],
+            widths: [1.8, 1.1, 1],
+            notes: facts.slice(sources),
+          },
+        }),
+      }
   }
 }

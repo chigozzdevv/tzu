@@ -28,6 +28,9 @@ describe('Private report model', () => {
     expect(JSON.stringify(executive.sections)).toContain('USD 120 per month in extra coverage only')
     expect(JSON.stringify(executive.sections)).not.toContain('undefined base')
     expect(
+      executive.sections.find((s) => s.heading === 'Estimated operating cost')?.table?.rows[0],
+    ).toEqual([draft.label, 'Not supplied', '6', 'USD 20', 'USD 120 extra only'])
+    expect(
       JSON.stringify(buildModel(partial, { ...report, run: partial.analysis.id })),
     ).not.toContain('USD 120')
   })
@@ -58,7 +61,7 @@ describe('Private report model', () => {
       warning: '',
       insight: undefined,
       sections: [
-        { heading: 'Background', lines: Array(23).fill('One row') },
+        { heading: 'Background', lines: Array(27).fill('One row') },
         {
           heading: 'November 2026',
           lines: ['Original terms', 'Revised terms', 'Results'],
@@ -68,7 +71,7 @@ describe('Private report model', () => {
     })
     expect(pdf.getNumberOfPages()).toBe(2)
     const page = pdf.internal.pages.slice(2).flat().join('\n')
-    for (const text of ['November 2026', 'Bar order', 'Proposal', 'Counteroffer'])
+    for (const text of ['November 2026', 'All requests', 'Proposal', 'Counteroffer'])
       expect(page).toContain(text)
   })
   it('carries all four scored alternatives and no request keys by default', () => {
@@ -90,7 +93,20 @@ describe('Private report model', () => {
     ])
     const pdf = makePdf(model)
     expect(pdf.output().slice(0, 5)).toBe('%PDF-')
-    expect(pdf.getNumberOfPages()).toBeGreaterThan(1)
+    expect(pdf.getNumberOfPages()).toBe(1)
+    const page = pdf.internal.pages.flat().join('\n')
+    for (const text of [
+      'November 2026',
+      'Current',
+      'Draft',
+      'Keep integrations',
+      'Counteroffer',
+      '95 / 100',
+      '88 / 90',
+      '97.8%',
+      'References',
+    ])
+      expect(page).toContain(text)
   })
   it('separates unresolved months from misses in the web and PDF summary', () => {
     const preview = structuredClone(exampleState)
@@ -141,6 +157,58 @@ describe('Private report model', () => {
     expect(model.sections.find((s) => s.heading.startsWith('HELP-89 '))?.lines.join(' ')).toContain(
       'arrived late',
     )
+  })
+  it('uses the measured outcomes and keeps changes in coverage distinct from the rate', () => {
+    const model = buildModel(exampleState, {
+      ...report,
+      settings: { ...report.settings, charts: false },
+    })
+    const month = model.sections.find((s) => s.kind === 'month')
+    expect(month?.chart).toBeUndefined()
+    expect(month?.table?.rows[1]).toEqual(['Draft', '88 / 90', '97.8%', '2', '10', 'Meets target'])
+    expect(month?.changes?.rows[0]).toEqual(['Draft', '10', '0', '2', '90 / 90', '88 / 90'])
+    const output = makePdf(model).internal.pages.flat().join('\n')
+    expect(output).toContain('88 / 90')
+    expect(output).not.toContain('All requests')
+  })
+  it('repeats headers across pages, wraps long cells and keeps each row exactly once', () => {
+    const rows = Array.from({ length: 85 }, (_, i) => [
+      'Item number ' + i + '.',
+      i === 30 ? 'Long explanation '.repeat(450) + 'final word' : 'Detail',
+    ])
+    const pdf = makePdf({
+      title: 'Operations',
+      warning: '',
+      context: 'Scope',
+      sections: [
+        {
+          heading: 'Work history',
+          lines: ['Alternative text for the clipboard'],
+          table: { columns: ['Work item', 'Outcome'], rows, notes: ['End of records.'] },
+        },
+      ],
+    })
+    const pages = pdf.internal.pages.slice(1).map(String)
+    expect(pages.length).toBeGreaterThan(3)
+    for (const page of pages) {
+      expect(page).toContain('Work item')
+      expect(page).toContain('Outcome')
+    }
+    const all = pages.join('\n')
+    expect(all).not.toContain('Alternative text for the clipboard')
+    for (const [label] of rows) expect(all.split(label ?? '')).toHaveLength(2)
+    expect(all).toContain('final word')
+    expect(pages.at(-1)).toContain('End of records.')
+  })
+  it('keeps the source with references and presents the figures before the assumptions', () => {
+    const model = buildModel(exampleState, {
+      ...report,
+      settings: { ...report.settings, audience: 'Executive' },
+    })
+    const pages = makePdf(model).internal.pages.slice(1).map(String)
+    expect(pages[0]).toContain('97.8%')
+    expect(pages.at(-1)).toContain('Source and assumptions')
+    expect(pages.at(-1)).toContain('References')
   })
   it('rejects a mixed run and mismatched evidence', () => {
     expect(() => buildModel(exampleState, { ...report, run: 'unrelated' })).toThrow()

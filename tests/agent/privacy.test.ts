@@ -120,6 +120,12 @@ it('filters draft and saved report content, chart labels and PDF metadata withou
         heading: 'Chinedu Okafor',
         lines: ['May Okafor must deliver 15 features by 31 May 2027.'],
         chart: { names: ['Ada Lovelace'], rows: [] },
+        table: {
+          columns: ['Jane Doe', 'Requests'],
+          rows: [['jane@example.org', '95 / 100']],
+          notes: ['Chinedu Okafor'],
+        },
+        changes: { columns: ['Ada Lovelace', 'New misses'], rows: [['May Okafor', '2']] },
       },
     ],
   }

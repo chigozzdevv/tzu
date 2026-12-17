@@ -1,5 +1,5 @@
 import { ExternalLink, Search } from 'lucide-react'
-import { useContext, useState } from 'react'
+import { useContext } from 'react'
 import {
   type Outcome,
   type Run,
@@ -9,6 +9,7 @@ import {
   type Ticket,
   type Verdict,
 } from '@/engine/types'
+import { useTabDraft } from '@/review/tab-drafts'
 import { type Verification, Verify } from '@/review/verify'
 import { DeskContext } from '@/ui/desk'
 import { elapsed, serviceName, timestamp } from '@/ui/format'
@@ -33,7 +34,9 @@ export function Evidence({
   context,
   verify,
   ticketKey,
+  visit,
 }: {
+  visit?: number
   run: Run
   snapshot: Snapshot
   initial?: Group
@@ -46,18 +49,25 @@ export function Evidence({
   const tickets = new Map(snapshot.tickets.map((t) => [t.id, t]))
   const rows = run.rows.filter((r) => !month || r.month === month)
   const count = (label: Group) => rows.filter((r) => label === 'all' || r.status === label).length
-  const [group, select] = useState<Group>(
+  const first: Group =
     initial && count(initial)
       ? initial
       : count('excluded')
         ? 'excluded'
         : count('missed')
           ? 'missed'
-          : 'all',
-  )
+          : 'all'
   const prefill = service ? serviceName(service, snapshot) : ''
-  const [search, write] = useState(ticketKey ?? prefill)
-  const [index, focus] = useState(0)
+  const [{ group, search, index }, change] = useTabDraft<{
+    group: Group
+    search: string
+    index: number
+  }>(
+    'requests',
+    JSON.stringify([snapshot.id, month, run.terms.label, initial, service, ticketKey, visit]),
+    { group: first, search: ticketKey ?? prefill, index: 0 },
+  )
+  const focus = (index: number) => change({ index })
   const matches = rows.filter((v) => {
     const ticket = tickets.get(v.id)
     return (
@@ -70,8 +80,9 @@ export function Evidence({
             .includes(search.trim().toLowerCase()))
     )
   })
-  const start = Math.floor(index / 4) * 4
-  const row = matches[index]
+  const position = matches[index] ? index : 0
+  const start = Math.floor(position / 4) * 4
+  const row = matches[position]
   const current = row && tickets.get(row.id)
   const details = (['excluded', 'pending', 'unknown', 'scope'] as const)
     .filter((n) => count(n))
@@ -92,9 +103,11 @@ export function Evidence({
           aria-label="Request outcome"
           value={group}
           onChange={(e) => {
-            if (service && search === prefill) write('')
-            select(e.target.value as Group)
-            focus(0)
+            change({
+              group: e.target.value as Group,
+              search: service && search === prefill ? '' : search,
+              index: 0,
+            })
           }}
         >
           {(Object.keys(labels) as Group[])
@@ -113,8 +126,7 @@ export function Evidence({
             type="search"
             value={search}
             onChange={(e) => {
-              write(e.target.value)
-              focus(0)
+              change({ search: e.target.value, index: 0 })
             }}
           />
         </div>
@@ -130,7 +142,7 @@ export function Evidence({
                     type="button"
                     className="bare ticket"
                     key={verdict.id}
-                    aria-pressed={i + start === index}
+                    aria-pressed={i + start === position}
                     onClick={() => focus(i + start)}
                   >
                     <span>

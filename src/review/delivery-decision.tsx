@@ -66,6 +66,7 @@ export function DeliveryDecision({
   )
   return (
     <Decision
+      version={JSON.stringify([data.stamp, s?.revision])}
       review={id}
       amendment={review.link?.kind === 'amendment'}
       editable={review.canEdit}

@@ -1,8 +1,8 @@
 import { ArrowRight } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { compare, labour, summary } from '@/reports/assessment'
-import { deliverySummary, unitsOf } from '@/reports/delivery'
-import { series } from '@/reports/series'
+import { compare, deliveryComparison, labour, summary } from '@/reports/assessment'
+import { deliverySummary } from '@/reports/delivery'
+import { periodSeries } from '@/reports/series'
 import { Chart } from '@/review/chart'
 import { ScenarioHeader } from '@/review/scenario-header'
 import type { Obligation } from '@/shared/insights'
@@ -23,43 +23,9 @@ export function DeliveryImpact({
 }) {
   const { result: r, work, selection: s } = data
   const other = s?.offer && compare(data, s.offer)
-  const plot = r && term.work && data.quantity ? series(term.work, r, data.quantity) : undefined
-  const scored = (d?: Investigation) =>
-    d?.result && d.result.status !== 'insufficient'
-      ? d.result.met + ' of ' + d.result.periods.length
-      : undefined
-  const deadline = (d?: Investigation) =>
-    d?.days ? d.days + (d.days === 1 ? ' day' : ' days') : undefined
-  const reserved = !!(r?.reserved || other?.result?.reserved)
-  const unit = term.work ? unitsOf(term.work.unit, 2).slice(2) : 'items'
-  const existing =
-    r?.reserved && r.status !== 'insufficient'
-      ? r.periods.filter((p) => p.completed >= r.reserved).length + ' of ' + r.periods.length
-      : undefined
-  const rows: [
-    string,
-    (string | number | undefined)?,
-    (string | number | undefined)?,
-    (string | number | undefined)?,
-  ][] = [
-    [
-      reserved ? 'New ' + unit : 'Quantity',
-      reserved ? 0 : undefined,
-      data.quantity,
-      other?.quantity,
-    ],
-    ['Comparison window', deadline(data), deadline(data), deadline(other)],
-    [
-      'Total required',
-      r?.reserved,
-      r && data.quantity ? r.reserved + data.quantity : undefined,
-      other?.result && other.quantity ? other.result.reserved + other.quantity : undefined,
-    ],
-    ['Periods meeting target', existing, scored(data), scored(other)],
-    ['Estimated hours', r?.remainingHours, r?.estimatedHours, other?.result?.estimatedHours],
-    ['Estimated labour cost', undefined, labour(data), other && labour(other)],
-  ]
-  const current = reserved || r?.remainingHours !== undefined
+  const plot =
+    r && term.work && data.quantity ? periodSeries(term.work, r, data.quantity) : undefined
+  const { rows, unit, current, reserved } = deliveryComparison(term, data, other)
   const title =
     r?.status === 'short'
       ? 'Renegotiate the delivery target'

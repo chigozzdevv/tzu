@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Window } from '@/forecast/allocation'
 import { coverageLabel, datesFor, scheduleProblem, todayAt } from '@/monitor/rules'
+import { useTabDraft } from '@/review/tab-drafts'
 import {
   type Choice,
   dateLabel,
@@ -46,6 +47,7 @@ export function Switch({
   )
 }
 export function Decision({
+  version,
   zone,
   review,
   amendment,
@@ -67,6 +69,7 @@ export function Decision({
   activationFields,
   throughDate,
 }: {
+  version: string
   activationFields?: import('react').ReactNode
   throughDate?: string
   review: string
@@ -90,8 +93,13 @@ export function Decision({
 }) {
   const { client, reload } = useDesk()
   const defaults: Selection = { choice: noOffer ? 'defer' : 'revise', notify: false, reason: '' }
-  const [draft, set] = useState(initial ?? defaults)
-  const [editingDraft, edit] = useState(!initial && !watch)
+  const [{ draft, editingDraft }, update] = useTabDraft(
+    'decision',
+    JSON.stringify([version, !!watch, editable, archived, noOffer]),
+    { draft: initial ?? defaults, editingDraft: !initial && !watch },
+  )
+  const set = (draft: Selection) => update({ draft })
+  const edit = (editingDraft: boolean) => update({ editingDraft })
   const editing = editingDraft && !archived
   const [confirm, show] = useState(false)
   const [limit, setLimit] = useState('')
@@ -348,7 +356,10 @@ export function Decision({
               if (initial) {
                 set(initial)
                 edit(false)
-              } else back()
+              } else {
+                set(defaults)
+                back()
+              }
             }}
           >
             Cancel

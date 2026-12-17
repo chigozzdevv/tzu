@@ -97,9 +97,16 @@ export type ReportSettings = {
   evidence: boolean
   detailed: boolean
 }
+export type ReportTable = {
+  columns: string[]
+  rows: string[][]
+  widths?: number[]
+  left?: number[]
+  notes?: string[]
+}
 export type Report = {
   modelVersion?: 1
-  outlook?: { id: string; heading: string; lines: string[] }
+  outlook?: { id: string; heading: string; lines: string[]; table?: ReportTable }
   insight?: string
   decision?: Decision
   id: string
