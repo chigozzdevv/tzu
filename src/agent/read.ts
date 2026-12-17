@@ -102,14 +102,12 @@ export function grounded(value: Reading, passages: Passage[], projects: Project[
           delete verified.amount
           verified.question = 'Confirm the amount and any separate charges.'
         }
-        if (
-          t.charge !== undefined &&
-          !new RegExp(
-            '(?:charge|fee)[^0-9]{0,20}' + String(t.charge).replace('.', '\\.') + '(?![.0-9])',
-            'i',
-          ).test(quote)
-        )
-          delete verified.charge
+        if (t.charge !== undefined) {
+          const fees = quote.matchAll(
+            /\b(?:charge|fee)\b[^0-9]{0,20}(\d+(?:\.\d+)?)(?!\d|[.,]\d|\s*%)/gi,
+          )
+          if (![...fees].some((match) => Number(match[1]) === t.charge)) delete verified.charge
+        }
         if (t.months !== undefined && !new RegExp('\\b' + t.months + '\\s+months?\\b').test(quote))
           delete verified.months
       }

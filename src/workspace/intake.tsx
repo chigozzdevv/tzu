@@ -8,7 +8,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { Intake as Input, Source } from '@/shared/review'
+import { clauseDocument, type Intake as Input, type Source } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { reviewPath } from '@/ui/client'
 import { Heading, useDesk } from '@/ui/desk'
@@ -65,12 +65,7 @@ export function Intake() {
     task(async () => {
       const docs = [...documents]
       const clause = text.trim()
-      if (clause) {
-        // Stop at a line or sentence boundary, keeping periods in U.S.A. and §1.06.
-        const [heading] = clause.split(/[\r\n]|(?<!\.\p{L})\.(?=\s|$)/u, 1)
-        const title = heading?.slice(0, 72).trim() || 'Contract'
-        docs.push({ text: clause, title, kind: 'text' })
-      }
+      if (clause) docs.push(clauseDocument(clause))
       if (docs.reduce((sum, d) => sum + d.text.length, 0) > 120000)
         throw Error('Select up to 120,000 characters for this review.')
       const source = page && { id: page.id, version: page.version }

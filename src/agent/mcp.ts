@@ -4,12 +4,36 @@ import { denied, ReviewError } from '@/server/errors'
 import { id } from '@/server/validation'
 
 // Rovo and external clients use the same five actions. Never derive the caller from the payload.
-const common = {
-  result_url: z.string().trim().max(2048),
+const metadata = {
   context: z.unknown().optional(),
   contextToken: z.unknown().optional(),
   orgId: z.unknown().optional(),
 }
+const common = { ...metadata, result_url: z.string().trim().max(2048) }
+const approval = {
+  operation_id: z.uuid().optional(),
+  confirmed: z.boolean().optional(),
+}
+export const newSource = z.union([
+  z.strictObject({
+    ...metadata,
+    ...approval,
+    contract_text: z
+      .string()
+      .trim()
+      .min(1)
+      .max(120000)
+      .refine((s) => !s.includes('\0')),
+    file_name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(180)
+      .regex(/^[^/\\\r\n]+$/)
+      .optional(),
+  }),
+  z.strictObject({ ...metadata, ...approval, confluence_url: z.string().trim().min(1).max(2048) }),
+])
 const selected = {
   ...common,
   cursor: z.uuid().optional(),
@@ -37,11 +61,7 @@ const schemas = {
       .regex(/^\d{1,6}(?:,\s*\d{1,6}){0,19}$/)
       .optional(),
   }),
-  report: z.strictObject({
-    ...selected,
-    operation_id: z.uuid().optional(),
-    confirmed: z.boolean().optional(),
-  }),
+  report: z.strictObject({ ...selected, ...approval }),
 }
 export type Action = keyof typeof schemas
 export type Options = {

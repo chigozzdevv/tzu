@@ -64,7 +64,14 @@ function counts({
   }
 }
 
-export function serviceResult(key: Action, args: Request, ready: Ready) {
+export function serviceResult(
+  key: Action,
+  args: Request,
+  ready: {
+    analysis: Pick<Ready['analysis'], 'snapshot' | 'scenarios'>
+    results: Ready['results']
+  },
+) {
   const { snapshot, scenarios } = ready.analysis
   const { proposal, baseline } = scenariosFor(scenarios)
   const terms = key === 'optimize' ? restoreCoverage(proposal, baseline) : proposal

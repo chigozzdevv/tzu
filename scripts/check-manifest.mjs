@@ -33,12 +33,18 @@ if (
   expected.some((key) => {
     const action = actions.find((a) => a.key === key)
     return (
-      action?.actionVerb !== (key === 'tzu_report' ? 'CREATE' : 'GET') ||
-      !action.inputs?.result_url?.required
+      action?.actionVerb !== (['tzu_report', 'tzu_read'].includes(key) ? 'CREATE' : 'GET') ||
+      action.inputs?.result_url?.required !== (key !== 'tzu_read') ||
+      (key === 'tzu_read' &&
+        ['contract_text', 'file_name', 'confluence_url', 'operation_id', 'confirmed'].some(
+          (field) => action.inputs?.[field]?.required !== false,
+        ))
     )
   })
 )
-  throw Error('Rovo and MCP must share all five Tzu actions. Only tzu_report may create a report.')
+  throw Error(
+    'Rovo and MCP must share five Tzu actions. Only tzu_read and tzu_report can create records.',
+  )
 const unregistered = !source.app.id
 const file = 'check-' + randomUUID() + '.local.yml'
 if (unregistered) source.app.id = 'ari:cloud:ecosystem::app/' + randomUUID()

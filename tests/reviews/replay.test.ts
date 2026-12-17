@@ -145,6 +145,7 @@ vi.mock('@forge/api', () => {
                 id: '42',
                 spaceId: '10',
                 title: 'Private title',
+                _links: { base: 'https://team.atlassian.net/wiki' },
                 status: 'current',
                 version: { number: url.includes('&version=1') ? 1 : flags.version },
                 body: {
@@ -3781,4 +3782,306 @@ it('compares a saved payment schedule without changing it and binds financial re
     plan: { ...schedule.plan, proposal: { ...price, amount: 165 } },
   })
   expect(await generateReport(request, who)).toMatchObject({ status: 'changed' })
+})
+
+const agentOwner = { principal: { accountId: 'owner' } }
+async function previewSource(source: object) {
+  const preview = await readContract(source, agentOwner)
+  expect(preview).toMatchObject({
+    status: 'confirmation_required',
+    operation_id: expect.any(String),
+  })
+  if (!('operation_id' in preview)) throw Error('Missing confirmation')
+  return { ...source, operation_id: preview.operation_id, confirmed: true }
+}
+async function reviewFromChat(source: object) {
+  const saved = await readContract(await previewSource(source), agentOwner)
+  expect(saved).toMatchObject({
+    status: 'saved',
+    url: expect.stringContaining('/apps/123/reviews/'),
+  })
+  if (!('url' in saved)) throw Error('Missing review link')
+  return { result_url: saved.url }
+}
+it('agent intake previews privately and binds approval to its caller and exact file contents', async () => {
+  const source = {
+    contract_text: 'Contact may@example.org. Fix 15 bugs in six weeks.',
+    file_name: 'Delivery.pdf',
+  }
+  const preview = await readContract(source, agentOwner)
+  expect(JSON.stringify(preview)).not.toContain('may@example.org')
+  expect(JSON.stringify([...db.values()])).not.toContain('Fix 15 bugs')
+  expect((await ok('welcome', {})).recent).toHaveLength(0)
+  const input = await previewSource(source)
+  expect(
+    await readContract({ ...input, contract_text: 'Different terms' }, agentOwner),
+  ).toMatchObject({ status: 'forbidden' })
+  expect(await readContract({ ...input, file_name: 'Other.pdf' }, agentOwner)).toMatchObject({
+    status: 'forbidden',
+  })
+  expect(await readContract(input, { principal: { accountId: 'other' } })).toMatchObject({
+    status: 'forbidden',
+  })
+  expect(await readContract(input, {})).toMatchObject({ status: 'forbidden' })
+  expect(await readContract({ ...source, confirmed: true }, agentOwner)).toMatchObject({
+    status: 'forbidden',
+  })
+  expect((await ok('welcome', {})).recent).toHaveLength(0)
+  const saved = await readContract(input, agentOwner)
+  expect(saved).toMatchObject({
+    status: 'saved',
+    url: expect.stringMatching(/^https:\/\/team\.atlassian\.net\/apps\/123\/reviews\//),
+  })
+  expect(JSON.stringify(saved)).not.toContain('may@example.org')
+  expect(await readContract(input, agentOwner)).toEqual(saved)
+  const entries = (await ok('welcome', {})).recent
+  expect(entries).toHaveLength(1)
+  const review = entries[0]?.id ?? ''
+  const data = await ok('open', { review })
+  expect(data.source).toMatchObject({
+    kind: 'file',
+    title: 'Delivery.pdf',
+    passages: [{ text: source.contract_text }],
+  })
+  expect((await invoke('open', { review }, 'other')).ok).toBe(false)
+  expect(await ok('audit', { review })).toHaveLength(1)
+  await ok('remove', { review })
+  expect(await readContract(input, agentOwner)).toMatchObject({ status: 'forbidden' })
+  expect((await ok('welcome', {})).recent).toHaveLength(0)
+})
+it('agent intake rejects invalid and ambiguous sources and expired confirmations', async () => {
+  for (const invalid of [
+    {},
+    { contract_text: ' ' },
+    { contract_text: 'x'.repeat(120001) },
+    { contract_text: '%PDF-1.7' },
+    { contract_text: 'https://example.org/file.pdf' },
+    { contract_text: 'text', file_name: '../proposal.pdf' },
+    { contract_text: 'text', offset: 0 },
+    { contract_text: 'text', actor: 'other' },
+    { contract_text: 'text', result_url: '/apps/123/reviews/' + 'f'.repeat(32) },
+    { contract_text: 'text', confluence_url: 'https://team.atlassian.net/wiki/pages/42' },
+    { confluence_url: 'https://team.atlassian.net.evil.test/wiki/pages/42' },
+    { confluence_url: 'https://team.atlassian.net/wiki/pages/viewpage.action?pageId=42&pageId=55' },
+  ])
+    expect(await readContract(invalid, agentOwner)).toMatchObject({ status: 'invalid' })
+  const input = await previewSource({ contract_text: 'Check these terms' })
+  const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 601000)
+  try {
+    expect(await readContract(input, agentOwner)).toMatchObject({ status: 'expired' })
+  } finally {
+    now.mockRestore()
+  }
+  expect((await ok('welcome', {})).recent).toHaveLength(0)
+})
+it('agent intake verifies the Confluence tenant, page version and permission before saving', async () => {
+  const link = {
+    confluence_url: 'https://team.atlassian.net/wiki/spaces/DEV/pages/42/Terms?foo=bar',
+  }
+  expect(
+    await readContract(
+      { confluence_url: link.confluence_url.replace('team.', 'other.') },
+      agentOwner,
+    ),
+  ).toMatchObject({ status: 'forbidden' })
+  const input = await previewSource(link)
+  flags.closed = true
+  expect(await readContract(input, agentOwner)).toMatchObject({ status: 'forbidden' })
+  flags.closed = false
+  flags.version = 2
+  expect(await readContract(input, agentOwner)).toMatchObject({ status: 'forbidden' })
+  expect((await ok('welcome', {})).recent).toHaveLength(0)
+  const args = await reviewFromChat({
+    confluence_url: 'https://team.atlassian.net/wiki/pages/viewpage.action?pageId=42',
+  })
+  expect(await readContract(args, agentOwner)).toMatchObject({
+    version: 2,
+    passages: [{ minutes: 240 }],
+  })
+  flags.closed = true
+  expect(await readContract(args, agentOwner)).toMatchObject({ status: 'forbidden' })
+})
+it('agent intake checks delivery without opening the dashboard or re-entering the review link', async () => {
+  vi.stubEnv('TZU_AI', 'development')
+  const quote = 'Deliver 15 features in project APP within six weeks.'
+  const input = await reviewFromChat({ contract_text: quote })
+  expect(chat).not.toHaveBeenCalled()
+  mockTool('read_contract', {
+    summary: 'Delivery window.',
+    terms: [
+      {
+        kind: 'delivery',
+        subject: 'Project delivery',
+        passage: 'p1',
+        quote,
+        work: { unit: 'feature', days: 42, quantity: 15, project: 'APP', code: true },
+      },
+    ],
+  })
+  projectFixture()
+  const context = await gatherContext(input, agentOwner)
+  expect(context).toMatchObject({
+    mode: 'delivery',
+    quantity: 15,
+    days: 42,
+    result: { completed: 5, reserved: 1 },
+  })
+  expect(JSON.stringify(context)).not.toMatch(/Private Jira story|Secret staff/)
+  expect(await simulate({ ...input, quantity: 3, days: 56 }, agentOwner)).toMatchObject({
+    tested: { quantity: 3, days: 56 },
+  })
+  expect(await optimize(input, agentOwner)).toMatchObject({ mode: 'delivery' })
+  expect(await generateReport(input, agentOwner)).toMatchObject({ status: 'confirmation_required' })
+  expect(chat).toHaveBeenCalledTimes(1)
+})
+it('agent intake prices an explicit rental period and keeps the calculation separate from a scheduled payment', async () => {
+  vi.stubEnv('TZU_AI', 'development')
+  const quote = 'Monthly rent is USD 21000 for 12 months.'
+  const input = await reviewFromChat({ contract_text: quote })
+  mockTool('read_contract', {
+    summary: 'Rent.',
+    terms: [
+      {
+        kind: 'lease',
+        subject: 'Rent',
+        passage: 'p1',
+        quote,
+        months: 12,
+        amount: 21000,
+        currency: 'USD',
+      },
+    ],
+  })
+  expect(await gatherContext(input, agentOwner)).toMatchObject({
+    mode: 'financial',
+    proposal: { total: 252000 },
+    preview: true,
+  })
+  expect(await simulate({ ...input, amount: 19000 }, agentOwner)).toMatchObject({
+    tested: { total: 228000, changeFromProposal: -24000 },
+  })
+  const preview = await generateReport(input, agentOwner)
+  if (!('operation_id' in preview)) throw Error('Missing confirmation')
+  expect(
+    await generateReport(
+      { ...input, operation_id: preview.operation_id, confirmed: true },
+      agentOwner,
+    ),
+  ).toMatchObject({ status: 'generated', report: { proposal: { total: 252000 } } })
+  expect((await ok('welcome', {})).recent[0]?.plan).toBeFalsy()
+  expect(chat).toHaveBeenCalledTimes(1)
+})
+it('waits for the rest of a document and asks which commitment to assess when two apply', async () => {
+  vi.stubEnv('TZU_AI', 'development')
+  const first = 'Monthly rent for the office is USD 21000 for 12 months.'
+  const second = 'Monthly rent for storage is USD 1200 for 12 months.'
+  const page = 'The parties acknowledge receipt of this schedule. '.repeat(88)
+  const args = await reviewFromChat({
+    contract_text: [first, page, page, page, second].join('\n'),
+    file_name: 'Rental schedule.pdf',
+  })
+  for (const [passage, quote, amount] of [
+    ['p1', first, 21000],
+    ['p5', second, 1200],
+  ] as const) {
+    mockTool('read_contract', {
+      summary: 'Rent.',
+      terms: [
+        { kind: 'lease', subject: 'Rent', passage, quote, months: 12, amount, currency: 'USD' },
+      ],
+    })
+  }
+  expect(await gatherContext(args, agentOwner)).toMatchObject({ status: 'continue' })
+  const result = await gatherContext(args, agentOwner)
+  expect(result).toMatchObject({
+    status: 'needs_input',
+    next_step: expect.stringContaining('Several'),
+  })
+  expect(result).not.toHaveProperty('proposal')
+  expect(chat).toHaveBeenCalledTimes(2)
+})
+
+it('keeps a separate fee out of recurring rent until its frequency is verified', async () => {
+  vi.stubEnv('TZU_AI', 'development')
+  const quote = 'Monthly rent is USD 21000 for 12 months, plus a fee of 105.'
+  const args = await reviewFromChat({ contract_text: quote })
+  mockTool('read_contract', {
+    summary: 'Rent and fee.',
+    terms: [
+      {
+        kind: 'lease',
+        subject: 'Rent',
+        passage: 'p1',
+        quote,
+        months: 12,
+        amount: 21000,
+        charge: 105,
+        currency: 'USD',
+      },
+    ],
+  })
+  expect(await simulate({ ...args, amount: 19000 }, agentOwner)).toMatchObject({
+    preview: true,
+    proposal: { total: 252000 },
+    tested: { total: 228000 },
+    excludedCharge: 105,
+    limitation: expect.stringContaining('Base rent only'),
+  })
+})
+
+it('agent intake checks a scoped resolution target in Jira without exposing or inventing a support team', async () => {
+  vi.stubEnv('TZU_AI', 'development')
+  flags.anonymous = true
+  const now = new Date()
+  flags.created = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 5, 10)
+  const quote = 'Resolve 90% within 24 hours each month for all requests in Jira project HELP.'
+  const input = await reviewFromChat({ contract_text: quote })
+  mockTool('read_contract', {
+    summary: 'Resolution.',
+    projectScope: quote,
+    project: 'HELP',
+    terms: [
+      {
+        kind: 'resolution',
+        subject: 'All requests',
+        passage: 'p1',
+        quote,
+        minutes: 1440,
+        target: 9000,
+      },
+    ],
+  })
+  expect(await gatherContext(input, agentOwner)).toMatchObject({
+    mode: 'service',
+    metric: 'resolution',
+    targetPercent: 90,
+    observed: 1,
+    preview: true,
+  })
+  expect(await simulate({ ...input, minutes: 60 }, agentOwner)).toMatchObject({ testedMinutes: 60 })
+  expect(flags.commentCalls).toBe(0)
+  flags.denied = true
+  expect(await gatherContext(input, agentOwner)).toMatchObject({ status: 'forbidden' })
+})
+it('agent intake asks about incomplete evidence and never substitutes a text pattern for the AI reading', async () => {
+  const quote = 'First reply within 1 hour for 90% of cases.'
+  const args = await reviewFromChat({ contract_text: quote })
+  expect(await gatherContext(args, agentOwner)).toMatchObject({
+    status: 'needs_input',
+    next_step: 'AI is off for this workspace.',
+  })
+  vi.stubEnv('TZU_AI', 'development')
+  mockTool('read_contract', {
+    summary: 'First reply.',
+    terms: [{ kind: 'reply', subject: 'Cases', passage: 'p1', quote, minutes: 60, target: 9000 }],
+  })
+  expect(await gatherContext(args, agentOwner)).toMatchObject({
+    status: 'needs_input',
+    minutes: 60,
+    next_step: expect.stringContaining('replies'),
+  })
+  expect(workJira).not.toHaveBeenCalledWith(
+    expect.stringContaining('search/jql'),
+    expect.anything(),
+  )
 })

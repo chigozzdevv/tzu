@@ -135,20 +135,20 @@ export async function linkReview(actor: string, input: Input<'linkReview'>) {
   }
   return storeReview(actor, updated, review.page, documents, { link, id: digest({ actor, input }) })
 }
-async function storeReview(
+export async function storeReview(
   actor: string,
   source: Source,
   page: string,
   documents?: Intake['documents'],
-  linked?: { link: Link; id: string },
+  origin?: { link: Link; id: string } | { agent: true; id: string },
 ) {
-  const id = linked?.id ?? randomUUID()
+  const id = origin?.id ?? randomUUID()
   const created = Date.now()
   const review: Review = {
     id,
     page,
     version: source.version,
-    ...(linked && { link: linked.link }),
+    ...origin,
     ...(documents ? { direct: true } : {}),
     digest: source.digest,
     owner: actor,
@@ -156,7 +156,7 @@ async function storeReview(
     created,
     expires: created + 30 * day,
   }
-  const prior = linked ? await kvs.get<Review>(keyFor(id, 'info')) : undefined
+  const prior = origin ? await kvs.get<Review>(keyFor(id, 'info')) : undefined
   if (
     prior &&
     (prior.owner !== actor || prior.expires <= created || prior.digest !== source.digest)

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { kvs } from '@forge/kvs'
-import { financialResult } from '@/agent/comparisons'
+import { financialResult, type Quote, quoteResult } from '@/agent/comparisons'
 import type { Request } from '@/agent/mcp'
 import { deliveryReport } from '@/investigation/records'
 import { report } from '@/reports/revisions'
@@ -16,6 +16,7 @@ type Target =
   | { mode: 'service'; run: string }
   | { mode: 'delivery'; inquiry: string; stamp: string; revision: number }
   | { mode: 'financial'; plan: PlanRecord }
+  | { mode: 'financial'; quote: Quote }
 type Pending = { expires: number; binding: string }
 
 export async function privateReport(actor: string, args: Request, target: Target) {
@@ -50,6 +51,8 @@ export async function privateReport(actor: string, args: Request, target: Target
   const pending = await kvs.get<Pending>(key(operation))
   if (!pending || pending.expires <= Date.now()) expired()
   if (pending.binding !== binding) throw new ReviewError('The report selection changed.', 'changed')
+  if (target.mode === 'financial' && 'quote' in target)
+    return { status: 'generated', report: quoteResult(args, target.quote), url }
   if (target.mode === 'financial')
     return {
       status: 'generated',

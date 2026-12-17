@@ -80,7 +80,7 @@ export const defaultPolicy = (enabled = false): Policy => ({
   rules: ['renewal', 'risk', 'miss', 'breach', 'due', 'payment', 'forecast'],
   lead: 30,
 })
-export function planTotal(plan: Plan, price: Price) {
+export function planTotal(plan: Pick<Plan, 'months'>, price: Pick<Price, 'amount' | 'charge'>) {
   return Math.round((price.amount + price.charge) * plan.months * 100) / 100
 }
 export const poolMembers = (items: Entry[], review: string) =>

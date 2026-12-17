@@ -4,6 +4,43 @@ import { compare, labour, suggestion } from '@/reports/assessment'
 import type { Investigation, Work } from '@/shared/investigation'
 import { hasCounteroffer, type PlanRecord, type Price, planTotal } from '@/shared/portfolio'
 
+export type Quote = {
+  kind: 'lease' | 'delivery'
+  months: number
+  currency: string
+  amount: number
+  charge?: number
+}
+export function quoteResult(args: Request, quote: Quote) {
+  const { kind, months, currency, amount } = quote
+  // A separate fee has no verified recurrence until a schedule is confirmed.
+  const charge = months === 1 ? quote.charge : undefined
+  const excluded = months > 1 && !!quote.charge
+  const total = (value: number) => planTotal(quote, { amount: value, charge: charge ?? 0 })
+  const base = total(amount)
+  return {
+    mode: 'financial',
+    url: args.url,
+    preview: true,
+    kind,
+    months,
+    currency,
+    proposal: { amount, charge, total: base },
+    ...(args.amount !== undefined && {
+      tested: {
+        amount: args.amount,
+        charge,
+        total: total(args.amount),
+        changeFromProposal: Math.round((total(args.amount) - base) * 100) / 100,
+      },
+    }),
+    ...(excluded && { excludedCharge: quote.charge }),
+    limitation: excluded
+      ? 'Base rent only. Confirm how often the separate fee applies before adding it.'
+      : 'Estimate from verified amounts only. Other charges and payment dates are unconfirmed.',
+  }
+}
+
 export function financialResult(
   key: Action,
   args: Request,

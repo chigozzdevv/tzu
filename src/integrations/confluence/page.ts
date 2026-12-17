@@ -15,8 +15,9 @@ const page = z.object({
   subtype: z.string().nullish(),
   title: z.string(),
   body: z.object({ storage: z.object({ value: z.string() }) }),
+  _links: z.object({ base: z.string().optional() }).optional(),
 })
-export async function getPage(id: string, version?: number): Promise<Source> {
+export async function getPage(id: string, version?: number, origin?: string): Promise<Source> {
   const result = page.parse(
     await read(() =>
       caller().requestConfluence(
@@ -27,6 +28,7 @@ export async function getPage(id: string, version?: number): Promise<Source> {
     ),
   )
   if (result.id !== id) denied()
+  if (origin && (!result._links?.base || new URL(result._links.base).origin !== origin)) denied()
   if (version !== undefined && result.version.number !== version) denied()
   if (
     (result.status !== 'current' && !(version !== undefined && result.status === 'historical')) ||

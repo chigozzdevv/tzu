@@ -18,6 +18,10 @@ export type Intake = {
   documents: { title: string; text: string; kind: 'text' | 'file' }[]
   page?: { id: string; version: number }
 }
+export function clauseDocument(text: string): Intake['documents'][number] {
+  const [heading] = text.split(/[\r\n]|(?<!\.\p{L})\.(?=\s|$)/u, 1)
+  return { text, title: heading?.slice(0, 72).trim() || 'Contract', kind: 'text' }
+}
 export type Source = {
   kind?: 'text' | 'file' | 'combined'
   id: string
@@ -54,6 +58,7 @@ export type Link = {
   watch: string
 }
 export type Review = RecordRef & {
+  agent?: true
   link?: Link
   permissions?: { account: string; grants: ReaderAccess[] }[]
   direct?: boolean

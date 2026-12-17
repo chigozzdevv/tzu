@@ -147,14 +147,16 @@ From September 2026 through August 2027, monthly rent is USD 21,394.51. The prev
     <li>When the agreement takes effect, select <strong>Mark as active</strong>. Check the end date and confirm.</li>
     <li>Enable alerts to receive updates in your Tzu <strong>Inbox</strong>. Tzu checks active terms hourly.</li>
    </ol>
+   <p>To delete a review you own, open its <strong>⋯</strong> menu on the dashboard and select <strong>Delete review</strong>. Deletion stops monitoring and leaves Confluence and Jira unchanged.</p>
   </section>
 
   <section id="rovo">
    <h2>Ask Tzu in Rovo Chat</h2>
    <ol class="tasks">
     <li>Open <strong>Ask Rovo</strong>, choose <strong>Browse agents</strong> and select <strong>Tzu</strong>.</li>
-    <li>Paste a review link saved on the same site. For a service review, use the result link containing <code>/runs/</code>.</li>
-    <li>For the lease, ask “What would I pay over 12 months at $21,000 a month?”</li>
+    <li>Paste the contract text or a published Confluence page link. If Rovo asks, select <strong>Confirm selected</strong> to preview the source.</li>
+    <li>Check the preview and confirm if you want to save a private review.</li>
+    <li>Ask a question like “Can we meet this deadline with our current workload?” To continue an existing review, send its Tzu link.</li>
    </ol>
    <p>Use a site with Rovo Chat, such as a <a href="https://developer.atlassian.com/platform/forge/provision-a-demo-development-site/">Forge demo site</a>. The Cloud Developer Bundle excludes Rovo Chat.</p>
   </section>
@@ -168,19 +170,20 @@ From September 2026 through August 2027, monthly rent is USD 21,394.51. The prev
      <p id="mcp-status" role="status"></p>
      <p id="mcp-server"><code>https://mcp.atlassian.com/forge/c9a9806c-01dd-4f04-826e-0e56fbf10015</code></p>
     </li>
-    <li>Sign in, select the site where you saved the review and check the permissions. Refresh the tool list, then paste your review link into the client.</li>
+    <li>Sign in, select your Atlassian site and check the permissions. Refresh the tool list.</li>
+    <li>Ask Tzu to review a clause, a published Confluence page on that site or a file your client can read. Check the preview before you confirm. Tzu saves a private review and returns its link.</li>
    </ol>
    <table aria-label="Tzu tools">
     <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead>
     <tbody>
-     <tr><th scope="row"><code>tzu_read</code></th><td>Reads the saved contract.</td></tr>
+     <tr><th scope="row"><code>tzu_read</code></th><td>Starts a review from text or a Confluence link, or reads a saved review.</td></tr>
      <tr><th scope="row"><code>tzu_context</code></th><td>Checks evidence, assumptions and gaps.</td></tr>
      <tr><th scope="row"><code>tzu_simulate</code></th><td>Compares terms and costs.</td></tr>
      <tr><th scope="row"><code>tzu_optimize</code></th><td>Tests alternative deadlines, quantities or prices.</td></tr>
      <tr><th scope="row"><code>tzu_report</code></th><td>With owner confirmation, saves a private service or delivery report or returns a financial summary.</td></tr>
     </tbody>
    </table>
-   <p>You can also add the tools to an agent in Rovo Studio. To download a PDF, open <strong>Report</strong> in Tzu.</p>
+   <p>For files, your client needs to send the full text. If it can’t, upload the document in <strong>New review</strong>. To continue a saved review, send its Tzu link.</p>
   </section>
 
   <details id="sources"><summary>Where the sandbox data comes from</summary>

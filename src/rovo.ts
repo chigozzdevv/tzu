@@ -1,5 +1,7 @@
 import { kvs } from '@forge/kvs'
+import { firstAssessment } from '@/agent/assessment'
 import { deliveryResult, financialResult } from '@/agent/comparisons'
+import { startReview } from '@/agent/intake'
 import { type Action, parseAction, type Request } from '@/agent/mcp'
 import { privateReport } from '@/agent/private-report'
 import { readSource, serviceResult } from '@/agent/rovo-adapter'
@@ -37,6 +39,8 @@ async function execute(actor: string, key: Action, args: Request) {
     ...(delivery ? ['delivery'] : []),
     ...(financial ? ['financial'] : []),
   ]
+  if (!modes.length && owner && record.agent)
+    return firstAssessment(actor, key, args, record, source)
   if (modes.length !== 1)
     return {
       status: 'needs_input',
@@ -87,9 +91,12 @@ async function execute(actor: string, key: Action, args: Request) {
 
 function tool(key: Action) {
   return async (input: unknown, context: { principal?: { accountId?: string } }) => {
+    const starting =
+      key === 'read' && !(input && typeof input === 'object' && 'result_url' in input)
     try {
       const actor = context?.principal?.accountId
       if (!actor) denied()
+      if (starting) return await startReview(actor, input)
       const { cursor, ...args } = parseAction(key, input)
       const result = await transfer(
         actor,
@@ -109,6 +116,16 @@ function tool(key: Action) {
       return { status: 'needs_input', next_step: 'Open the full review in Tzu.' }
     } catch (error) {
       const status = error instanceof ReviewError ? error.code : 'invalid'
+      if (starting)
+        return {
+          status,
+          next_step:
+            status === 'expired' || status === 'changed'
+              ? 'Preview the current source again and confirm before saving.'
+              : error instanceof ReviewError && status === 'invalid'
+                ? error.message
+                : 'Check the source, site permissions and confirmation. Use the exact previewed source.',
+        }
       return {
         status,
         next_step:
