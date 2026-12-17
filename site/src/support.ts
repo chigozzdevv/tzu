@@ -1,48 +1,56 @@
+import { optimize } from '@/engine/optimize'
 import { replay } from '@/engine/replay'
-import type { Snapshot } from '@/engine/types'
-import { current, sample, terms } from '@/samples/renewal'
+import type { Snapshot, Terms } from '@/engine/types'
 import type { Brief } from '@/shared/insights'
-
-const minutes = (index: number) => {
-  if (index < 76) return 90
-  if (index < 87) return 180
-  if (index < 90) return 270
-  if (index < 98) return 225
-  return 300
-}
+import incidents from '@/site/data/incidents.json'
 
 export const support: Snapshot = {
-  ...sample,
-  id: 'support-november',
-  tickets: sample.tickets.map((ticket, index) => ({
-    ...ticket,
-    events: ticket.events.map((event) =>
-      event.kind === 'support' ? { ...event, at: ticket.created + minutes(index) * 60_000 } : event,
-    ),
-  })),
+  id: 'uci-p2-may-2016',
+  from: '2016-05',
+  through: '2016-05',
+  zone: 'UTC',
+  cutoff: Date.UTC(2016, 6, 1),
+  tickets: incidents.map(([key, opened, closed]) => {
+    if (!key || !opened || !closed) throw Error('Incomplete incident dates.')
+    return {
+      key,
+      id: key,
+      service: 'Priority 2',
+      created: Date.parse(opened),
+      resolved: Date.parse(closed),
+      complete: true,
+      events: [],
+    }
+  }),
+  gaps: [],
 }
-
-export const baseline = replay(support, current)
-export const proposal = replay(support, terms('Proposal', 120, 120))
-export const trial = terms('Counteroffer', 180, 120)
-const missed = proposal.rows.filter((row) => row.status === 'missed')
-const lateIds = new Set(missed.map((row) => row.id))
-const integrations = support.tickets.filter((ticket) => ticket.service === 'Integrations')
-const late = integrations.filter((ticket) => lateIds.has(ticket.id)).length
-const added = missed.length - baseline.rows.filter((row) => row.status === 'missed').length
-const brief: Brief = {
+export const resolution: Terms = {
+  label: 'Proposal',
+  metric: 'resolution',
+  target: 9000,
+  limits: [{ service: 'Priority 2', minutes: 24 * 60 }],
+}
+export const trial: Terms = {
+  ...resolution,
+  label: 'Counteroffer',
+  limits: [{ service: 'Priority 2', minutes: 72 * 60 }],
+}
+const days = Array.from({ length: 14 }, (_, i) => (i + 1) * 1440)
+const shortest = optimize(support, resolution, 'Priority 2', days).best
+if (!shortest) throw Error('No passing whole-day resolution deadline.')
+export const offer = { ...shortest.terms, label: 'Counteroffer' }
+export const offerDays = shortest.minutes / 1440
+export const proposal = replay(support, resolution)
+const month = proposal.monthly[0]
+if (!month || month.provisional || month.rate === null)
+  throw Error('Missing complete service month.')
+const needed = Math.ceil((month.covered * resolution.target) / 10000)
+export const brief: Brief = {
   month: support.from,
   focus: 'missed',
-  impact: `Moving from four hours to two would make ${added} more replies late. All ${integrations.length} Integrations requests took longer than two hours.`,
-  evidence: `Of the ${missed.length} late replies, ${missed.length - late} were for Core and ${late} for Integrations. Only the first public reply from support counts.`,
-  negotiation:
-    'Core can move to three hours. Keeping four hours for Integrations brings the combined rate back to the target.',
-  executive: `The two-hour deadline would add ${added} late replies. Separate deadlines for Core and Integrations would preserve coverage and meet the target.`,
-  operations: `The two-hour deadline would affect both services. Review the ${missed.length - late} late Core replies and ${late} late Integrations replies before changing staffing.`,
-}
-export const renewal = {
-  snapshot: support,
-  active: baseline.terms,
-  proposal: proposal.terms,
-  brief,
+  impact: `The target required ${needed} resolutions within 24 hours. The team would have needed ${needed - month.met} more on time.`,
+  evidence: `${month.missed} of ${month.covered} incidents took longer than 24 hours. The clock runs from opening to resolution.`,
+  negotiation: `The shortest whole-day deadline that met the target in May was ${offerDays} days.`,
+  executive: `Only ${month.met} of ${month.covered} priority 2 incidents were resolved within a day.`,
+  operations: `Check the ${month.missed} incidents that exceeded 24 hours before committing to a faster resolution.`,
 }

@@ -27,15 +27,15 @@ test('the Marketplace screenshots reproduce the sandbox results', async ({ page 
     await page.setViewportSize({ width: 1380, height: 675 })
   }
 
-  await page.goto('/demo.html')
-  await expect(page.getByText('76 of 100', { exact: true })).toBeVisible()
+  await page.goto('/demo.html?scenario=service')
+  await expect(page.getByText('44 of 81', { exact: true })).toBeVisible()
   await shot('test')
   await page.getByRole('button', { name: 'Edit counteroffer' }).click()
-  await expect(page.getByRole('tabpanel', { name: 'Counteroffer' })).toContainText('95% on time')
+  await expect(page.getByRole('tabpanel', { name: 'Counteroffer' })).toContainText('90.1% on time')
   await shot('compare')
   await page.getByRole('button', { name: 'Tzu home' }).click()
-  await page.getByRole('button', { name: 'Support agreement', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'View 5 late replies' })).toBeVisible()
+  await page.getByRole('button', { name: 'Incident resolution · Replay', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'View 37 late resolutions' })).toBeVisible()
   await shot('monitor')
   if (!capture) return
 
@@ -49,8 +49,8 @@ test('the Marketplace screenshots reproduce the sandbox results', async ({ page 
     header svg{width:125px;height:auto}h1{font:500 72px/1.035 Arial,sans-serif;letter-spacing:-4px;margin:53px 0 24px}
     p{color:#5b525b;margin:0;letter-spacing:-.6px}aside{position:absolute;right:0;top:0;width:280px;height:548px}
     aside > svg{position:absolute;width:360px;height:360px;left:0;top:100px;transform:rotate(-12deg)}
-    </style><main><header>${wordmark} by Muwa</header><h1>Can your team meet<br>a two-hour deadline?</h1>
-    <p>Test a contract against past Jira requests.</p><aside>${logo}</aside></main>`)
+    </style><main><header>${wordmark} by Muwa</header><h1>Can your team meet<br>a 24-hour deadline?</h1>
+    <p>Compare proposed terms with past results.</p><aside>${logo}</aside></main>`)
   await page.screenshot({ path: output + 'banner.png', scale: 'css' })
   await page.setContent(`<style>body{margin:0}svg{width:144px;height:144px}</style>${logo}`)
   await page.locator('svg').screenshot({

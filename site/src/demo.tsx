@@ -1,109 +1,108 @@
-import type { ContextType } from 'react'
+import { type ContextType, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { type Tab, TabNavigation } from '@/review/tabs'
 import { localClient } from '@/samples/local'
-import { renewal, trial } from '@/site/support'
-import { isView } from '@/site/tour'
+import { Picker } from '@/site/picker'
+import { examples } from '@/site/scenarios'
+import {
+  initialScenario,
+  isScenario,
+  isView,
+  type Scenario,
+  sandboxUrl,
+  type View,
+} from '@/site/tour'
 import { entryPath, reviewPath } from '@/ui/client'
 import { type Connect, Workspace } from '@/workspace/workspace'
 import '@/workspace/styles'
 import '@/site/preview.css'
 
-const guided = window.parent !== window && location.search === '?tour'
-const view = new URLSearchParams(location.search).get('view')
+const params = new URLSearchParams(location.search)
+const guided = window.parent !== window && params.has('tour')
+const view = params.get('view')
+const start = initialScenario()
 const send = (message: string | { height: number }) =>
   window.parent.postMessage(message, location.origin)
 
-function sandbox() {
+function sandbox(onChange: (next: Scenario) => void) {
   let path = ''
-  let renewalPath = ''
+  let review = ''
   let select: ((tab: Tab) => void) | undefined
   let requested: Tab | undefined
-  let applying = false
-
-  function apply(tab: Tab) {
-    applying = true
-    try {
-      select?.(tab)
-    } finally {
-      applying = false
-    }
-  }
-
+  let switchTo: ((next: Scenario, view: View) => void) | undefined
   const navigation: ContextType<typeof TabNavigation> = {
     subscribe(current, choose) {
-      if (current !== renewalPath) return () => {}
+      if (current !== review) return () => {}
       select = choose
       if (requested) {
-        const target = requested
+        const next = requested
         requested = undefined
-        apply(target)
+        choose(next)
       }
       return () => {
         select = undefined
       }
     },
     selected(current, tab) {
-      if (guided && !applying && current === renewalPath && isView(tab)) send(tab)
+      if (guided && current === review && isView(tab)) send(tab)
     },
   }
-
   const connect: Connect = async (move) => {
+    const client = localClient(move, examples(!guided && view === 'Trial' ? start : undefined))
+    const { recent } = await client.call('welcome', {})
+    const destinations = new Map<string, string>(recent.map((item) => [item.page, entryPath(item)]))
+    function route(key: string) {
+      const to = destinations.get(key)
+      if (!to) throw Error('Missing sandbox example.')
+      return to
+    }
     function visit(next: string, mode?: 'overlay') {
+      const entry = recent.find((item) => next.startsWith(reviewPath(item.id)))
+      const page = entry?.page.replace(/-monitor$/, '')
+      if (isScenario(page)) {
+        onChange(page)
+        if (!guided && initialScenario() !== page) history.replaceState(null, '', sandboxUrl(page))
+        if (/^\/reviews\/[a-f0-9-]+\/runs\/[a-f0-9-]+$/.test(next)) destinations.set(page, next)
+        review = route(page)
+      }
       path = next
       move(next, mode)
     }
-    const client = localClient(visit, renewal)
-    const { recent } = await client.call('welcome', {})
-    const review = recent.find((item) => item.page === '1041')
-    const agreement = recent.find((item) => item.page === '1042')
-    if (!review?.latest || !agreement?.watch) throw Error('Renewal unavailable.')
-    renewalPath = entryPath(review)
-    if (!guided && view === 'Trial') {
-      // Replay the same terms shown in Rovo in this in-memory sandbox only.
-      const run = await client.call('save', {
-        review: review.id,
-        snapshot: renewal.snapshot.id,
-        scenarios: [renewal.active, renewal.proposal, trial],
-      })
-      renewalPath = reviewPath(review.id, run.id)
-      requested = 'Counteroffer'
-    }
-    path = renewalPath
-    if (!guided) {
-      if (view === 'Contract') path = reviewPath(review.id) + '/source'
-      if (view === 'Evidence' || view === 'Counteroffer' || view === 'Report') requested = view
-      return { client, initial: path }
-    }
-
-    const activePath = entryPath(agreement)
-    const runPrefix = reviewPath(review.id) + '/runs/'
-    const root = document.documentElement
-    function show(event: MessageEvent) {
-      if (event.source !== window.parent || event.origin !== location.origin) return
-      const target = event.data?.view
-      if (!isView(target)) return
+    client.navigate = visit
+    switchTo = (scenario, target) => {
+      onChange(scenario)
+      review = route(scenario)
       window.scrollTo(0, 0)
       if (target === 'Active') {
         requested = undefined
-        if (path !== activePath) visit(activePath, path === renewalPath ? 'overlay' : undefined)
-      } else if (path === renewalPath && select) {
-        apply(target)
-      } else {
+        visit(route(scenario + '-monitor'), path === review ? 'overlay' : undefined)
+      } else if (path === review && select) select(target)
+      else {
         requested = target
-        if (path !== renewalPath) visit(renewalPath)
+        visit(review)
       }
     }
-    client.navigate = (next) => {
-      if (next.startsWith(runPrefix) && !next.includes('/reports/')) renewalPath = next
-      visit(next)
+    path = review = route(start)
+    if (!guided) {
+      if (view === 'Contract') {
+        const entry = recent.find((item) => item.page === start)
+        if (entry) path = reviewPath(entry.id) + '/source'
+      }
+      if (view === 'Trial' || view === 'Counteroffer') requested = 'Counteroffer'
+      if (view === 'Evidence' || view === 'Report') requested = view
+      return { client, initial: path }
+    }
+    function show(event: MessageEvent) {
+      if (event.origin !== location.origin || event.source !== window.parent) return
+      const message = event.data
+      if (isScenario(message?.scenario) && isView(message?.view))
+        switchTo?.(message.scenario, message.view)
     }
     return {
       client,
       initial: path,
       listen() {
-        root.setAttribute('data-tour', '')
-        // Measure content independently of the frame so shorter views can shrink again.
+        document.documentElement.setAttribute('data-tour', '')
         const observer = new ResizeObserver(([entry]) => {
           if (entry) send({ height: entry.contentRect.height })
         })
@@ -113,18 +112,39 @@ function sandbox() {
         return () => {
           observer.disconnect()
           window.removeEventListener('message', show)
-          root.removeAttribute('data-tour')
+          document.documentElement.removeAttribute('data-tour')
         }
       },
     }
   }
+  return { connect, navigation, choose: (next: Scenario) => switchTo?.(next, 'Impact') }
+}
 
+function Sandbox() {
+  const [scenario, setScenario] = useState(start)
+  const { connect, navigation, choose } = useMemo(() => sandbox(setScenario), [])
   return (
-    <TabNavigation.Provider value={guided || view ? navigation : null}>
+    <TabNavigation.Provider value={navigation}>
+      {!guided && (
+        <div className="demo-bar">
+          <a href="/" aria-label="Back to Tzu">
+            ← Tzu sandbox
+          </a>
+          <Picker
+            scenario={scenario}
+            onSelect={(next) => {
+              history.replaceState(null, '', sandboxUrl(next))
+              choose(next)
+            }}
+          />
+          <a href="/setup/#sources" target="_blank" rel="noreferrer">
+            Data sources ↗
+          </a>
+        </div>
+      )}
       <Workspace connect={connect} />
     </TabNavigation.Provider>
   )
 }
-
 const root = document.getElementById('root')
-if (root) createRoot(root).render(sandbox())
+if (root) createRoot(root).render(<Sandbox />)

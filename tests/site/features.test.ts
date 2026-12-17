@@ -1,119 +1,146 @@
-import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { changeLimit } from '@/engine/optimize'
 import { replay } from '@/engine/replay'
 import { buildModel } from '@/reports/model'
 import { makePdf } from '@/reports/pdf'
 import { localClient } from '@/samples/local'
-import { counter, draft, sample, terms } from '@/samples/renewal'
-import { stats } from '@/site/renewal-stats'
-import { baseline, proposal, renewal, support, trial } from '@/site/support'
+import { delivery, examples } from '@/site/scenarios'
+import { stats } from '@/site/stats'
+import { offer, proposal, resolution, support, trial } from '@/site/support'
 import { actionsFor, collectResult, saveRun } from '@/ui/client'
 
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
+afterEach(() => vi.unstubAllGlobals())
 
+const settings = { charts: true, detailed: false, evidence: false }
 async function openSandbox() {
   vi.stubGlobal('window', { location: { origin: 'http://localhost:5173' } })
-  const client = localClient(vi.fn(), renewal)
+  const client = localClient(vi.fn(), examples())
   const { recent } = await client.call('welcome', {})
-  const review = recent.find((item) => item.title === 'Support renewal')
-  const agreement = recent.find((item) => item.title === 'Support agreement')
-  if (!review?.latest || !agreement?.watch) throw Error('Missing renewal or active agreement')
+  function page(key: string) {
+    const found = recent.find((item) => item.page === key)
+    if (!found) throw Error('Missing example ' + key)
+    return found
+  }
+  const review = page('service')
+  const agreement = page('service-monitor')
+  if (!review.latest || !agreement.watch) throw Error('Missing service review or replay')
   const session = await collectResult(client, review.id, review.latest)
-  return { client, review, agreement, session }
+  return { client, review, agreement, session, page }
 }
 
-describe('landing page support renewal', () => {
-  it('keeps the published deadlines consistent with the Jira replay', () => {
-    const page = readFileSync('site/index.html', 'utf-8')
-    for (const [minutes, met] of [
-      [120, 76],
-      [180, 87],
-      [240, 95],
-    ] as const) {
-      const run = replay(support, terms('First reply', minutes, minutes))
-      expect(run.monthly[0]).toMatchObject({ met, covered: 100, missed: 100 - met })
+describe('public contract examples', () => {
+  it('reproduces the homepage figures from distinct Jira issues', () => {
+    const items = delivery.history?.items ?? []
+    expect(new Set(items.map((item) => item.key)).size).toBe(164)
+    expect(items.filter((item) => item.done)).toHaveLength(128)
+    expect(stats.delivery).toMatchObject({
+      total: 164,
+      quantity: 15,
+      days: 42,
+      reserved: 36,
+      required: 51,
+      best: 39,
+      met: 0,
+      counts: [39, 30, 22, 37],
+      trial: { quantity: 15, days: 56, required: 51, met: 1, periods: 3 },
+      offer: { quantity: 2, days: 56, required: 38, met: 3, counts: [39, 51, 38] },
+    })
+  })
+  it('keeps revisions separate from the delivery replay and saved report', async () => {
+    const { client, page } = await openSandbox()
+    const review = page('delivery').id
+    const { delivery: original } = await client.call('open', { review })
+    if (!original || !delivery.stamp) throw Error('Missing delivery assessment.')
+    const input = {
+      review,
+      inquiry: original.inquiry,
+      stamp: delivery.stamp,
+      revision: original.revision,
     }
-    expect(page).toContain('76 of 100 on time')
-    expect(page).toContain('95 needed')
-    expect(page).toContain('24 Jira requests would have been late')
-    expect(page).toContain('3 hours for Core</strong> and <strong>4 for Integrations')
-    expect(page).toContain('95 of 100 replies on time')
-    expect(counter.limits).toEqual([
-      { service: 'Core', minutes: 180 },
-      { service: 'Integrations', minutes: 240 },
-    ])
-    expect(replay(support, counter).monthly[0]).toMatchObject({ met: 95, covered: 100 })
-    expect(proposal.monthly[0]?.met).toBe(76)
-    expect(replay(sample, draft).monthly[0]).toMatchObject({ met: 88, covered: 90 })
+    const save = {
+      ...input,
+      selection: original.id,
+      settings: { ...settings, audience: 'Executive' as const },
+      operation: crypto.randomUUID(),
+      save: true,
+    }
+    const { report } = await client.call('deliveryReport', save)
+    const edit = { ...input, offer: { quantity: 12, days: 70 }, reason: '', notify: false }
+    const changed = await client.call('recordDelivery', edit)
+    expect(changed.record.revision).toBe(2)
+    await expect(client.call('recordDelivery', edit)).rejects.toThrow(/Reopen/)
+    expect(
+      (await client.call('deliveryReport', { ...save, record: report.id, save: false })).data
+        .selection?.offer,
+    ).toEqual({ quantity: 2, days: 56 })
+    const progress = await client.call('deliveryProgress', { review: page('delivery-monitor').id })
+    expect(progress).toMatchObject({ target: 51, done: 37, status: 'missed' })
   })
-
-  it('tests a longer Core deadline separately from the full counteroffer', () => {
-    const core = replay(support, changeLimit(proposal.terms, 'Core', 180))
-    expect(trial.limits).toEqual(core.terms.limits)
-    expect(core.terms.limits).toEqual([
-      { service: 'Core', minutes: 180 },
-      { service: 'Integrations', minutes: 120 },
-    ])
-    expect(stats.proposed).toMatchObject({ met: 76, covered: 100, rate: '76%' })
-    expect(stats.trial).toMatchObject({ met: 87, covered: 100, rate: '87%' })
-    expect(stats.offer).toMatchObject({ met: 95, covered: 100, rate: '95%' })
+  it('compares 12 months of base rent with the prior year and a separate offer', async () => {
+    expect(stats.lease).toMatchObject({
+      previous: '$249,256.44',
+      annual: '$256,734.12',
+      increase: '$7,477.68',
+      offer: '$21,000',
+      tested: '$252,000',
+      saving: '$4,734.12',
+    })
+    const { client, page } = await openSandbox()
+    const { plan, source } = await client.call('open', { review: page('lease').id })
+    expect(plan?.plan).toEqual(examples().lease.plan)
+    expect(source.passages[0]?.text).toContain(stats.lease.monthly)
+    expect(source.passages[0]?.text).not.toContain(stats.lease.offer)
   })
-
-  it('opens the same proposal and active terms from the workspace', async () => {
+  it('finds the first whole-day deadline to reach 90% for the May cohort', () => {
+    expect(new Set(support.tickets.map((t) => t.key)).size).toBe(81)
+    expect(stats.service).toMatchObject({
+      met: 44,
+      total: 81,
+      rate: 54.3,
+      missed: 37,
+      trial: { met: 58, rate: 71.6 },
+      offer: { met: 73, rate: 90.1 },
+      offerDays: 13,
+    })
+    expect(replay(support, changeLimit(resolution, 'Priority 2', 12 * 1440)).monthly[0]?.met).toBe(
+      71,
+    )
+    expect(changeLimit(offer, 'Priority 2', 72 * 60)).toEqual(trial)
+  })
+  it('opens the same evidence in the review and a separate replay of the proposal', async () => {
     const { client, review, session, agreement } = await openSandbox()
     const data = await client.call('open', { review: review.id })
-    expect(JSON.stringify(data.source.passages)).toContain('2 hours for Core and Integrations')
-    expect(session.results.map((run) => run.monthly[0]?.met)).toEqual([95, 76, 95])
+    expect(data.source.passages[0]?.text).toContain('90% of priority 2 incidents within 24 hours')
+    expect(session.results.map((run) => run.monthly[0]?.met)).toEqual([44, 73])
     expect(session.analysis.snapshot).toEqual(support)
-    expect(session.brief?.impact).toContain('19 more replies late')
-    expect(session.brief?.evidence).toContain('14 were for Core and 10 for Integrations')
+    expect(session.brief?.impact).toContain('29 more on time')
+    expect(session.brief?.evidence).toContain('37 of 81 incidents')
     const live = await client.call('live', { review: agreement.id })
-    expect(live?.result).toEqual(baseline)
-    const missed = live?.result.rows.filter((row) => row.status === 'missed') ?? []
-    expect(
-      missed.map((row) => support.tickets.find((ticket) => ticket.id === row.id)?.key),
-    ).toEqual(['HELP-88', 'HELP-89', 'HELP-90', 'HELP-99', 'HELP-100'])
-    expect(missed.map((row) => ((row.reply?.at ?? 0) - (row.deadline ?? 0)) / 60_000)).toEqual([
-      30, 30, 30, 60, 60,
-    ])
+    expect(live?.result).toEqual(proposal)
+    expect(live?.result.rows.filter((row) => row.status === 'missed')).toHaveLength(37)
   })
-
-  it('saves revised deadlines in history and exports the same results for every audience', async () => {
+  it('saves revised deadlines in history and exports matching results for every audience', async () => {
     const { client, review, session, agreement } = await openSandbox()
-    const scenarios = [
-      ...session.analysis.scenarios.slice(0, 2),
-      changeLimit(counter, 'Integrations', 180),
-    ]
-    const run = await saveRun(client, review.id, support.id, scenarios)
+    const run = await saveRun(client, review.id, support.id, [resolution, trial])
     const revised = await collectResult(client, review.id, run)
     expect(revised.brief).toBeUndefined()
     const actions = actionsFor(client, revised, 'local')
     for (const audience of ['Executive', 'Operations', 'Negotiation'] as const) {
-      const report = await actions.report(
-        revised,
-        { audience, charts: true, detailed: false, evidence: false },
-        crypto.randomUUID(),
-      )
+      const report = await actions.report(revised, { audience, ...settings }, crypto.randomUUID())
       const model = buildModel(await actions.export(revised, report), report)
-      expect(model.sections.find((s) => s.chart)?.chart?.rows.map((r) => r.met)).toEqual([
-        95, 76, 87,
-      ])
+      expect(model.sections.find((s) => s.chart)?.chart?.rows.map((r) => r.met)).toEqual([44, 58])
       expect(
         model.sections.find((s) => s.heading === 'Tested wording for review')?.lines.at(-1),
-      ).toContain('3 hours for Core and Integrations')
-      expect(JSON.stringify(model)).not.toMatch(
-        /fictional|sample|example|northwind|confluence page/i,
-      )
+      ).toContain('72 hours')
+      expect(model.context).toContain('Tzu sandbox')
+      expect(JSON.stringify(model)).not.toMatch(/fictional|sample|northwind|confluence page/i)
       expect(makePdf(model).output().startsWith('%PDF-')).toBe(true)
     }
     const history = await client.call('open', { review: review.id, history: true })
     expect(history.runs).toEqual([run, session.analysis.id])
     expect(history.reports).toHaveLength(3)
-    expect((await client.call('live', { review: agreement.id }))?.result).toEqual(baseline)
+    expect((await client.call('live', { review: agreement.id }))?.result).toEqual(proposal)
     const fresh = await openSandbox()
-    expect(fresh.session.results.at(-1)?.monthly[0]?.met).toBe(95)
+    expect(fresh.session.results.at(-1)?.monthly[0]?.met).toBe(73)
   })
 })

@@ -81,7 +81,10 @@ export function ReportPanel({
   const detail = context.startsWith(prefix) ? context.slice(prefix.length) : context
   const singleMonth = snapshot?.tickets.length && snapshot.from === snapshot.through
   async function verified() {
-    return selected && open ? open(selected) : draft ? draft(settings) : model
+    const report = await (selected && open ? open(selected) : draft ? draft(settings) : model)
+    if (client.sandbox && !report.context.includes('Tzu sandbox'))
+      return { ...report, context: 'Tzu sandbox · ' + report.context }
+    return report
   }
   return (
     <>

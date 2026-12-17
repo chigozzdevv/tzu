@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
 
-test('keeps unknown staffing costs blank in the renewal and only asks for hours on request', async ({
+test('keeps unknown staffing costs blank in the service review and only asks for hours on request', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 820 })
-  await page.goto('/demo.html')
+  await page.goto('/demo.html?scenario=service')
   await page.getByText('Estimate operating cost').click()
   const form = page.getByRole('dialog')
   await expect(form.locator('input:visible')).toHaveCount(0)
@@ -20,13 +20,15 @@ test('keeps unknown staffing costs blank in the renewal and only asks for hours 
   const comparison = page.getByRole('table', { name: 'Contract comparison' })
   await expect(
     comparison.getByRole('row', { name: /Extra coverage/ }).getByRole('cell'),
-  ).toHaveText(['—', /200,000/, '—'])
+  ).toHaveText([/200,000/, '—'])
   await expect(page.getByText(/counteroffer costs/)).toHaveCount(0)
 })
 
-test('opens the renewal in the Tzu workspace and keeps navigation local', async ({ page }) => {
-  await page.goto('/demo.html')
-  await expect(page.getByRole('heading', { name: 'Support renewal' })).toBeVisible()
+test('opens the service review in the Tzu workspace and keeps navigation local', async ({
+  page,
+}) => {
+  await page.goto('/demo.html?scenario=service')
+  await expect(page.getByRole('heading', { name: 'Incident resolution' })).toBeVisible()
   await expect(page.getByRole('tab')).toHaveText([
     'Impact',
     'Evidence',
@@ -34,46 +36,50 @@ test('opens the renewal in the Tzu workspace and keeps navigation local', async 
     'Decision',
     'Report',
   ])
-  await expect(page.getByText('76 of 100', { exact: true })).toBeVisible()
+  await expect(page.getByText('44 of 81', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'View evidence' }).click()
-  await expect(page.getByRole('tabpanel', { name: 'Evidence' })).toContainText('14 were for Core')
+  await expect(page.getByRole('tabpanel', { name: 'Evidence' })).toContainText('37 of 81 incidents')
   await page.getByRole('button', { name: 'More actions' }).click()
   await page.getByRole('button', { name: 'Review history' }).click()
   await expect(page.getByRole('button', { name: 'History', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Tzu home' }).click()
-  await expect(page.getByRole('button', { name: 'Support agreement', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Support renewal', exact: true }).click()
+  await expect(
+    page.getByRole('button', { name: 'Incident resolution · Replay', exact: true }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Incident resolution', exact: true }).click()
   await page.getByRole('button', { name: /^Inbox/ }).click()
   await page.getByRole('button', { name: 'Back', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Support renewal' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Incident resolution' })).toBeVisible()
   await page.getByRole('button', { name: 'New review' }).click()
   await expect(page.getByLabel('Contract or clause')).toBeVisible()
-  await expect(page).toHaveURL(/\/demo\.html$/)
+  await expect(page).toHaveURL(/\/demo\.html\?scenario=service$/)
 })
 
 test('the guide and workspace share edits without changing active service levels', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/#features')
+  await page.goto('/?scenario=service#features')
   await page.evaluate(async () => document.fonts.ready)
   const app = page.frameLocator('iframe[title="Tzu workspace"]')
   const step = (name: string) => page.getByRole('button', { name, exact: true })
   await expect(app.getByRole('tabpanel', { name: 'Impact' })).toBeVisible()
   await app.getByRole('button', { name: 'Edit counteroffer' }).click()
   await expect(step('Test a counteroffer')).toHaveAttribute('aria-pressed', 'true')
-  await app.getByRole('button', { name: 'Decrease Integrations deadline' }).click()
-  await expect(app.getByText(/87% on time/)).toBeVisible()
-  await step('Monitor the current agreement').click()
-  await expect(app.getByRole('heading', { name: 'Support agreement' })).toBeVisible()
-  await expect(app.getByRole('button', { name: 'View 5 late replies' })).toBeVisible()
+  const deadline = app.getByLabel('Priority 2 deadline in hours')
+  await deadline.fill('72')
+  await deadline.press('Tab')
+  await expect(app.getByText(/71.6% on time/)).toBeVisible()
+  await step('Monitor agreed terms').click()
+  await expect(app.getByRole('heading', { name: 'Incident resolution · Replay' })).toBeVisible()
+  await expect(app.getByRole('button', { name: 'View 37 late resolutions' })).toBeVisible()
   await step('Prepare a report').click()
   const report = app.getByRole('tabpanel', { name: 'Report' })
-  await expect(report).toContainText('87%')
+  await expect(report).toContainText('71.6%')
   await expect(report.getByRole('button', { name: 'Export PDF' })).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
   await step('Review the proposal').click()
-  await expect(app.getByRole('tabpanel', { name: 'Impact' })).toContainText('76 of 100')
+  await expect(app.getByRole('tabpanel', { name: 'Impact' })).toContainText('44 of 81')
   expect(await app.locator('html').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
 })
 
@@ -91,7 +97,7 @@ test('the process connects contract terms to findings without a second workspace
     'Monitor active contracts',
   ])
   await expect(section.locator('.process p').last()).toHaveText(
-    'Compare offers, then turn on alerts for the terms you accept.',
+    'Compare offers and track the terms you agree to.',
   )
   await expect(flow.locator('.flow-sources span')).toHaveText([
     'Contract',
@@ -143,56 +149,83 @@ test('the process connects contract terms to findings without a second workspace
   }
 })
 
-test('Rovo shows one answer at a time and opens the corresponding sandbox view', async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  const section = page.getByRole('region', { name: 'Ask Tzu in Rovo' })
-  const reply = section.getByRole('tabpanel')
-  for (const [action, detail, view] of [
-    ['Read contract', '95% of requests', 'Contract'],
-    ['Inspect evidence', '100 requests', 'Evidence'],
-    ['Compare terms', '87 of 100 replies', 'Trial'],
-    ['Find a counteroffer', '4 hours for Integrations', 'Counteroffer'],
-    ['Create private report', 'once you confirm', 'Report'],
-  ] as const) {
-    await page.goto('/#rovo')
-    await section.getByRole('tab', { name: action }).click()
-    await expect(reply).toHaveAccessibleName(action)
-    const tools = {
-      Contract: 'tzu_read',
-      Evidence: 'tzu_context',
-      Trial: 'tzu_simulate',
-      Counteroffer: 'tzu_optimize',
-      Report: 'tzu_report',
-    }
-    await expect(reply.locator('code')).toHaveText(tools[view])
-    await expect(reply).toContainText(detail)
-    if (view === 'Trial' || view === 'Counteroffer') {
-      await expect(reply.locator('dd')).toHaveText(['76%', view === 'Trial' ? '87%' : '95%'])
-    }
-    await reply.getByRole('link').click()
-    await expect(page.getByRole('heading', { name: 'Support renewal' })).toBeVisible()
-    if (view === 'Contract') {
-      await expect(page.getByRole('button', { name: 'Contract', pressed: true })).toBeVisible()
-    } else if (view === 'Trial') {
-      const editor = page.getByRole('tabpanel', { name: 'Counteroffer' })
-      const hours = editor.getByLabel('Integrations deadline in hours')
-      const increase = editor.getByRole('button', { name: 'Increase Integrations deadline' })
-      await expect(editor.getByLabel('Core deadline in hours')).toHaveValue('3')
-      await expect(hours).toHaveValue('2')
-      await expect(editor).toContainText('87% on time')
-      await increase.click()
-      await expect(hours).toHaveValue('3')
-      await expect(editor).toContainText('87% on time')
-      await increase.click()
-      await expect(hours).toHaveValue('4')
-      await expect(editor).toContainText('95% on time')
-    } else {
-      await expect(page.getByRole('tabpanel', { name: view })).toBeVisible()
-    }
-  }
-})
+for (const [scenario, title, details] of [
+  [
+    'delivery',
+    'Bug fix proposal',
+    ['15 additional bugs', '39 · 30 · 22 · 37', '1 of 3', '2 additional fixes', 'Confirm before'],
+  ],
+  [
+    'service',
+    'Incident resolution',
+    ['90%', '37 took longer', '58 of 81', '13 days', 'Confirm before'],
+  ],
+  [
+    'lease',
+    'Cleburne lease',
+    ['$21,394.51', '$7,477.68', '$252,000', '$4,734.12', 'Confirm to generate'],
+  ],
+] as const) {
+  test(
+    'Rovo opens all five ' + scenario + ' examples in the correct sandbox view',
+    async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      const section = page.getByRole('region', { name: 'Ask Tzu in Rovo' })
+      const reply = section.getByRole('tabpanel')
+      const tools = [
+        ['Read contract', 'tzu_read', 'Contract'],
+        ['Inspect evidence', 'tzu_context', 'Evidence'],
+        ['Compare terms', 'tzu_simulate', 'Trial'],
+        ['Find a counteroffer', 'tzu_optimize', 'Counteroffer'],
+        ['Create private report', 'tzu_report', 'Report'],
+      ] as const
+      for (const [index, [action, tool, view]] of tools.entries()) {
+        await page.goto('/?scenario=' + scenario + '#rovo')
+        await section.getByRole('tab', { name: action }).click()
+        await expect(reply).toHaveAccessibleName(action)
+        await expect(reply.locator('code')).toHaveText(tool)
+        await expect(reply).toContainText(details[index] as string)
+        const comparison = view === 'Trial' || view === 'Counteroffer'
+        if (comparison && scenario === 'service') {
+          await expect(reply.locator('dd')).toHaveText([
+            '54.3%',
+            view === 'Trial' ? '71.6%' : '90.1%',
+          ])
+        }
+        await expect(reply.getByRole('link')).toHaveAttribute(
+          'href',
+          '/demo.html?scenario=' + scenario + '&view=' + view,
+        )
+        await reply.getByRole('link').click()
+        await expect(page.getByRole('heading', { name: title })).toBeVisible()
+        if (view === 'Contract') {
+          await expect(page.getByRole('button', { name: 'Contract', pressed: true })).toBeVisible()
+        } else if (comparison) {
+          const editor = page.getByRole('tabpanel', { name: 'Counteroffer' })
+          await expect(editor).toBeVisible()
+          if (scenario === 'service') {
+            const hours = editor.getByLabel('Priority 2 deadline in hours')
+            await expect(hours).toHaveValue(view === 'Trial' ? '72' : '312')
+            await expect(editor).toContainText(view === 'Trial' ? '71.6% on time' : '90.1% on time')
+            if (view === 'Trial') {
+              await hours.fill('312')
+              await hours.press('Tab')
+              await expect(editor).toContainText('90.1% on time')
+            }
+          } else if (scenario === 'delivery') {
+            await expect(editor.getByLabel('Quantity')).toHaveValue(view === 'Trial' ? '15' : '2')
+            await expect(editor.getByLabel('Calendar days')).toHaveValue('56')
+            await expect(editor).toContainText(view === 'Trial' ? '1 of 3' : '3 of 3')
+          } else {
+            await expect(editor).toContainText('$4,734.12')
+          }
+        } else {
+          await expect(page.getByRole('tabpanel', { name: view })).toBeVisible()
+        }
+      }
+    },
+  )
+}
 
 test('Rovo tools keep the conversation in place at phone and desktop widths', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -280,7 +313,7 @@ test('FAQ navigation keeps setup and sandbox links distinct on desktop and mobil
     await expect(faq.getByRole('heading', { level: 2 })).toBeInViewport()
     await expect(faq.locator('a[href*=demo]')).toHaveCount(0)
     await page.getByRole('contentinfo').getByRole('link', { name: 'Sandbox' }).click()
-    await expect(page.getByRole('heading', { name: 'Support renewal' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Bug fix proposal' })).toBeVisible()
   }
 })
 
@@ -304,7 +337,7 @@ test('the closing action goes to installation and the hero keeps its sandbox', a
 
 test('the footer opens the tour and ticket search stays in the review', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/')
+  await page.goto('/?scenario=service')
   await page.getByRole('contentinfo').getByRole('link', { name: 'Product tour' }).click()
   await page.getByRole('button', { name: 'Test a counteroffer' }).click()
   const app = page.frameLocator('iframe[title="Tzu workspace"]')
@@ -312,14 +345,14 @@ test('the footer opens the tour and ticket search stays in the review', async ({
   await expect(page.getByRole('button', { name: 'Test a counteroffer' })).toBeInViewport()
   await app.getByRole('tab', { name: 'Evidence' }).click()
   const evidence = app.getByRole('tabpanel', { name: 'Evidence' })
-  await expect(evidence).toContainText('76 of 100 on time')
-  await expect(evidence.getByRole('heading', { name: /HELP-77/ })).toBeVisible()
+  await expect(evidence).toContainText('44 of 81 on time')
+  await expect(evidence.getByRole('heading', { name: /INC0025469/ })).toBeVisible()
   await evidence.getByLabel('Request outcome').selectOption('all')
-  await evidence.getByLabel('Find ticket').fill('HELP-100')
-  await expect(evidence.getByRole('heading', { name: /HELP-100/ })).toBeVisible()
+  await evidence.getByLabel('Find ticket').fill('INC0024983')
+  await expect(evidence.getByRole('heading', { name: /INC0024983/ })).toBeVisible()
   await expect(evidence.getByRole('button', { name: 'Open in Jira' })).toHaveCount(0)
   await page.setViewportSize({ width: 320, height: 800 })
-  await expect(evidence.getByRole('heading', { name: /HELP-100/ })).toBeVisible()
+  await expect(evidence.getByRole('heading', { name: /INC0024983/ })).toBeVisible()
 })
 
 test('scrolling leaves the tour on the selected step and the keyboard changes it', async ({
@@ -344,7 +377,7 @@ test('scrolling leaves the tour on the selected step and the keyboard changes it
   await expect(app.getByRole('tabpanel', { name: 'Counteroffer' })).toBeVisible()
   await page.evaluate((y) => window.scrollTo(0, y), origin)
   await step.press('End')
-  await expect(app.getByRole('heading', { name: 'Support agreement' })).toBeVisible()
+  await expect(app.getByRole('heading', { name: 'Bug fix proposal · Replay' })).toBeVisible()
   await step.press('Home')
   await expect(app.getByRole('tabpanel', { name: 'Impact' })).toBeVisible()
   await app.getByRole('tab', { name: 'Report' }).click()
@@ -371,7 +404,7 @@ test('the tour fits the result and PDF action without an inner scrollbar at ever
     [320, 640],
   ] as const) {
     await page.setViewportSize({ width, height })
-    await page.goto('/#features')
+    await page.goto('/?scenario=service#features')
     await page.evaluate(() => document.fonts.ready)
     const edit = app.getByRole('button', { name: 'Edit counteroffer' })
     await expect(edit).toBeVisible()
@@ -511,5 +544,112 @@ test('the setup guide shows each real review screen, opens full images and links
     await expect(page.getByRole('heading', { name: 'Privacy policy' })).toBeVisible()
     await expect(page.locator('#website')).toContainText('Firebase Hosting')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+})
+
+test('the Jira proposal and the matching tour, sandbox and Rovo choices stay in sync', async ({
+  page,
+}) => {
+  const tour = page.locator('#features')
+  const rovo = page.locator('#rovo')
+  const frame = page.frameLocator('iframe[title="Tzu workspace"]')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 850 })
+    await page.goto('/#features')
+    const card = page.getByRole('figure', { name: 'Project delivery review' })
+    for (const claim of [
+      '15 additional bugs',
+      '51 fixes required',
+      'Best result · 39',
+      '2 additional fixes in 8 weeks',
+      '3 of 3 periods',
+    ])
+      await expect(card).toContainText(claim)
+    await expect(frame.getByRole('heading', { name: 'Bug fix proposal' })).toBeVisible()
+    for (const [label, id, title, value] of [
+      ['Financial agreement', 'lease', 'Cleburne lease', '7,477.68'],
+      ['Service agreement', 'service', 'Incident resolution', '44 of 81'],
+      ['Project delivery', 'delivery', 'Bug fix proposal', '51 bugs'],
+    ] as const) {
+      await tour.getByRole('button', { name: label }).click()
+      await expect(frame.getByRole('heading', { name: title, exact: true })).toBeVisible()
+      await expect(frame.getByRole('tab', { name: 'Impact', selected: true })).toBeVisible()
+      await expect(frame.getByRole('tabpanel', { name: 'Impact' })).toContainText(value)
+      await expect(rovo.getByRole('button', { name: label, pressed: true })).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Try the sandbox' })).toHaveAttribute(
+        'href',
+        id === 'delivery' ? '/demo.html' : '/demo.html?scenario=' + id,
+      )
+      await tour.getByRole('button', { name: 'Monitor agreed terms' }).click()
+      await expect(frame.getByRole('heading', { name: title + ' · Replay' })).toBeVisible()
+      if (id === 'lease') await expect(frame.locator('body')).toContainText('1 Jan 2027')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      )
+    }
+    await rovo.getByRole('button', { name: 'Financial agreement' }).click()
+    await expect(
+      tour.getByRole('button', { name: 'Financial agreement', pressed: true }),
+    ).toBeVisible()
+    await expect(frame.getByRole('heading', { name: 'Cleburne lease', exact: true })).toBeVisible()
+  }
+})
+
+test('standalone scenario switching supports all five tabs and clearly labelled PDF exports', async ({
+  page,
+}) => {
+  const { readFile } = await import('node:fs/promises')
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/demo.html')
+  for (const [label, title, value] of [
+    ['Project delivery', 'Bug fix proposal', '51'],
+    ['Financial agreement', 'Cleburne lease', '256,734.12'],
+    ['Service agreement', 'Incident resolution', '44'],
+  ] as const) {
+    await page.getByRole('button', { name: label }).click()
+    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
+    const tabs = ['Impact', 'Evidence', 'Counteroffer', 'Decision', 'Report']
+    await expect(page.getByRole('tab')).toHaveText(tabs)
+    for (const name of tabs) {
+      await page.getByRole('tab', { name }).click()
+      await expect(page.getByRole('tabpanel', { name })).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      )
+    }
+    const downloaded = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Export PDF' }).click()
+    const pdf = await downloaded
+    expect(pdf.suggestedFilename()).toBe('tzu-report.pdf')
+    const task = getDocument({
+      data: new Uint8Array(await readFile(await pdf.path())),
+      useSystemFonts: true,
+    })
+    try {
+      const doc = await task.promise
+      const text = []
+      for (let n = 1; n <= doc.numPages; n++) {
+        const content = await (await doc.getPage(n)).getTextContent()
+        text.push(...content.items.map((part) => ('str' in part ? part.str : '')))
+      }
+      const report = text.join(' ')
+      expect(report).toContain('Tzu sandbox')
+      expect(report).toContain(value)
+      expect(report).not.toMatch(/Northwind|fictional|Harbor/i)
+    } finally {
+      await task.destroy()
+    }
+  }
+  await page.reload()
+  await expect(
+    page.getByRole('heading', { name: 'Incident resolution', exact: true }),
+  ).toBeVisible()
+  await page.goto('/setup/#sources')
+  const sources = page.locator('#sources[open]')
+  await expect(sources).toBeVisible()
+  for (const name of ['public Jira Data Center tracker', 'CC BY 4.0', 'Cleburne lease']) {
+    await expect(sources.getByRole('link', { name })).toHaveAttribute('href', /^https:/)
   }
 })

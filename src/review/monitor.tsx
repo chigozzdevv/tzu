@@ -238,7 +238,10 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
     client.navigate(dest)
   }
   function nextDue(first: string, months: number) {
-    const current = todayAt(Date.now(), watch.zone)
+    const current = todayAt(
+      client.sandbox && watch.checked ? watch.checked : Date.now(),
+      watch.zone,
+    )
     const start = todayAt(Date.parse(first + 'T12:00Z'), 'UTC')
     for (let i = 0; i < months; i++) {
       const date = start.add({ months: i }).toString()

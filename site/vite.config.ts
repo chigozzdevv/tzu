@@ -6,7 +6,10 @@ const alias = {
   '@/site': fileURLToPath(new URL('./src', import.meta.url)),
   '@': fileURLToPath(new URL('../src', import.meta.url)),
 }
-const statsPath = fileURLToPath(new URL('./src/renewal-stats.ts', import.meta.url))
+const statsPath = fileURLToPath(new URL('./src/stats.ts', import.meta.url))
+
+const readStats = () =>
+  runnerImport<typeof import('@/site/stats')>(statsPath, { resolve: { alias } })
 
 export default defineConfig({
   server: {
@@ -19,16 +22,36 @@ export default defineConfig({
   plugins: [
     react(),
     {
-      name: 'precompute-renewal',
+      name: 'precompute-scenarios',
       apply: 'build',
       async load(id) {
         if (id !== statsPath) return
-        const { module, dependencies } = await runnerImport<typeof import('@/site/renewal-stats')>(
-          id,
-          { resolve: { alias } },
-        )
+        const { module, dependencies } = await readStats()
         for (const file of dependencies) this.addWatchFile(file)
         return `export const stats = ${JSON.stringify(module.stats)}`
+      },
+    },
+    {
+      name: 'delivery-headline',
+      async transformIndexHtml(html) {
+        if (!html.includes('{{required}}')) return
+        const { delivery: d } = (await readStats()).module.stats
+        const values: Record<string, number> = {
+          quantity: d.quantity,
+          weeks: d.weeks,
+          required: d.required,
+          best: d.best,
+          reserved: d.reserved,
+          periods: d.periods,
+          offer: d.offer.quantity,
+          offerWeeks: d.offer.weeks,
+          met: d.offer.met,
+          tested: d.offer.periods,
+        }
+        return html.replace(/{{(\w+)}}/g, (_, key: string) => {
+          if (values[key] === undefined) throw Error('Unknown homepage figure ' + key)
+          return String(values[key])
+        })
       },
     },
     {
@@ -42,9 +65,7 @@ export default defineConfig({
               id,
             )
           )
-            this.error(
-              'The fictional public demo cannot include protected application code: ' + path,
-            )
+            this.error('The public sandbox cannot include protected application code: ' + path)
         }
       },
     },

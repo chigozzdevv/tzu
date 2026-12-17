@@ -73,7 +73,7 @@ npm ci
 npm run dev
 ```
 
-Open the [empty dashboard](http://localhost:3001/) or the [populated workspace](http://localhost:3001/sample). Both keep local work in browser memory until reload. Real Jira and Confluence calls require the embedded Forge app. Run `npm run dev:site` from the same root for the [public preview](http://localhost:5173/) and [sandbox](http://localhost:5173/demo.html). The feature tour and sandbox run the same workspace as the Forge app, with in-memory data and no Atlassian bridge. Their support renewal uses a separate set of 100 requests, with 76, 87 and 95 replies on time at two, three and four hours respectively.
+Open the [empty dashboard](http://localhost:3001/) or the [populated workspace](http://localhost:3001/sample). Both keep local work in browser memory until reload. Real Jira and Confluence calls require the embedded Forge app. Run `npm run dev:site` from the same root for the [public preview](http://localhost:5173/) and [sandbox](http://localhost:5173/demo.html). The feature tour and sandbox run the same workspace as the Forge app, with in-memory data and no Atlassian bridge. The [sandbox sources](https://tzu.web.app/setup/#sources) cover public Jira Data Center bugs, priority 2 incidents from the [UCI event log](https://doi.org/10.24432/C57S4H) by Amaral, Fantinato and Peres ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), reduced to identifiers and opening and resolution times), and the final two years of the Cleburne lease. Proposals, counteroffers and Rovo replies are illustrative. Monitoring replays use separate local reviews.
 
 ## Check the fictional sample
 

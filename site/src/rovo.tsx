@@ -2,10 +2,13 @@ import { rovoIcon } from '@atlaskit/logo/raw-icons'
 import { ArrowUpRight } from 'lucide-react'
 import { type KeyboardEvent, useState } from 'react'
 import tzuIcon from '@/brand/tzu-icon.svg?no-inline'
-import { replies } from '@/site/rovo-replies'
+import { Picker } from '@/site/picker'
+import { answers } from '@/site/rovo-replies'
+import { type PickerProps, sandboxUrl } from '@/site/tour'
 import '@/site/rovo.css'
 
-export function Rovo() {
+export function Rovo({ scenario, onSelect }: PickerProps) {
+  const replies = answers(scenario)
   const [active, select] = useState('Counteroffer')
 
   function navigate(event: KeyboardEvent, index: number) {
@@ -32,7 +35,8 @@ export function Rovo() {
             TM
           </sup>
         </h2>
-        <p className="rovo-lead">Explore example conversations about the same renewal.</p>
+        <p className="rovo-lead">Explore example conversations.</p>
+        <Picker scenario={scenario} onSelect={onSelect} />
         <div
           className="rovo-actions"
           role="tablist"
@@ -77,7 +81,7 @@ export function Rovo() {
                 Tzu <code>{tool}</code>
               </div>
               {answer}
-              <a href={'/demo.html?view=' + view}>
+              <a href={sandboxUrl(scenario, view)}>
                 {link}
                 <ArrowUpRight size={16} aria-hidden />
               </a>

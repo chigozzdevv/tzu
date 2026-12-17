@@ -149,3 +149,44 @@
     margin-block: 14px;
   }
 }
+.tour-guide .case-picker {
+  background: #392f37;
+  color: #efebee;
+  border-color: #655762;
+  margin-bottom: 24px;
+}
+.tour-guide .case-picker button:hover {
+  background: #50434d;
+}
+.tour-guide .case-picker button[aria-pressed="true"] {
+  color: #59224a;
+  background: white;
+}
+.tour-guide .benchmark-source {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 6px;
+  color: #e9d3e3;
+  font-size: 14px;
+  font-weight: 550;
+}
+.tour-guide .benchmark-source:hover {
+  color: white;
+}
+@media (min-width: 1024px) {
+  #top > #features {
+    padding-block: clamp(84px, 6.1vw, 108px);
+  }
+  .tour-guide {
+    padding-top: 14px;
+  }
+}
+@media (max-width: 1023px) {
+  .tour-guide .case-picker {
+    margin-bottom: 20px;
+  }
+  .tour-layout {
+    gap: 10px;
+  }
+}

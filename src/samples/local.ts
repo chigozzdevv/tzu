@@ -1,11 +1,13 @@
 import { textPassages } from '@/clauses/parse'
+import { dateOf } from '@/engine/delivery'
 import { replay } from '@/engine/replay'
 import type { Snapshot, Terms } from '@/engine/types'
 import { evaluate, scheduleProblem } from '@/monitor/rules'
 import { performanceReport } from '@/reports/monthly'
 import { counter, current, draft, retained, sample } from '@/samples/renewal'
 import { example } from '@/samples/session'
-import type { Brief } from '@/shared/insights'
+import { deliveryExample, type Showcase } from '@/samples/showcase'
+import type { DeliveryProgress } from '@/shared/investigation'
 import type { Input, Method, Output } from '@/shared/invoke'
 import {
   defaultPolicy,
@@ -16,11 +18,9 @@ import {
 } from '@/shared/portfolio'
 import type { Decision, Report, ReviewData, Source } from '@/shared/review'
 import type { Client } from '@/ui/client'
-import { wording } from '@/ui/format'
 import type { Session } from '@/ui/types'
 
 const uuid = () => crypto.randomUUID()
-type Renewal = { snapshot: Snapshot; proposal: Terms; active: Terms; brief: Brief }
 
 const defaults = [
   [
@@ -48,7 +48,14 @@ const defaults = [
     passages: textPassages(text, title),
   }),
 )
-type Local = { entry: Entry; detail: ReviewData; runs: Map<string, Session>; live?: LiveResult }
+type Local = {
+  entry: Entry
+  detail: ReviewData
+  runs: Map<string, Session>
+  live?: LiveResult
+  delivery?: ReturnType<typeof deliveryExample>
+  progress?: DeliveryProgress
+}
 type Param<K extends Method> = Input<K>
 function staffing(terms: Terms, hours: number): Terms {
   return { ...terms, staffing: { base: 12000, hourly: 30, hours, currency: 'USD' } }
@@ -57,17 +64,10 @@ function dateAfter(days: number) {
   return new Date(Date.now() + days * 86400000).toISOString().slice(0, 10)
 }
 
-export function localClient(move: (path: string) => void, seed: boolean | Renewal): Client {
-  const renewal = typeof seed === 'object' ? seed : undefined
-  const snapshot = renewal?.snapshot ?? sample
-  const activeTerms = renewal?.active ?? retained
-  const pages = defaults.map((page) => {
-    if (!renewal || page.id === '1043') return page
-    const proposed = page.id === '1041'
-    const title = proposed ? 'Support renewal' : 'Support agreement'
-    const text = wording(proposed ? renewal.proposal : activeTerms, snapshot)
-    return { ...page, title, digest: 'sandbox', passages: textPassages(text, title) }
-  })
+export function localClient(move: (path: string) => void, seed: boolean | Showcase): Client {
+  const showcase = typeof seed === 'object' ? seed : undefined
+  const snapshot = showcase?.service.snapshot ?? sample
+  const pages = showcase ? Object.values(showcase).map((s) => s.source) : defaults
   function sourceFor(id: string) {
     const source = pages.find((p) => p.id === id)
     if (!source) throw Error('No matching page.')
@@ -87,13 +87,14 @@ export function localClient(move: (path: string) => void, seed: boolean | Renewa
   }
   function save(row: Local, scenarios: Terms[], evidence: Snapshot = snapshot) {
     const result = example(scenarios, evidence)
-    if (renewal) {
-      if (row.entry.page === '1041' && !row.runs.size) result.brief = renewal.brief
+    if (showcase) {
+      if (row.entry.page === showcase.service.source.id && !row.runs.size)
+        result.brief = showcase.service.brief
       const { settings } = result.analysis
       settings.scope.customer = row.entry.title
+      settings.scope.project = 'UCI'
       settings.passage = row.detail.source.passages[0]?.id ?? 'Contract'
-      settings.assumption =
-        'Each scenario uses the same Jira requests and first public support replies.'
+      settings.assumption = showcase.service.assumption
     }
     const id = uuid()
     result.analysis = {
@@ -143,15 +144,27 @@ export function localClient(move: (path: string) => void, seed: boolean | Renewa
       runs: new Map(),
     }
     reviews.set(id, row)
-    if (preset && source.id !== '1043') {
-      const terms = source.id === '1041' ? (renewal?.proposal ?? draft) : activeTerms
-      const proposal = { ...terms, label: 'Proposal' }
-      save(
-        row,
-        renewal
-          ? [renewal.active, proposal, counter]
-          : [staffing(current, 0), staffing(proposal, 40), staffing(counter, 0)],
-      )
+    if (preset && showcase) {
+      const { delivery, lease, service } = showcase
+      if (source.id === delivery.source.id) {
+        row.delivery = deliveryExample(delivery)
+        row.detail.delivery = row.delivery.initial
+      } else if (source.id === lease.source.id) {
+        row.entry.plan = true
+        row.detail.plan = {
+          id: uuid(),
+          revision: 1,
+          created,
+          plan: lease.plan,
+          reason: '',
+          notify: false,
+        }
+      } else if (source.id === service.source.id) {
+        save(row, [service.proposal, service.offer])
+      }
+    } else if (preset && source.id !== '1043') {
+      const proposal = { ...(source.id === '1041' ? draft : retained), label: 'Proposal' }
+      save(row, [staffing(current, 0), staffing(proposal, 40), staffing(counter, 0)])
     }
     return row
   }
@@ -171,7 +184,59 @@ export function localClient(move: (path: string) => void, seed: boolean | Renewa
     }))
     return watch
   }
-  if (seed) {
+  if (showcase) {
+    // Monitoring replays have their own reviews so negotiations never change their terms.
+    for (const page of pages) {
+      const monitor = create(page, true)
+      const { entry, detail, delivery } = monitor
+      entry.page = page.id + '-monitor'
+      entry.title = page.title + ' · Replay'
+      detail.source = { ...page, title: entry.title }
+      const policy = defaultPolicy(true)
+      let watch: Watch
+      if (delivery) {
+        const { progress, start, initial } = delivery
+        monitor.progress = progress
+        watch = {
+          id: initial.id,
+          zone: 'UTC',
+          started: start,
+          until: progress.through,
+          checked: progress.checked,
+          delivery: { inquiry: initial.inquiry, through: progress.through },
+          policy,
+        }
+      } else if (detail.plan) {
+        const plan = { ...detail.plan, choice: 'approve' as const }
+        const started = Date.parse(plan.plan.proposal.due)
+        detail.plan = plan
+        watch = {
+          id: plan.id,
+          plan,
+          zone: 'UTC',
+          started,
+          until: '2027-08-31',
+          checked: showcase.lease.checked,
+          policy,
+        }
+      } else {
+        const terms = showcase.service.proposal
+        monitor.live = { snapshot, result: replay(snapshot, terms) }
+        watch = {
+          id: uuid(),
+          terms,
+          run: entry.latest,
+          zone: snapshot.zone,
+          started: Date.parse(snapshot.from + '-01'),
+          until: dateOf(snapshot.cutoff),
+          checked: snapshot.cutoff,
+          policy,
+        }
+      }
+      detail.watch = entry.watch = watch
+    }
+    for (const page of pages) create(page, true)
+  } else if (seed) {
     const active = create(sourceFor('1042'), true)
     const now = Date.now()
     const watch = {
@@ -179,24 +244,22 @@ export function localClient(move: (path: string) => void, seed: boolean | Renewa
       zone: snapshot.zone,
       id: uuid(),
       run: active.entry.latest,
-      terms: renewal
-        ? activeTerms
-        : {
-            ...activeTerms,
-            staffing: {
-              base: 12000,
-              hourly: 30,
-              hours: 40,
-              currency: 'USD',
-              pool: 'Support',
-              capacity: 60,
-            },
-          },
+      terms: {
+        ...retained,
+        staffing: {
+          base: 12000,
+          hourly: 30,
+          hours: 40,
+          currency: 'USD',
+          pool: 'Support',
+          capacity: 60,
+        },
+      },
       policy: { ...defaultPolicy(true), renewal: dateAfter(160) },
       until: dateAfter(365),
       checked: now,
     }
-    active.live = { snapshot, result: replay(snapshot, activeTerms) }
+    active.live = { snapshot, result: replay(snapshot, retained) }
     enroll(active, watch)
     active.entry.notices = evaluate(watch, now, active.live).map((note) => ({
       ...note,
@@ -330,6 +393,45 @@ export function localClient(move: (path: string) => void, seed: boolean | Renewa
           ),
         }
       }
+      case 'investigate':
+      case 'savedDelivery':
+      case 'recordDelivery':
+      case 'confirmDelivery':
+      case 'deliveryProgress':
+      case 'deliveryReport': {
+        const demo = row.delivery
+        if (!demo) throw Error('Open the project example.')
+        if (method === 'investigate') return demo.data
+        if (method === 'savedDelivery') return demo.load((p as Param<'savedDelivery'>).id)
+        if (method === 'deliveryProgress') return row.progress
+        if (method === 'confirmDelivery') {
+          const { id, enrollment } = p as Param<'confirmDelivery'>
+          row.progress = demo.activate(id)
+          return enroll(row, {
+            ...enrollment,
+            id,
+            zone: 'UTC',
+            started: Date.now(),
+            delivery: { inquiry: demo.initial.inquiry, through: row.progress.through },
+          })
+        }
+        if (method === 'deliveryReport') {
+          const input = p as Param<'deliveryReport'>
+          const saved = demo.report(input)
+          row.detail.deliveryReports ??= []
+          const reports = row.detail.deliveryReports
+          if (input.save && !reports.some((r) => r.id === saved.report.id))
+            reports.unshift(saved.report)
+          return saved
+        }
+        const input = p as Param<'recordDelivery'>
+        if (input.revision !== row.detail.delivery?.revision || input.stamp !== demo.data.stamp)
+          throw Error('Reopen the assessment.')
+        const file = demo.record(input)
+        row.detail.delivery = file.record
+        row.entry.decision = file.record.choice
+        return file
+      }
       case 'result':
         return run(row, id)
       case 'save': {
@@ -354,16 +456,22 @@ export function localClient(move: (path: string) => void, seed: boolean | Renewa
           notify,
         }
         state.decisions.push(decision)
-        if (status === 'active' && enrollment)
+        if (status === 'active' && enrollment) {
+          const terms = state.analysis.scenarios[selected]
+          if (showcase && terms)
+            row.live = {
+              snapshot: state.analysis.snapshot,
+              result: replay(state.analysis.snapshot, terms),
+            }
           enroll(row, {
             id: decision.id,
             started: decision.created,
             run: id,
             zone: state.analysis.snapshot.zone,
-            terms: state.analysis.scenarios[selected],
+            terms,
             ...enrollment,
           })
-        else if (status !== 'active') row.entry.decision = status
+        } else if (status !== 'active') row.entry.decision = status
         return decision
       }
       case 'report': {
@@ -463,8 +571,12 @@ export function localClient(move: (path: string) => void, seed: boolean | Renewa
   }
   return {
     local: true,
+    sandbox: !!showcase,
     origin: window.location.origin,
-    open: () => {},
+    open: (path) => {
+      if (showcase && /^\/browse\/JRASERVER-\d+$/.test(path))
+        window.open('https://jira.atlassian.com' + path, '_blank', 'noopener,noreferrer')
+    },
     navigate: move,
     async call<K extends Method>(name: K, payload: Input<K>): Promise<Output<K>> {
       return structuredClone(respond(name, payload)) as Output<K>

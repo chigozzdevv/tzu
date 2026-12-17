@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tzu | Test contract terms before you sign</title>
 <link rel="canonical" href="https://tzu.web.app/">
-<meta name="description" content="Compare response times in a Confluence agreement against past Jira Service Management requests. See who loses coverage and test a counteroffer.">
+<meta name="description" content="Test delivery deadlines, service levels and payment terms against Jira history and contract schedules. Compare counteroffers and monitor agreed terms.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Tzu">
-<meta property="og:description" content="Check a proposed deadline against past Jira requests. See which ones would have missed it, test a counteroffer and track what you agree to.">
+<meta property="og:description" content="Check whether your team can deliver, compare costs and negotiate better terms before signing. Track commitments in Atlassian with Tzu.">
 <meta property="og:image" content="https://tzu.web.app/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#ffffff">
@@ -59,21 +59,21 @@
  <div class="wrap"><div class="hero-text grid hero__grid">
   <div class="hero__text span-7">
    <h1 id="hero-h"><span>Agentic contract</span> <span>sandbox &amp; monitoring</span> <span>for enterprise teams.</span></h1>
-   <p class="hero__lead">Simulate the operational impact of every contract before you sign, then monitor it once it's active.</p>
+   <p class="hero__lead">See what your team can deliver, what it will cost and what to negotiate before signing. Track commitments once they’re active.</p>
    <div class="btn-row"><a class="btn btn--primary" href="/setup/" data-install aria-label="Install Tzu for Atlassian"><img src="/atlassian.svg" alt="" width="24" height="24">Install Tzu<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="/demo.html">Try the sandbox</a></div>
   </div>
-  <figure class="pledge span-5 start-8" aria-label="Support contract review">
+  <figure class="pledge span-5 start-8" aria-label="Project delivery review">
    <div class="pledge__sheet">
-    <p class="pledge__title">Example support contract</p>
-    <p class="pledge__state">Draft for review</p>
+    <p class="pledge__title">Software delivery proposal</p>
+    <p class="pledge__state">Example terms · Public Jira history</p>
     <span class="pledge__line" aria-hidden="true"></span><span class="pledge__line" aria-hidden="true"></span>
-    <p class="pledge__clause">We will reply to at least 95% of support requests within <mark>2 hours</mark>.</p>
+    <p class="pledge__clause">We will fix {{quantity}} additional bugs within <mark>{{weeks}} weeks</mark>.</p>
    </div>
    <figcaption class="pledge__note">
     <img class="pledge__logo" src="/brand/tzu.svg" alt="Tzu" width="40" height="20">
-    <strong class="pledge__verdict">76 of 100 on time <span class="pledge__target">95 needed</span></strong>
-    <span class="pledge__why">Under the two-hour rule, 24 Jira requests would have been late.</span>
-    <span class="pledge__fix"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="var(--accent)"/><path d="m5.8 10.4 2.9 2.9 5.5-6" fill="none" stroke="var(--accent-ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Offer <strong>3 hours for Core</strong> and <strong>4 for Integrations</strong>. That puts 95 of 100 replies on time.</span></span>
+    <strong class="pledge__verdict">{{required}} fixes required <span class="pledge__target">Best result · {{best}}</span></strong>
+    <span class="pledge__why">The team has {{reserved}} bugs in progress. It never reached {{required}} fixes in the last {{periods}} six-week periods.</span>
+    <span class="pledge__fix"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="var(--accent)"/><path d="m5.8 10.4 2.9 2.9 5.5-6" fill="none" stroke="var(--accent-ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Try <strong>{{offer}} additional fixes in {{offerWeeks}} weeks</strong>. The team met that pace in {{met}} of {{tested}} periods.</span></span>
    </figcaption>
   </figure>
  </div></div>
@@ -92,11 +92,11 @@
    </li>
    <li>
     <h3>Test the terms</h3>
-    <p>Tzu checks the proposed terms against past Jira requests.</p>
+    <p>Check deadlines against Jira history or compare payment schedules.</p>
    </li>
    <li>
     <h3>Monitor active contracts</h3>
-    <p>Compare offers, then turn on alerts for the terms you accept.</p>
+    <p>Compare offers and track the terms you agree to.</p>
    </li>
   </ol>
  </div>
@@ -112,27 +112,27 @@
   <div class="span-6 start-7 faq-list">
    <details name="faq">
     <summary><h3>What does setup require?</h3></summary>
-    <p id="install">A site admin installs Tzu in Confluence and connects Jira for service reviews. <a class="link" href="/setup/">Read the setup guide</a>.</p>
+    <p id="install">A site admin installs Tzu in Confluence and connects Jira for delivery and service reviews. <a class="link" href="/setup/">Read the setup guide</a>.</p>
    </details>
    <details name="faq">
     <summary><h3>How do I add a contract?</h3></summary>
     <p>Paste the terms, import a published Confluence page or upload a searchable PDF, DOCX or TXT file.</p>
    </details>
    <details name="faq">
-    <summary><h3>Which Jira replies count?</h3></summary>
-    <p>The first public reply from a verified support agent. Tzu skips internal notes, bots and customer comments.</p>
+    <summary><h3>How does Tzu check deadlines?</h3></summary>
+    <p>For delivery, Tzu compares similar work in Jira and accounts for existing commitments. For service targets, it checks the first public reply from support or the recorded resolution time.</p>
    </details>
    <details name="faq">
     <summary><h3>Who can see my review?</h3></summary>
-    <p>Only you and the people you invite. Existing Jira and Confluence permissions still apply.</p>
+    <p>Only you and the people you invite. Jira and Confluence permissions still apply. The public sandbox runs in your browser with <a class="link" href="/setup/#sources">public examples</a>. It has no access to your site.</p>
    </details>
    <details name="faq">
-    <summary><h3>Will a test change my contract?</h3></summary>
-    <p>No. Tzu leaves the original wording, Jira requests, workflows and service timers unchanged.</p>
+    <summary><h3>What costs can I compare?</h3></summary>
+    <p>Compare rent, service charges and delivery costs. With sufficient staffing and cost data, Tzu can estimate the cost of extra coverage.</p>
    </details>
    <details name="faq">
     <summary><h3>How do I get alerts?</h3></summary>
-    <p>Turn on alerts for active terms. Tzu checks hourly and flags missed deadlines and upcoming renewals in your Tzu inbox.</p>
+    <p>Turn on alerts for active terms. Tzu checks hourly and flags delivery risks, missed deadlines and upcoming renewals in your Tzu inbox.</p>
    </details>
   </div>
  </div></div>
@@ -141,7 +141,7 @@
 <footer class="footer closing" id="contact" aria-labelledby="close-h">
  <div class="closing__cta close--type">
   <h2 id="close-h">What can your team promise?</h2>
-  <p class="t-lead">Test your next contract against your team’s Jira history.</p>
+  <p class="t-lead">Check your next delivery deadline, service target or payment schedule.</p>
   <a class="btn btn--primary" href="/setup/" data-install>Install Tzu<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
  </div>
  <div class="closing__links"><div class="wrap grid">

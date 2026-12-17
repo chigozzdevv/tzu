@@ -13,6 +13,7 @@ export type Client = {
   replace?: (path: string) => void
   open: (path: string) => void
   local?: boolean
+  sandbox?: boolean
   origin: string
 }
 export function reviewPath(review: string, run?: string, report?: string) {
