@@ -91,13 +91,10 @@ describe('public contract examples', () => {
     expect(source.passages[0]?.text).toContain(stats.lease.monthly)
     expect(source.passages[0]?.text).not.toContain(stats.lease.offer)
   })
-  it('counts weekend deadlines among the missed tickets, regardless of when they closed', () => {
-    expect(stats.service).toMatchObject({
-      total: 81,
-      allowedLate: 8,
-      missed: 37,
-      weekendMisses: 13,
-    })
+  it('gives a Friday ticket a Saturday deadline even when resolved on Monday', () => {
+    expect(support.tickets.find((ticket) => ticket.id === 'INC0026950')?.created).toBe(
+      Date.parse('2016-05-06T15:21:00Z'),
+    )
     expect(proposal.rows.find((row) => row.id === 'INC0026950')).toMatchObject({
       status: 'missed',
       deadline: Date.parse('2016-05-07T15:21:00Z'),

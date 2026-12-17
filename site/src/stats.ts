@@ -1,11 +1,10 @@
-import { Temporal } from '@js-temporal/polyfill'
 import { replay } from '@/engine/replay'
 import type { Run } from '@/engine/types'
 import { compare } from '@/reports/assessment'
 import type { Investigation } from '@/shared/investigation'
 import { money, planTotal } from '@/shared/portfolio'
 import { alternative, delivery, deliveryTrial, lease } from '@/site/scenarios'
-import { allowedLate, offer, offerDays, proposal, support, trial } from '@/site/support'
+import { offer, offerDays, proposal, support, trial } from '@/site/support'
 
 function performance({ monthly }: Run) {
   const m = monthly[0]
@@ -31,13 +30,6 @@ function workload({ result, quantity, days }: Investigation) {
 }
 const minutes = proposal.terms.limits[0]?.minutes
 if (!minutes) throw Error('Missing service deadline.')
-const weekendMisses = proposal.rows.filter(({ status, deadline }) => {
-  if (status !== 'missed') return false
-  if (deadline === undefined) throw Error('Missing ticket deadline.')
-  return (
-    Temporal.Instant.fromEpochMilliseconds(deadline).toZonedDateTimeISO(support.zone).dayOfWeek >= 6
-  )
-}).length
 if (!lease.current) throw Error('A previous rent is needed.')
 const usd = (value: number) => money(value, 'USD')
 const annual = planTotal(lease, lease.proposal)
@@ -54,8 +46,6 @@ export const stats = {
     ...performance(proposal),
     target: proposal.terms.target / 100,
     hours: minutes / 60,
-    allowedLate,
-    weekendMisses,
     trial: performance(replay(support, trial)),
     offer: performance(replay(support, offer)),
     offerDays,

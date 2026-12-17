@@ -551,9 +551,7 @@ test('the setup guide shows each real review screen, opens full images and links
   }
 })
 
-test('the service agreement fits the first screen and lines up the two late ticket counts', async ({
-  page,
-}) => {
+test('the service agreement and weekend example fit the first screen', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   const card = page.getByRole('figure', { name: 'Service agreement review' })
@@ -568,10 +566,7 @@ test('the service agreement fits the first screen and lines up the two late tick
   ] as const) {
     await page.setViewportSize({ width, height })
     await expect(card).toBeInViewport({ ratio: 1 })
-    const counts = await card
-      .getByRole('definition')
-      .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top))
-    expect(new Set(counts).size, 'Count alignment at ' + width + 'px').toBe(1)
+    expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   }
 })
 
@@ -586,15 +581,12 @@ test('the service example, tour, sandbox and Rovo choices stay in sync', async (
     const card = page.getByRole('figure', { name: 'Service agreement review' })
     for (const claim of [
       'The support provider must resolve 90% of Priority 2 tickets within 24 hours',
-      '81 tickets · May 2016',
-      'Friday tickets are due Saturday.',
-      '13 of the 37 were due on weekends.',
-      'Try counting only business hours.',
+      'This deadline includes weekends.',
+      'A ticket opened on Friday is due on Saturday, even if your team is off until Monday.',
     ])
       await expect(card).toContainText(claim)
-    await expect(card.getByRole('term')).toHaveText(['Late tickets allowed', 'Late in this test'])
-    await expect(card.getByRole('definition')).toHaveText(['8', '37'])
-    await expect(card).not.toContainText(/Best result|13-day deadline/)
+    await expect(card.getByRole('definition')).toHaveCount(0)
+    await expect(card).not.toContainText(/Best result|13-day deadline|May 2016|Late in this test/)
     await expect(
       tour.getByRole('button', { name: 'Service agreement', pressed: true }),
     ).toBeVisible()

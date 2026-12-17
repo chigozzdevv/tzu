@@ -45,7 +45,6 @@ const month = proposal.monthly[0]
 if (!month || month.provisional || month.rate === null)
   throw Error('Missing complete service month.')
 const needed = Math.ceil((month.covered * resolution.target) / 10000)
-export const allowedLate = month.covered - needed
 export const brief: Brief = {
   month: support.from,
   focus: 'missed',
