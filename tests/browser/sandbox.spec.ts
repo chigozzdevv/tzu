@@ -551,7 +551,7 @@ test('the setup guide shows each real review screen, opens full images and links
   }
 })
 
-test('the service agreement and weekend example fit the first screen', async ({ page }) => {
+test('the service agreement and signing warning fit the first screen', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   const card = page.getByRole('figure', { name: 'Service agreement review' })
@@ -562,6 +562,7 @@ test('the service agreement and weekend example fit the first screen', async ({ 
     [768, 1024],
     [390, 844],
     [375, 667],
+    [360, 640],
     [320, 640],
   ] as const) {
     await page.setViewportSize({ width, height })
@@ -579,12 +580,16 @@ test('the service example, tour, sandbox and Rovo choices stay in sync', async (
     await page.setViewportSize({ width, height: 850 })
     await page.goto('/#features')
     const card = page.getByRole('figure', { name: 'Service agreement review' })
-    for (const claim of [
+    await expect(card).toContainText(
       'The support provider must resolve 90% of Priority 2 tickets within 24 hours',
-      '37 of 81 Jira tickets would be late.',
-      '13 of those deadlines fell on weekends.',
-    ])
-      await expect(card).toContainText(claim)
+    )
+    await expect(card.locator('figcaption')).toHaveText(
+      'Don’t sign yet. 37 of 81 Jira tickets would be late. 13 of those deadlines fell on weekends.',
+    )
+    const tickets = card.locator('.pledge__tickets')
+    await expect(tickets).toBeVisible()
+    await expect(tickets).toHaveAttribute('viewBox', '0 0 81 4')
+    await expect(tickets.locator('.pledge__late')).toHaveAttribute('width', '37')
     await expect(card.getByRole('definition')).toHaveCount(0)
     await expect(card).not.toContainText(/Best result|13-day deadline|May 2016|Late in this test/)
     await expect(

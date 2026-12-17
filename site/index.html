@@ -69,8 +69,25 @@
     <p class="pledge__clause">The support provider must resolve {{target}}% of Priority 2 tickets within <mark>{{hours}} hours</mark>.</p>
    </div>
    <figcaption class="pledge__note">
-    <img class="pledge__logo" src="/brand/tzu.svg" alt="Tzu" width="36" height="18">
-    <strong class="pledge__verdict">{{missed}} of {{total}} Jira tickets would be late.</strong>
+    <div class="pledge__verdict">
+     <img src="/brand/tzu.svg" alt="Tzu" width="36" height="18">
+     <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+      <path fill="#ffbe68" d="M10 3.8a2.3 2.3 0 0 1 4 0l9 15.4a2 2 0 0 1-1.8 3H2.8a2 2 0 0 1-1.8-3z"/>
+      <path d="M12 9v5m0 3.5v.1" stroke="#562f0b" stroke-width="2.3" stroke-linecap="round"/>
+     </svg>
+     <strong>Don’t sign yet.</strong>
+    </div>
+    <p class="pledge__result"><strong>{{missed}} of {{total}}</strong> Jira tickets would be late.</p>
+    <svg class="pledge__tickets" viewBox="0 0 {{total}} 4" preserveAspectRatio="none" aria-hidden="true">
+     <pattern id="ticket" width="1" height="4" patternUnits="userSpaceOnUse">
+      <rect x=".18" width=".64" height="4" rx=".32" fill="white"/>
+     </pattern>
+     <mask id="tickets"><rect width="{{total}}" height="4" fill="url(#ticket)"/></mask>
+     <g mask="url(#tickets)">
+      <rect width="{{total}}" height="4" fill="#e3e2e5"/>
+      <rect class="pledge__late" width="{{missed}}" height="4" fill="#c8670d"/>
+     </g>
+    </svg>
     <p class="pledge__why">{{weekendMisses}} of those deadlines fell on weekends.</p>
    </figcaption>
   </figure>
