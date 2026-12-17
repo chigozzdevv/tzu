@@ -1,4 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
+import { parse } from 'yaml'
+
+const { hosting } = JSON.parse(readFileSync('firebase.json', 'utf8'))
+const installer = hosting.redirects.find((rule: { source: string }) => rule.source === '/install')
 
 test('keeps unknown staffing costs blank in the service review and only asks for hours on request', async ({
   page,
@@ -293,6 +298,31 @@ test('FAQ answers open individually by click or keyboard without shifting the se
   }
 })
 
+test('every install button opens the shared Confluence and Jira app directly', async ({ page }) => {
+  const manifest = parse(readFileSync('manifest.yml', 'utf8'))
+  const url = new URL(installer.destination)
+  expect(installer.type).toBe(302)
+  expect(url.origin).toBe('https://developer.atlassian.com')
+  expect(url.pathname).toBe('/console/install/' + manifest.app.id.split('/').at(-1))
+  expect(url.searchParams.get('signature')).toBeTruthy()
+  expect(url.searchParams.getAll('product')).toEqual(['confluence', 'jira'])
+  for (const [path, count] of [
+    ['/', 3],
+    ['/setup/', 2],
+    ['/privacy/', 1],
+  ] as const) {
+    await page.goto(path)
+    await expect(page.locator('a[href^="mailto:"][href*="installation"]')).toHaveCount(0)
+    const buttons = page.locator('a[data-install]')
+    await expect(buttons).toHaveCount(count)
+    for (const button of await buttons.all()) {
+      await expect(button).toHaveAttribute('href', installer.destination)
+      await expect(button).toHaveAttribute('target', '_blank')
+      await expect(button).toHaveAttribute('rel', /noopener/)
+    }
+  }
+})
+
 test('FAQ navigation keeps setup and sandbox links distinct on desktop and mobile', async ({
   page,
 }) => {
@@ -309,8 +339,9 @@ test('FAQ navigation keeps setup and sandbox links distinct on desktop and mobil
     await expect(faq.getByRole('heading', { level: 3 })).toHaveCount(6)
     await expect(faq.locator('#install')).toBeHidden()
     expect(await faq.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-    await expect(install).toHaveAttribute('href', '/setup/')
-    await install.click()
+    await expect(install).toHaveAttribute('href', installer.destination)
+    await faq.getByText('What does setup require?').click()
+    await faq.getByRole('link', { name: 'Read the setup guide' }).click()
     await expect(page.getByRole('heading', { name: 'Set up Tzu' })).toBeVisible()
     await page.goBack()
     await page.getByRole('contentinfo').getByRole('link', { name: 'FAQ' }).click()
@@ -322,6 +353,11 @@ test('FAQ navigation keeps setup and sandbox links distinct on desktop and mobil
 })
 
 test('the closing action goes to installation and the hero keeps its sandbox', async ({ page }) => {
+  await page
+    .context()
+    .route('https://developer.atlassian.com/console/install/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'text/plain', body: 'Installer' }),
+    )
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/#contact')
@@ -329,8 +365,10 @@ test('the closing action goes to installation and the hero keeps its sandbox', a
     const action = footer.getByRole('link', { name: 'Install Tzu' })
     await expect(action).toBeInViewport({ ratio: 1 })
     await expect(footer.getByRole('link', { name: 'Install Tzu' })).toHaveCount(1)
-    await action.click()
-    await expect(page.getByRole('heading', { name: 'Set up Tzu' })).toBeVisible()
+    const [popup] = await Promise.all([page.waitForEvent('popup'), action.click()])
+    await expect(popup).toHaveURL(installer.destination)
+    await popup.close()
+    await expect(page).toHaveURL(/\/#contact$/)
     await page.goto('/')
     await expect(page.getByRole('link', { name: 'Try the sandbox' })).toHaveAttribute(
       'href',
@@ -447,7 +485,7 @@ test('Setup and Privacy share the homepage navigation on desktop and mobile', as
     for (const path of ['/setup/', '/privacy/']) {
       await page.goto(path)
       const install = header.getByRole('link', { name: 'Install Tzu' })
-      await expect(install).toHaveAttribute('href', path === '/setup/' ? '#install' : '/setup/')
+      await expect(install).toHaveAttribute('href', installer.destination)
       await expect(header.getByRole('link', { name: 'Tzu', exact: true })).toHaveAttribute(
         'href',
         '/',
@@ -540,7 +578,7 @@ test('setup offers an inline copy icon with keyboard feedback and plain action s
   await expect(button.locator('svg g')).toBeVisible()
   for (const action of [
     button,
-    page.getByRole('link', { name: /Request an installation link/ }),
+    page.locator('#install').getByRole('link', { name: 'Install Tzu' }),
     page.getByRole('banner').getByRole('link', { name: 'Install Tzu' }),
     page.locator('#topics [aria-current]'),
     page.getByRole('link', { name: 'Start your first review' }),

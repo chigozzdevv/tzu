@@ -8,6 +8,10 @@ const alias = {
   '@': fileURLToPath(new URL('../src', import.meta.url)),
 }
 const statsPath = fileURLToPath(new URL('./src/stats.ts', import.meta.url))
+const { hosting } = JSON.parse(readFileSync(new URL('../firebase.json', import.meta.url), 'utf8'))
+const install = hosting.redirects.find((rule: { source: string }) => rule.source === '/install')
+if (!install?.destination) throw new Error('Missing Tzu installation link in firebase.json')
+const installUrl = new URL(install.destination).href.replaceAll('&', '&amp;')
 
 const readStats = () =>
   runnerImport<typeof import('@/site/stats')>(statsPath, { resolve: { alias } })
@@ -34,8 +38,7 @@ export default defineConfig({
             .replace('{{content}}', home ? '#top' : '#content')
             .replace('{{logo}}', home ? '#top' : '/')
             .replaceAll('{{home}}', home ? '' : '/')
-            .replace('{{setup}}', path.startsWith('/setup/') ? '#install' : '/setup/')
-          return html.replace(slot, nav.trim())
+          return html.replace(slot, nav.trim()).replaceAll('{{install}}', installUrl)
         },
       },
     },

@@ -120,21 +120,21 @@ html {
   border-top: 1px solid var(--rule);
   scroll-margin-top: calc(20px - var(--guide-gap));
 }
-.guide .request,
+.guide .install-link,
 .guide .example {
   display: inline-flex;
   align-items: center;
   gap: 9px;
   line-height: 1.4;
 }
-.guide .request {
+.guide .install-link {
   margin-top: 14px;
   padding: 9px 14px;
   border: 1px solid #d6c5d2;
   border-radius: 9px;
   font-size: 15px;
 }
-.guide .request:hover {
+.guide .install-link:hover {
   background: #f8f7f8;
   border-color: var(--action);
 }
@@ -545,7 +545,7 @@ main.policy section {
     margin: -9px -4px;
   }
   .guide .example,
-  .guide .request,
+  .guide .install-link,
   .guide summary,
   .guide-footer a {
     min-height: 44px;
@@ -557,7 +557,7 @@ main.policy section {
   .guide-footer {
     align-items: center;
   }
-  .guide .request {
+  .guide .install-link {
     font-size: 14px;
     padding-inline: 10px;
   }
@@ -576,7 +576,7 @@ main.policy section {
   #topics {
     grid-template-columns: minmax(0, 1fr);
   }
-  .guide .request {
+  .guide .install-link {
     gap: 4px;
   }
 }

@@ -120,7 +120,7 @@ The backend entry is `src/index.ts`. An esbuild step resolves `@/` imports to th
 
 ## Try Tzu in Rovo and Atlassian MCP
 
-Open the shared installation link as a site admin. Install Tzu in Confluence and connect Jira on the same site for delivery and service evidence. The [first review walkthrough](https://tzu.web.app/setup/#walkthrough) uses a public lease and works without Jira. Save the comparison and copy its address from Tzu. Each installation has separate reviews. The public sandbox has no access to them.
+Open [Tzu in Atlassian](https://tzu.web.app/install) as a site admin and select **Get app**. Install Tzu in Confluence and connect Jira on the same site for delivery and service evidence. The [first review walkthrough](https://tzu.web.app/setup/#walkthrough) uses a public lease and works without Jira. Save the comparison and copy its address from Tzu. Each installation has separate reviews. The public sandbox has no access to them.
 
 **Rovo Chat.** Use a site with Rovo Chat, such as a [Forge demo site](https://developer.atlassian.com/platform/forge/provision-a-demo-development-site/). The Cloud Developer Bundle excludes Rovo Chat. Open **Ask Rovo → Browse agents → Tzu**. Paste your Tzu link and ask “What changes over 12 months if monthly rent is $21,000?” For a delivery review, try “What if we delivered 10 items in 56 days instead?” To build your own agent, add the same tools in Rovo Studio.
 
