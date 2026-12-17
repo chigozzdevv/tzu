@@ -249,16 +249,36 @@ export async function investigate(actor: string, input: Question) {
   }
 }
 
+async function checkedInquiry(review: string) {
+  const prefix = keyFor(review, 'inquiry:')
+  const plans = await entries<Plan>(prefix)
+  let clause: string | undefined
+  let selected: { inquiry: string; choice: Choice; plan: Plan } | undefined
+  for (const [key, plan] of plans) {
+    if (plans.size > 1) {
+      // A repeated reading can change the chart or request code evidence for the same clause.
+      if (!plan.term?.quote) return
+      const { chart: _chart, code: _code, ...work } = plan.work
+      const term = { ...plan.term, work: undefined, inquiry: undefined }
+      const signature = digest({ ...plan, work, term })
+      if (clause && clause !== signature) return
+      clause = signature
+    }
+    const inquiry = key.slice(prefix.length)
+    const choice = await kvs.get<Choice>(choiceKey(review, inquiry))
+    if (!choice) continue
+    if (selected && digest(selected.choice) !== digest(choice)) return
+    if (!selected || plan.work.code) selected = { inquiry, choice, plan }
+  }
+  return selected
+}
+
 export async function deliveryContext(actor: string, review: string) {
   const { review: record } = await access(review, actor)
   if (record.owner !== actor) return
-  const prefix = keyFor(review, 'inquiry:')
-  const plans = await entries<Plan>(prefix)
-  const key = one([...plans.keys()])
-  if (!key) return
-  const inquiry = key.slice(prefix.length)
-  const plan = plans.get(key)
-  if (!plan || !(await kvs.get(choiceKey(review, inquiry)))) return
+  const checked = await checkedInquiry(review)
+  if (!checked) return
+  const { inquiry, plan } = checked
   const assessment = await assess(actor, { review, inquiry }, false)
   if (!assessment.result) return
   return {

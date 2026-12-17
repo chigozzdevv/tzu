@@ -3310,6 +3310,47 @@ it('routes a contract to project history, sprint and code evidence, with a live 
     status: 'forbidden',
   })
 })
+it('resolves duplicate readings of one checked clause in MCP and Rovo without guessing between scopes', async () => {
+  vi.stubEnv('TZU_AI', 'development')
+  const quote = 'Deliver 15 features in project APP within six weeks.'
+  const { review } = await ok('intake', {
+    documents: [{ kind: 'file', title: 'Agreement.pdf', text: quote }],
+  })
+  const work = { unit: 'feature', days: 42, quantity: 15, project: 'APP' }
+  const clause = { kind: 'delivery', subject: 'Delivery', passage: 'p1', quote }
+  mockTool('read_contract', {
+    summary: 'Delivery window.',
+    terms: [
+      { ...clause, work: { ...work, code: true, chart: 'bars' } },
+      { ...clause, work: { ...work, chart: 'table' } },
+    ],
+  })
+  const page = await ok('interpret', { review, offset: 0 })
+  const [first, second] = page.reading?.terms.map((term) => term.inquiry) ?? []
+  if (!first || !second || first === second) throw Error('Expected two delivery readings')
+  projectFixture()
+  await ok('investigate', { review, inquiry: first })
+  await ok('investigate', { review, inquiry: second })
+  const who = { principal: { accountId: 'owner' } }
+  const link = { result_url: '/apps/123/reviews/' + review }
+  const expected = {
+    mode: 'delivery',
+    quantity: 15,
+    days: 42,
+    linkedDevelopment: { linked: 1, open: 1 },
+  }
+  expect(await mcpScope(link, who)).toMatchObject(expected)
+  expect(await gatherContext({ review_id: review }, who)).toMatchObject(expected)
+  const choice = keyFor(review, 'investigated:' + second)
+  db.set(choice, { project: 'APP', type: '9' })
+  expect(await mcpScope(link, who)).toMatchObject({ status: 'needs_input' })
+  db.delete(choice)
+  expect(await mcpScope(link, who)).toMatchObject(expected)
+  const key = keyFor(review, 'inquiry:' + second)
+  const plan = await kvs.get<import('@/investigation/plan').Plan>(key)
+  db.set(key, { ...plan, passage: 'p2' })
+  expect(await mcpScope(link, who)).toMatchObject({ status: 'needs_input' })
+})
 it('resolves only necessary choices, remembers the scope and keeps alternatives out of the saved assessment', async () => {
   const input = await deliveryContract('Deliver fifteen features within six weeks.', {
     unit: 'feature',
