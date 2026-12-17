@@ -428,6 +428,100 @@ test('the tour fits the result and PDF action without an inner scrollbar at ever
   }
 })
 
+test('Setup and Privacy share the homepage navigation on desktop and mobile', async ({ page }) => {
+  const header = page.getByRole('banner')
+  const menu = header.getByRole('button', { name: 'Menu' })
+  const destinations = () =>
+    header
+      .getByRole('navigation')
+      .getByRole('link')
+      .evaluateAll((links) =>
+        links.map((link) => [link.textContent, (link as HTMLAnchorElement).href]),
+      )
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/')
+    if (width < 1024) await menu.click()
+    const expected = await destinations()
+    expect(expected).toHaveLength(5)
+    for (const path of ['/setup/', '/privacy/']) {
+      await page.goto(path)
+      const install = header.getByRole('link', { name: 'Install Tzu' })
+      await expect(install).toHaveAttribute('href', path === '/setup/' ? '#install' : '/setup/')
+      await expect(header.getByRole('link', { name: 'Tzu', exact: true })).toHaveAttribute(
+        'href',
+        '/',
+      )
+      if (width < 1024) await menu.click()
+      expect(await destinations()).toEqual(expected)
+      await header.getByRole('link', { name: 'Product tour' }).click()
+      await expect(page).toHaveURL(/\/#features$/)
+      await expect(page.locator('#features')).toBeInViewport()
+    }
+  }
+})
+
+test('the setup index goes directly to each task and keeps its heading below the navbar', async ({
+  page,
+}) => {
+  for (const width of [1440, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/setup/')
+    await page.evaluate(() => document.fonts.ready)
+    const toggle = page.getByRole('button', { name: 'In this guide' })
+    const topics = page.getByRole('navigation', { name: 'Setup guide' })
+    const compact = await toggle.isVisible()
+    if (compact) {
+      await toggle.press('Enter')
+      await expect(topics).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(topics).toBeHidden()
+      await expect(toggle).toBeFocused()
+    }
+    for (const id of [
+      'walkthrough',
+      'delivery',
+      'jira',
+      'monitor',
+      'rovo',
+      'mcp',
+      'sources',
+      'help',
+      'support',
+      'install',
+    ]) {
+      if (compact) await toggle.click()
+      await topics.locator(`a[href="#${id}"]`).click()
+      if (compact) await expect(topics).toBeHidden()
+      await expect(page.locator('#topics [aria-current="location"]')).toHaveAttribute(
+        'href',
+        `#${id}`,
+      )
+      const heading = page.locator(`#${id}`).locator('h1,h2,summary').first()
+      await expect(heading).toBeInViewport({ ratio: 1 })
+      expect(
+        await heading.evaluate((el) => {
+          const edge = document.querySelector('.nav')?.getBoundingClientRect().bottom ?? 0
+          const index =
+            document.querySelector('.contents button')?.getBoundingClientRect().bottom ?? 0
+          return el.getBoundingClientRect().top >= Math.max(edge, index)
+        }),
+      ).toBeTruthy()
+    }
+    await expect(page.locator('#install .steps > li')).toHaveCount(3)
+    for (const [id, scenario] of [
+      ['walkthrough', 'lease'],
+      ['delivery', 'delivery'],
+      ['jira', 'service'],
+    ]) {
+      await expect(page.locator(`#${id} a.example`)).toHaveAttribute(
+        'href',
+        `/demo.html?scenario=${scenario}`,
+      )
+    }
+  }
+})
+
 test('setup offers an inline copy icon with keyboard feedback and plain action styling', async ({
   page,
 }) => {
@@ -447,7 +541,9 @@ test('setup offers an inline copy icon with keyboard feedback and plain action s
   for (const action of [
     button,
     page.getByRole('link', { name: /Request an installation link/ }),
-    page.locator('header nav [aria-current]'),
+    page.getByRole('banner').getByRole('link', { name: 'Install Tzu' }),
+    page.locator('#topics [aria-current]'),
+    page.getByRole('link', { name: 'Start your first review' }),
   ]) {
     await action.hover()
     await expect(action).toHaveCSS('text-decoration-line', 'none')
@@ -459,7 +555,7 @@ test('setup offers an inline copy icon with keyboard feedback and plain action s
     await page.locator('#sample').innerText(),
   )
   await expect(button.locator('svg > path')).toBeVisible()
-  await expect(page.getByRole('status')).toHaveText('Copied')
+  await expect(page.locator('#copy-status')).toHaveText('Copied')
   await expect(button.locator('svg g')).toBeVisible()
   await page.goto('/setup/#mcp')
   const endpoint = page.getByRole('button', { name: 'Copy MCP server URL' })
@@ -486,7 +582,8 @@ test('the Jira setup link opens an expandable example and keeps the review steps
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await expect(page.locator('.step[open]')).toHaveCount(1)
+    await expect(page.locator('#walkthrough .step:visible')).toHaveCount(4)
+    await expect(example).toBeFocused()
   }
 })
 
@@ -520,10 +617,10 @@ test('the setup guide shows each real review screen, opens full images and links
     const steps = page.locator('.step')
     await expect(steps).toHaveCount(4)
     for (const step of await steps.all()) {
-      await step.locator('summary').click()
-      await expect(page.locator('.step[open]')).toHaveCount(1)
+      await expect(step.getByRole('heading')).toBeVisible()
       const picture = step.locator('img')
       await expect(picture).toBeVisible()
+      await picture.scrollIntoViewIfNeeded()
       await picture.evaluate((el) => (el as HTMLImageElement).decode())
       expect(
         await picture.evaluate((el) => {
@@ -544,7 +641,7 @@ test('the setup guide shows each real review screen, opens full images and links
     await expect(enlarged.locator('img')).toHaveAttribute('src', /report.png$/)
     await page.keyboard.press('Escape')
     await expect(enlarged).toBeHidden()
-    await page.locator('header nav').getByRole('link', { name: 'Privacy' }).click()
+    await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy' }).click()
     await expect(page.getByRole('heading', { name: 'Privacy policy' })).toBeVisible()
     await expect(page.locator('#website')).toContainText('Firebase Hosting')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)

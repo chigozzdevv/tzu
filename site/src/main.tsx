@@ -5,6 +5,7 @@ import { Features } from '@/site/features'
 import { Flow } from '@/site/flow'
 import { Rovo } from '@/site/rovo'
 import { initialScenario, sandboxUrl } from '@/site/tour'
+import '@/site/navigation'
 import '@/site/site.css'
 import '@/site/faq.css'
 import '@/site/closing.css'
@@ -41,8 +42,3 @@ function mountSections() {
 // On direct links, lay out the sections above the target before native fragment scrolling.
 if (location.hash) flushSync(mountSections)
 else mountSections()
-
-const bar = document.querySelector('.nav')
-const settle = () => bar?.classList.toggle('is-top', window.scrollY < 8)
-settle()
-window.addEventListener('scroll', settle, { passive: true })

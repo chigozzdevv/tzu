@@ -1,3 +1,5 @@
+import '@/site/navigation'
+
 const screens = document.querySelectorAll<HTMLAnchorElement>('.preview a')
 const dialog = document.querySelector('dialog')
 const image = dialog?.querySelector('img')
@@ -46,20 +48,67 @@ if (dialog && image && title) {
     if (event.target === dialog) dialog.close()
   })
 }
-function showTopic() {
-  const target = document.getElementById(location.hash.slice(1))
+const contents = document.querySelector<HTMLElement>('.contents')
+const menu = contents?.querySelector('button')
+const links = [...document.querySelectorAll<HTMLAnchorElement>('#topics a')]
+const sections = links.map((link) => document.getElementById(link.hash.slice(1)))
+const compact = matchMedia('(max-width: 960px)')
+
+function openTopic(hash: string) {
+  const target = document.getElementById(hash.slice(1))
   if (target instanceof HTMLDetailsElement) target.open = true
+}
+function closeMenu() {
+  menu?.setAttribute('aria-expanded', 'false')
+}
+function adaptMenu() {
+  if (menu) menu.hidden = !compact.matches
+  closeMenu()
+}
+
+let current: HTMLAnchorElement | undefined
+function highlightTopic() {
+  const root = document.documentElement
+  const offset = Number.parseFloat(getComputedStyle(root).scrollPaddingTop)
+  const bottom = window.scrollY + window.innerHeight >= root.scrollHeight - 2
+  const active = sections.findLastIndex(
+    (section) => section && section.getBoundingClientRect().top <= offset + 24,
+  )
+  const link = bottom
+    ? (links.find((item, i) => item.hash === location.hash && i >= active) ?? links.at(-1))
+    : (links[active] ?? links[0])
+  if (link === current) return
+  current?.removeAttribute('aria-current')
+  link?.setAttribute('aria-current', 'location')
+  current = link
+}
+adaptMenu()
+compact.addEventListener('change', adaptMenu)
+menu?.addEventListener('click', () => {
+  menu.setAttribute('aria-expanded', String(menu.getAttribute('aria-expanded') !== 'true'))
+})
+contents?.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && menu?.getAttribute('aria-expanded') === 'true') {
+    closeMenu()
+    menu.focus()
+  }
+})
+for (const link of links) {
+  link.addEventListener('click', () => {
+    openTopic(link.hash)
+    closeMenu()
+  })
+}
+function closeOutside(event: Event) {
+  if (event.target instanceof Node && !contents?.contains(event.target)) closeMenu()
+}
+document.addEventListener('click', closeOutside)
+document.addEventListener('focusin', closeOutside)
+function showTopic() {
+  openTopic(location.hash)
+  highlightTopic()
 }
 showTopic()
 window.addEventListener('hashchange', showTopic)
-
-for (const step of document.querySelectorAll<HTMLDetailsElement>('.step')) {
-  step.querySelector('summary')?.addEventListener('click', (event) => {
-    if (step.open) event.preventDefault()
-  })
-  step.addEventListener('toggle', () => {
-    if (step.open && step.matches(':focus-within') && step.getBoundingClientRect().top < 0) {
-      step.scrollIntoView({ block: 'start' })
-    }
-  })
-}
+window.addEventListener('scroll', highlightTopic, { passive: true })
+window.addEventListener('resize', highlightTopic)

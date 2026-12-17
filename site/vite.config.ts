@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig, runnerImport } from 'vite'
@@ -21,6 +22,23 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    {
+      name: 'site-navigation',
+      transformIndexHtml: {
+        order: 'pre',
+        handler(html, { path }) {
+          const slot = '<tzu-navigation></tzu-navigation>'
+          if (!html.includes(slot)) return
+          const home = path === '/' || path === '/index.html'
+          const nav = readFileSync(new URL('./src/navigation.html', import.meta.url), 'utf8')
+            .replace('{{content}}', home ? '#top' : '#content')
+            .replace('{{logo}}', home ? '#top' : '/')
+            .replaceAll('{{home}}', home ? '' : '/')
+            .replace('{{setup}}', path.startsWith('/setup/') ? '#install' : '/setup/')
+          return html.replace(slot, nav.trim())
+        },
+      },
+    },
     {
       name: 'precompute-scenarios',
       apply: 'build',

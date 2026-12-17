@@ -1,15 +1,18 @@
 <!doctype html>
-<html lang="en"><head>
+<html lang="en" data-type="software" data-radius="soft" data-ground="sand" data-buttons="pill" data-motion>
+<head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Privacy policy | Tzu</title><meta name="description" content="How Tzu uses and protects your contract, Jira and review data.">
 <link rel="icon" href="/brand/tzu-icon.svg?no-inline" type="image/svg+xml">
 <link rel="canonical" href="https://tzu.web.app/privacy/">
+<link rel="stylesheet" href="/assets/system.css">
+<link rel="stylesheet" href="/assets/motion/motion.css">
+<link rel="stylesheet" href="/src/navigation.css">
 <link rel="stylesheet" href="/src/guide.css">
+<script type="module" src="/assets/system.js"></script>
 </head>
 <body>
-<a href="#content" class="skip">Skip to content</a>
-<header class="masthead frame"><a href="/" aria-label="Tzu home"><img src="/brand/tzu.svg?no-inline" alt="Tzu" width="60" height="30"></a>
-<nav aria-label="Main"><a href="/setup/">Setup</a><a href="/privacy/" aria-current="page">Privacy</a><a href="/demo.html" class="try"><span class="try-prefix">Try the</span> sandbox <span aria-hidden="true">↗</span></a></nav></header>
+<tzu-navigation></tzu-navigation>
 <main id="content" class="policy"><header><h1>Privacy policy</h1><p>Effective 17 December 2026</p></header>
 <section id="data"><h2>Information Tzu uses</h2>
 <p>Muwa publishes Tzu. It helps teams compare proposed terms with service records, review schedules and monitor commitments. The information it processes depends on what you choose to review.</p><ul style="margin-top:1rem"><li><strong>Contracts.</strong> Pasted text, document names and extracted text, selected Confluence page identifiers, versions, titles and passages. Your browser extracts text from uploaded files before the review is sent to Forge.</li><li><strong>Service evidence.</strong> Project and customer filters, request identifiers and types, time zones, timestamps, response events and resolution dates. Tzu reads the names and IDs of customer organizations you can see in the selected service project and saves your chosen filter with the review. For first replies, Tzu reads comment history to check timing, visibility and who responded.</li><li><strong>Delivery evidence.</strong> Tzu checks permitted Jira work item keys, types, dates, statuses, estimates, sprints and linked development activity. It can look up a Confluence plan named in the contract and saves the project and work type selected for comparison. An optional company runner sends signed Bitbucket merge counts and the number of open pull requests. Source code, author names and repository credentials stay out of that transfer.</li><li><strong>People and decisions.</strong> Atlassian account IDs used for ownership, access, support and automation roles, together with review activity, assumptions, corrections, decisions, reports and alerts.</li><li><strong>Optional financial information.</strong> Rates, staffing assumptions, schedules and amounts you supply. If you connect a company runner, it sends signed monthly totals. Provider credentials remain with the runner.</li></ul>
@@ -43,6 +46,6 @@
 <p>Google Firebase Hosting serves this website and processes web requests to deliver its pages. The sandbox uses sample data and runs in your browser. It does not connect to your Atlassian site. We do not add analytics or sign-in forms to this website.</p>
 </section>
 </main>
-<footer class="frame"><span>© 2026 Tzu</span><nav aria-label="Footer"><a href="/setup/#support">Support</a><a href="/privacy/">Privacy</a></nav></footer>
-<script type="module" src="/src/guide.ts"></script>
+<footer class="wrap guide-footer"><span>© 2026 Tzu</span><nav aria-label="Footer"><a href="/setup/">Setup</a><a href="/setup/#support">Support</a><a href="/privacy/">Privacy</a></nav></footer>
+<script type="module" src="/src/navigation.ts"></script>
 </body></html>

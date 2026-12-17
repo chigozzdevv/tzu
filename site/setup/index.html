@@ -1,96 +1,215 @@
 <!doctype html>
-<html lang="en"><head>
+<html lang="en" data-type="software" data-radius="soft" data-ground="sand" data-buttons="pill" data-motion>
+<head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Set up Tzu | Tzu</title><meta name="description" content="Install Tzu in Confluence, connect Jira and follow a contract review from the first clause to the PDF report.">
+<meta property="og:title" content="Set up Tzu">
+<meta property="og:description" content="Install Tzu on your Atlassian site and run your first contract review.">
+<meta property="og:image" content="https://tzu.web.app/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="/brand/tzu-icon.svg?no-inline" type="image/svg+xml">
 <link rel="canonical" href="https://tzu.web.app/setup/">
+<link rel="stylesheet" href="/assets/system.css">
+<link rel="stylesheet" href="/assets/motion/motion.css">
+<link rel="stylesheet" href="/src/navigation.css">
 <link rel="stylesheet" href="/src/guide.css">
+<script type="module" src="/assets/system.js"></script>
 </head>
 <body>
-<a href="#content" class="skip">Skip to content</a>
-<header class="masthead frame"><a href="/" aria-label="Tzu home"><img src="/brand/tzu.svg?no-inline" alt="Tzu" width="60" height="30"></a>
-<nav aria-label="Main"><a href="/setup/" aria-current="page">Setup</a><a href="/privacy/">Privacy</a><a href="/demo.html" class="try"><span class="try-prefix">Try the</span> sandbox <span aria-hidden="true">↗</span></a></nav></header>
-<main class="frame" id="content">
- <header class="intro" id="install">
-  <h1>Set up Tzu</h1>
-  <p>Open your installation link as a site admin. Select <strong>Confluence</strong> and connect <strong>Jira</strong> on the same site to check project work or service requests. Review the permissions and install Tzu.</p>
-  <a class="text-link" href="mailto:tzu@muwa.io?subject=Tzu%20installation%20link">Request an installation link <span aria-hidden="true">↗</span></a>
- </header>
- <section class="walk" aria-labelledby="first" id="walkthrough">
-  <div class="steps">
-   <h2 id="first">Your first review</h2>
-   <p>Compare a year of rent using the figures from <a href="https://www.sec.gov/Archives/edgar/data/1645260/000149315222024814/ex10-1.htm">section 1.06 of the Cleburne lease</a>. This review works without Jira.</p>
-   <details class="step" name="review" open>
- <summary><span aria-hidden="true">01</span>Add the clause</summary>
- <p class="body">Open <strong>Tzu</strong> in the Atlassian app switcher. Choose <strong>New review</strong>, paste the <span class="copy-inline">rent summary<button type="button" id="copy-summary" data-copy="sample" aria-describedby="copy-status" aria-label="Copy rent summary" title="Copy rent summary" hidden><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 4V3a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></g><path d="m5 12 4 4L19 6"/></svg></button></span> and select <strong>Continue</strong>. You can also upload a searchable PDF, DOCX or TXT file.</p>
- <p id="copy-status" role="status"></p>
- <p class="body" id="sample">Cleburne lease · Base rent
+<tzu-navigation></tzu-navigation>
+<main id="content" class="wrap guide">
+ <aside class="contents">
+  <button type="button" aria-expanded="false" aria-controls="topics" hidden>In this guide</button>
+  <nav id="topics" aria-label="Setup guide">
+   <p>Get started</p>
+   <a href="#install">Install Tzu</a>
+   <a href="#walkthrough">Your first review</a>
+   <p>Review contracts</p>
+   <a href="#delivery">Project delivery</a>
+   <a href="#jira">Service deadlines</a>
+   <a href="#monitor">Track agreed terms</a>
+   <p>Integrations</p>
+   <a href="#rovo">Rovo Chat</a>
+   <a href="#mcp">MCP clients</a>
+   <p>Resources</p>
+   <a href="#sources">Sandbox data</a>
+   <a href="#help">Troubleshooting</a>
+   <a href="#support">Contact support</a>
+  </nav>
+ </aside>
+ <article>
+  <header id="install">
+   <h1>Set up Tzu</h1>
+   <p class="lead">Already installed? <a class="jump" href="#walkthrough">Start your first review <span aria-hidden="true">↓</span></a></p>
+   <ol class="steps">
+    <li>
+     <strong class="step-title">Choose your Atlassian site</strong>
+     <p>Open your installation link as a site admin. Select the site your team uses.</p>
+     <a class="request" href="mailto:tzu@muwa.io?subject=Tzu%20installation%20link">Request an installation link <span aria-hidden="true">↗</span></a>
+    </li>
+    <li>
+     <strong class="step-title">Select Confluence</strong>
+     <p>Connect <strong>Jira</strong> on the same site to check project work or service requests. You can review payment terms with Confluence alone.</p>
+    </li>
+    <li>
+     <strong class="step-title">Install and open Tzu</strong>
+     <p>Review the permissions and select <strong>Install</strong>. Open the Atlassian app switcher and choose <strong>Tzu</strong>. You should see <strong>New review</strong>.</p>
+    </li>
+   </ol>
+  </header>
+
+  <section id="walkthrough" aria-labelledby="first">
+   <h2 id="first">Run your first review</h2>
+   <p>Find out how much rent increases over one year in the <a href="https://www.sec.gov/Archives/edgar/data/1645260/000149315222024814/ex10-1.htm">Cleburne lease</a>. This example works without Jira.</p>
+   <a class="example" href="/demo.html?scenario=lease">Open the lease in the sandbox <span aria-hidden="true">→</span></a>
+   <ol class="steps">
+    <li class="step">
+     <div>
+      <h3>Add the clause</h3>
+      <p>Choose <strong>New review</strong>. Copy the <span class="copy-inline">rent summary<button type="button" id="copy-summary" data-copy="sample" aria-describedby="copy-status" aria-label="Copy rent summary" title="Copy rent summary" hidden><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 4V3a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></g><path d="m5 12 4 4L19 6"/></svg></button></span> and paste it into the clause field. Select <strong>Continue</strong>.</p>
+      <p id="copy-status" role="status"></p>
+      <p id="sample">Cleburne lease · Base rent
 From September 2026 through August 2027, monthly rent is USD 21,394.51. The previous monthly rent was USD 20,771.37. Rent is due on the first of each month.</p>
- <div class="preview"><a href="/guide/clause.png" data-title="Add the clause" aria-label="Enlarge screenshot. Add the clause"><img src="/guide/clause.png" width="1620" height="1080" alt="New review with both monthly rent amounts in the clause field"><span class="expand" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7"/></svg></span></a></div>
-</details>
-<details class="step" name="review">
- <summary><span aria-hidden="true">02</span>Check the amounts</summary>
- <p class="body">Choose <strong>Review dates</strong> or open <strong>Review other terms</strong> and select <strong>Review payments or delivery</strong>. Set the term to 12 months in USD. Compare $21,394.51 from 1 September 2026 with $20,771.37 from 1 September 2025.</p>
- <div class="preview"><a href="/guide/terms.png" data-title="Check the amounts" aria-label="Enlarge screenshot. Check the amounts"><img src="/guide/terms.png" width="1620" height="1353" alt="The proposal and previous rent, each starting on 1 September a year apart"><span class="expand" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7"/></svg></span></a></div>
-</details>
-<details class="step" name="review">
- <summary><span aria-hidden="true">03</span>Compare the cost</summary>
- <p class="body">Select <strong>Review impact</strong>. Annual base rent rises from $249,256.44 to $256,734.12. That’s an extra <strong>$7,477.68</strong>. Use <strong>Counteroffer</strong> to test a different amount.</p>
- <div class="preview"><a href="/guide/impact.png" data-title="Compare the cost" aria-label="Enlarge screenshot. Compare the cost"><img src="/guide/impact.png" width="1620" height="1080" alt="Impact shows an annual increase of $7,477.68 in base rent"><span class="expand" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7"/></svg></span></a></div>
-</details>
-<details class="step" name="review">
- <summary><span aria-hidden="true">04</span>Export the report</summary>
- <p class="body">Open <strong>Report</strong>, choose the audience and check the figures. Select <strong>Export PDF</strong> to download a copy. Exporting leaves the decision open.</p>
- <div class="preview"><a href="/guide/report.png" data-title="Export the report" aria-label="Enlarge screenshot. Export the report"><img src="/guide/report.png" width="1620" height="1080" alt="Report preview with audience selection and Export PDF"><span class="expand" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7"/></svg></span></a></div>
-</details>
-  </div>
- </section>
- <section class="further" aria-labelledby="next">
-  <h2 id="next">Project and service reviews</h2>
-  <div>
-   <details id="delivery"><summary>Check a project deadline</summary>
-    <p class="body">Start a <strong>New review</strong> with the delivery terms. Tzu looks for comparable work in Jira and checks any Confluence plan named in the clause. If more than one project or work type fits, choose the one your team uses.</p>
-    <p class="body">Open <strong>Review evidence</strong> to inspect past completions, current commitments and linked pull requests. Use <strong>Try a counteroffer</strong> to change the quantity or deadline. Your original terms stay intact.</p>
-    <p class="body">For direct Bitbucket totals, use <strong>Connect evidence sources</strong> with your company’s sync runner. The runner sends daily merge counts and the number of open pull requests.</p>
+      <p>For your own contract, you can also select a Confluence page or upload a searchable PDF, DOCX or TXT file.</p>
+     </div>
+     <div class="preview"><a href="/guide/clause.png" data-title="Add the clause" aria-label="Enlarge screenshot. Add the clause"><img loading="lazy" src="/guide/preview/clause.png" width="1620" height="1080" alt="New review with both monthly rent amounts in the clause field"><span class="expand" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7"/></svg></span></a></div>
+    </li>
+    <li class="step">
+     <div>
+      <h3>Check the amounts</h3>
+      <p>Choose <strong>Review dates</strong>. If needed, open <strong>Review other terms</strong> and choose <strong>Review payments or delivery</strong>. Check the 12-month term and both rents.</p>
+      <table aria-label="Monthly base rent">
+       <thead><tr><th scope="col">Start date</th><th scope="col">Rent per month</th></tr></thead>
+       <tbody>
+        <tr><td>1 Sep 2025</td><td>USD 20,771.37</td></tr>
+        <tr><td>1 Sep 2026</td><td>USD 21,394.51</td></tr>
+       </tbody>
+      </table>
+     </div>
+     <div class="preview"><a href="/guide/terms.png" data-title="Check the amounts" aria-label="Enlarge screenshot. Check the amounts"><img loading="lazy" src="/guide/preview/terms.png" width="1620" height="1353" alt="The proposal and previous rent, each starting on 1 September a year apart"><span class="expand" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7"/></svg></span></a></div>
+    </li>
+    <li class="step">
+     <div>
+      <h3>Compare the cost</h3>
+      <p>Select <strong>Review impact</strong>. Annual base rent rises from $249,256.44 to $256,734.12. That’s <strong>$7,477.68 more</strong> for the year.</p>
+      <p>Open <strong>Counteroffer</strong> to test a different monthly rent.</p>
+     </div>
+     <div class="preview"><a href="/guide/impact.png" data-title="Compare the cost" aria-label="Enlarge screenshot. Compare the cost"><img loading="lazy" src="/guide/preview/impact.png" width="1620" height="1080" alt="Impact shows an annual increase of $7,477.68 in base rent"><span class="expand" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7"/></svg></span></a></div>
+    </li>
+    <li class="step">
+     <div>
+      <h3>Export the report</h3>
+      <p>Open <strong>Report</strong>, choose the audience and check the figures. Select <strong>Export PDF</strong> to download your copy.</p>
+      <p>Exporting leaves the decision open.</p>
+     </div>
+     <div class="preview"><a href="/guide/report.png" data-title="Export the report" aria-label="Enlarge screenshot. Export the report"><img loading="lazy" src="/guide/preview/report.png" width="1620" height="1080" alt="Report preview with audience selection and Export PDF"><span class="expand" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7"/></svg></span></a></div>
+    </li>
+   </ol>
+  </section>
+
+  <section id="delivery">
+   <h2>Check a project deadline</h2>
+   <p>Use past Jira work to see whether your team has delivered a similar amount of work in the time available.</p>
+   <ol class="tasks">
+    <li>Start a <strong>New review</strong> with the delivery terms. Tzu looks for comparable Jira work and checks any Confluence plan named in the contract.</li>
+    <li>If several projects or work types match, choose the right one. Check <strong>Impact</strong> for the gap between past output and the proposed workload.</li>
+    <li>Open <strong>Evidence</strong> to check past completions, work already committed and any linked pull requests. Use <strong>Counteroffer</strong> to change the quantity or deadline.</li>
+   </ol>
+   <p>For direct Bitbucket counts, use <strong>Connect evidence sources</strong> with your company’s sync runner. It sends daily merge counts and the number of open pull requests.</p>
+   <a class="example" href="/demo.html?scenario=delivery">Try the delivery example <span aria-hidden="true">→</span></a>
+  </section>
+
+  <section id="jira">
+   <h2>Test a service deadline in Jira</h2>
+   <p>Check how many past service requests would have met a proposed first reply or resolution deadline.</p>
+   <ol class="tasks">
+    <li>On a published Confluence page, choose <strong>Simulate with Tzu</strong> from the page actions. You can also paste a clause in <strong>New review</strong>.</li>
+    <li>Tzu checks a single deadline automatically. If there are several, select <strong>Test in Jira</strong> beside the one you want to check.</li>
+    <li>Check the project, customer and period under <strong>Review evidence</strong> or <strong>Choose Jira requests</strong>. Use <strong>Entire project</strong> only if the contract covers every request.</li>
+   </ol>
+   <div class="scope">
+    <div>
+     <h3>Which requests count?</h3>
+     <p>Service desk agents can see customer organizations. Tzu selects a customer when exactly one name matches the contract.</p>
+     <p>For first replies, confirm who counts as support. For resolution, check when the contract clock starts and stops.</p>
+    </div>
+    <div class="preview"><a href="/guide/jira.png" data-title="Choose Jira requests" aria-label="Enlarge screenshot. Choose Jira requests"><img loading="lazy" src="/guide/preview/jira.png" width="1900" height="1374" alt="Northwind example with the Help Desk project, customer, review period and first reply responder selected"><span class="expand" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7"/></svg></span></a></div>
+   </div>
+   <p>If prompted, select <strong>Preview matching requests</strong> and confirm the target. Open <strong>Evidence</strong> to see why individual requests missed the deadline.</p>
+   <a class="example" href="/demo.html?scenario=service">Try the service example <span aria-hidden="true">→</span></a>
+  </section>
+
+  <section id="monitor">
+   <h2>Track agreed terms</h2>
+   <ol class="tasks">
+    <li>As the review owner, open <strong>Decision</strong>, choose the agreed terms and select <strong>Record decision</strong>.</li>
+    <li>When the agreement takes effect, select <strong>Mark as active</strong>. Check the end date and confirm.</li>
+    <li>Enable alerts to receive updates in your Tzu <strong>Inbox</strong>. Tzu checks active terms hourly.</li>
+   </ol>
+  </section>
+
+  <section id="rovo">
+   <h2>Ask Tzu in Rovo Chat</h2>
+   <ol class="tasks">
+    <li>Open <strong>Ask Rovo</strong>, choose <strong>Browse agents</strong> and select <strong>Tzu</strong>.</li>
+    <li>Paste a review link saved on the same site. For a service review, use the result link containing <code>/runs/</code>.</li>
+    <li>For the lease, ask “What would I pay over 12 months at $21,000 a month?”</li>
+   </ol>
+   <p>Use a site with Rovo Chat, such as a <a href="https://developer.atlassian.com/platform/forge/provision-a-demo-development-site/">Forge demo site</a>. The Cloud Developer Bundle excludes Rovo Chat.</p>
+  </section>
+
+  <section id="mcp">
+   <h2>Connect an MCP client</h2>
+   <p>Use Tzu’s tools from a compatible AI client. A site admin needs to enable access for that installation.</p>
+   <ol class="tasks">
+    <li>In Atlassian Administration, open <strong>Apps</strong>, then <strong>Sites</strong>. Select your site and open <strong>Connected apps</strong>. Choose <strong>Tzu</strong> and select <strong>Enable tools</strong>.</li>
+    <li>For the shared installation, copy the <span class="copy-inline">server URL<button type="button" data-copy="mcp-server" aria-describedby="mcp-status" aria-label="Copy MCP server URL" title="Copy MCP server URL" hidden><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 4V3a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></g><path d="m5 12 4 4L19 6"/></svg></button></span> into your client. Marketplace installations use a <a href="https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/">different server URL</a>.
+     <p id="mcp-status" role="status"></p>
+     <p id="mcp-server"><code>https://mcp.atlassian.com/forge/c9a9806c-01dd-4f04-826e-0e56fbf10015</code></p>
+    </li>
+    <li>Sign in, select the site where you saved the review and check the permissions. Refresh the tool list, then paste your review link into the client.</li>
+   </ol>
+   <table aria-label="Tzu tools">
+    <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead>
+    <tbody>
+     <tr><th scope="row"><code>tzu_read</code></th><td>Reads the saved contract.</td></tr>
+     <tr><th scope="row"><code>tzu_context</code></th><td>Checks evidence, assumptions and gaps.</td></tr>
+     <tr><th scope="row"><code>tzu_simulate</code></th><td>Compares terms and costs.</td></tr>
+     <tr><th scope="row"><code>tzu_optimize</code></th><td>Tests alternative deadlines, quantities or prices.</td></tr>
+     <tr><th scope="row"><code>tzu_report</code></th><td>With owner confirmation, saves a private service or delivery report or returns a financial summary.</td></tr>
+    </tbody>
+   </table>
+   <p>You can also add the tools to an agent in Rovo Studio. To download a PDF, open <strong>Report</strong> in Tzu.</p>
+  </section>
+
+  <details id="sources"><summary>Where the sandbox data comes from</summary>
+    <p>The sandbox runs in your browser. The proposals, counteroffers and Rovo conversations are examples. Monitoring replays use saved records. Reloading clears your edits.</p>
+    <p><strong>Project delivery.</strong> The <a href="https://jira.atlassian.com/issues/?jql=project%20%3D%20JRASERVER%20AND%20issuetype%20%3D%20Bug">public Jira Data Center tracker</a> supplied 128 bugs fixed between 18 June and 16 December 2026 and 36 still open on 17 December. For this example, we count 19 in progress, 4 in review and 13 awaiting release as existing commitments. The proposed target is hypothetical. Individual fixes vary in effort.</p>
+    <p><strong>Service agreement.</strong> We selected 81 incidents opened at priority 2 in May 2016 from the <a href="https://doi.org/10.24432/C57S4H">Incident management process enriched event log</a> by C. Amaral, M. Fantinato and S. Peres, UCI Machine Learning Repository, under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. We retained one record per incident with its identifier, opening time and resolution time. Times use UTC because the source omits a time zone.</p>
+    <p><strong>Financial agreement.</strong> Section 1.06 of the <a href="https://www.sec.gov/Archives/edgar/data/1645260/000149315222024814/ex10-1.htm">Cleburne lease</a> lists five years of monthly base rent. Tzu compares the final two years. The $21,000 monthly counteroffer is an example. Other expenses are excluded.</p>
    </details>
-   <details id="jira"><summary>Test a deadline against Jira requests</summary>
-    <p class="body">Open a published Confluence page and select <strong>Simulate with Tzu</strong> from the page actions. You can also start with a clause in <strong>New review</strong>.</p>
-    <p class="body">Tzu checks a single service deadline automatically. If there are several, select <strong>Test in Jira</strong> beside one. Check the project and review period under <strong>Review evidence</strong> or <strong>Choose Jira requests</strong>. If you’re a service desk agent, Tzu lists the project’s customer organizations. If exactly one name matches the contract, Tzu selects it for you. Choose <strong>Entire project</strong> only if the contract covers every request.</p>
-    <div class="preview"><a href="/guide/jira.png" data-title="Choose Jira requests" aria-label="Enlarge screenshot. Choose Jira requests"><img src="/guide/jira.png" width="1900" height="1374" loading="lazy" alt="Northwind example with the Help Desk project, customer, review period and first reply responder selected"><span class="expand" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7"/></svg></span></a></div>
-    <p class="body">For first replies, confirm who counts as support. For resolution, check how the contract measures time. Select <strong>Preview matching requests</strong> and confirm the target. Open <strong>Evidence</strong> to see why a request missed the deadline.</p>
-    <a class="text-link" href="/demo.html">Try the sandbox <span aria-hidden="true">→</span></a>
-   </details>
-   <details id="rovo"><summary>Ask Tzu in Rovo</summary>
-    <p class="body">On a site with Rovo Chat, open <strong>Ask Rovo → Browse agents → Tzu</strong>. Paste the address of a review you saved on that site. Try the lease above and ask “What changes over 12 months if monthly rent is $21,000?”</p>
-    <p class="body">For a service review, copy the result link with <code>/runs/</code>. For a delivery review, try “What if we delivered 10 items in 56 days?”</p>
-    <p class="body">The Cloud Developer Bundle excludes Rovo Chat. Use a <a href="https://developer.atlassian.com/platform/forge/provision-a-demo-development-site/">Forge demo site</a> to test the agent.</p>
-   </details>
-   <details id="mcp"><summary>Connect Tzu to an MCP client</summary>
-    <p class="body">In Atlassian Administration, a site admin opens <strong>Apps → Sites → your site → Connected apps → Tzu</strong> and selects <strong>Enable tools</strong>.</p>
-    <p class="body">For the shared installation, add this <span class="copy-inline">server URL<button type="button" data-copy="mcp-server" aria-describedby="mcp-status" aria-label="Copy MCP server URL" title="Copy MCP server URL" hidden><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 4V3a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></g><path d="m5 12 4 4L19 6"/></svg></button></span> to your client. Sign in, select the site and review the permissions. The <a href="https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/#connect-tools-to-third-party-ai-clients-preview">server URL</a> depends on the installed app, so Marketplace installations use a different address.</p>
-    <p id="mcp-status" role="status"></p>
-    <p class="body" id="mcp-server"><code>https://mcp.atlassian.com/forge/c9a9806c-01dd-4f04-826e-0e56fbf10015</code></p>
-    <p class="body">Paste a saved Tzu link into your client or a Rovo Studio agent with Tzu’s tools. Use <code>tzu_read</code> to read the contract, <code>tzu_context</code> to check the evidence, <code>tzu_simulate</code> to compare terms and costs, and <code>tzu_optimize</code> to test a counteroffer.</p>
-    <p class="body">Only the owner can confirm <code>tzu_report</code>. It saves a private service or delivery report or returns a financial summary. Open <strong>Report</strong> in Tzu to export a PDF.</p>
-   </details>
-   <details id="monitor"><summary>Track agreed terms</summary><p class="body">As the owner, open <strong>Decision</strong> and record what you agreed. Select <strong>Mark as active</strong>, check the end date and confirm. If you enable alerts, Tzu checks active terms hourly and sends updates to your Tzu inbox.</p></details>
-   <details id="sources"><summary>Where the sandbox data comes from</summary>
-    <p class="body">The sandbox runs in your browser. The proposals, counteroffers and Rovo conversations are examples. Monitoring replays use saved records. Reloading clears your edits.</p>
-    <p class="body"><strong>Project delivery.</strong> The <a href="https://jira.atlassian.com/issues/?jql=project%20%3D%20JRASERVER%20AND%20issuetype%20%3D%20Bug">public Jira Data Center tracker</a> supplied 128 bugs fixed between 18 June and 16 December 2026 and 36 still open on 17 December. For this example, we count 19 in progress, 4 in review and 13 awaiting release as existing commitments. The proposed target is hypothetical. Individual fixes vary in effort.</p>
-    <p class="body"><strong>Service agreement.</strong> We selected 81 incidents opened at priority 2 in May 2016 from the <a href="https://doi.org/10.24432/C57S4H">Incident management process enriched event log</a> by C. Amaral, M. Fantinato and S. Peres, UCI Machine Learning Repository, under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. We retained one record per incident with its identifier, opening time and resolution time. Times use UTC because the source omits a time zone.</p>
-    <p class="body"><strong>Financial agreement.</strong> Section 1.06 of the <a href="https://www.sec.gov/Archives/edgar/data/1645260/000149315222024814/ex10-1.htm">Cleburne lease</a> lists five years of monthly base rent. Tzu compares the final two years. The $21,000 monthly counteroffer is an example. Other expenses are excluded.</p>
-   </details>
-   <details id="help"><summary>Fix missing results or access</summary>
-    <p class="body">If Jira is missing, ask your admin to check <a href="https://support.atlassian.com/organization-administration/docs/managing-an-installed-app/">connected apps</a>. If customer organizations are missing, check that you’re an agent on that service desk and that your admin has approved the latest Tzu permissions. If no requests match, check the month, request types and customer filter.</p>
-    <p class="body">If AI is unavailable, use <strong>Review other terms</strong> to enter the details manually. You can compare a single month. Forecasting needs at least six complete recent months.</p>
-   </details>
-  </div>
- </section>
- <section id="support" class="further"><h2>Support</h2>
-  <div><p>Send the step you reached and the error message to <a href="mailto:tzu@muwa.io">tzu@muwa.io</a>. Leave out contract text, ticket details and account credentials.</p></div>
- </section>
+
+  <section id="help">
+   <h2>Troubleshooting</h2>
+   <dl>
+    <dt>Jira is missing</dt>
+    <dd>Ask your site admin to check Tzu in <a href="https://support.atlassian.com/organization-administration/docs/managing-an-installed-app/">Connected apps</a> on the same site as Confluence.</dd>
+    <dt>Customer names are missing</dt>
+    <dd>Check that you’re an agent on the service desk and that your admin has approved the latest Tzu permissions.</dd>
+    <dt>No requests match</dt>
+    <dd>Check the month, request types and customer filter. You can compare one month. Forecasting needs at least six complete recent months.</dd>
+    <dt>AI is unavailable</dt>
+    <dd>Open <strong>Review other terms</strong> to enter the details manually.</dd>
+   </dl>
+  </section>
+  <section id="support">
+   <h2>Contact support</h2>
+   <p>Email <a href="mailto:tzu@muwa.io">tzu@muwa.io</a> with the step you reached and the error message. Leave out contract text, ticket details and account credentials.</p>
+  </section>
+ </article>
  <dialog aria-labelledby="enlarged-title"><div class="dialog-head"><strong id="enlarged-title"></strong><form method="dialog"><button autofocus>Close <span aria-hidden="true">×</span></button></form></div><div class="zoom"><img alt=""></div></dialog>
 </main>
-<footer class="frame"><span>© 2026 Tzu</span><nav aria-label="Footer"><a href="/setup/#support">Support</a><a href="/privacy/">Privacy</a></nav></footer>
+<footer class="wrap guide-footer"><span>© 2026 Tzu</span><nav aria-label="Footer"><a href="/setup/">Setup</a><a href="/setup/#support">Support</a><a href="/privacy/">Privacy</a></nav></footer>
 <script type="module" src="/src/guide.ts"></script>
 </body></html>
