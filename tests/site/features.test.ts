@@ -110,6 +110,7 @@ describe('public contract examples', () => {
       total: 81,
       rate: 54.3,
       missed: 37,
+      weekendMisses: 13,
       trial: { met: 58, rate: 71.6 },
       offer: { met: 73, rate: 90.1 },
       offerDays: 13,

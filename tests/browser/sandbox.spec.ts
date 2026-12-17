@@ -581,8 +581,8 @@ test('the service example, tour, sandbox and Rovo choices stay in sync', async (
     const card = page.getByRole('figure', { name: 'Service agreement review' })
     for (const claim of [
       'The support provider must resolve 90% of Priority 2 tickets within 24 hours',
-      'This deadline includes weekends.',
-      'A ticket opened on Friday is due on Saturday, even if your team is off until Monday.',
+      '37 of 81 Jira tickets would be late.',
+      '13 of those deadlines fell on weekends.',
     ])
       await expect(card).toContainText(claim)
     await expect(card.getByRole('definition')).toHaveCount(0)
