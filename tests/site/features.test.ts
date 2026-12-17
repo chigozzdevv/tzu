@@ -91,6 +91,19 @@ describe('public contract examples', () => {
     expect(source.passages[0]?.text).toContain(stats.lease.monthly)
     expect(source.passages[0]?.text).not.toContain(stats.lease.offer)
   })
+  it('counts weekend deadlines among the missed tickets, regardless of when they closed', () => {
+    expect(stats.service).toMatchObject({
+      total: 81,
+      allowedLate: 8,
+      missed: 37,
+      weekendMisses: 13,
+    })
+    expect(proposal.rows.find((row) => row.id === 'INC0026950')).toMatchObject({
+      status: 'missed',
+      deadline: Date.parse('2016-05-07T15:21:00Z'),
+      resolved: Date.parse('2016-05-09T08:38:00Z'),
+    })
+  })
   it('finds the first whole-day deadline to reach 90% for the May cohort', () => {
     expect(new Set(support.tickets.map((t) => t.key)).size).toBe(81)
     expect(stats.service).toMatchObject({

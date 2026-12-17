@@ -65,16 +65,21 @@
   </div>
   <figure class="pledge span-5 start-8" aria-label="Service agreement review">
    <div class="pledge__sheet">
-    <p class="pledge__title">Service agreement</p>
-    <p class="pledge__state">Example terms · May 2016 data</p>
-    <span class="pledge__line" aria-hidden="true"></span><span class="pledge__line" aria-hidden="true"></span>
-    <p class="pledge__clause">Resolve {{target}}% of priority 2 incidents within <mark>{{hours}} hours</mark>.</p>
+    <p class="pledge__title">Proposed service agreement</p>
+    <p class="pledge__clause">The support provider must resolve {{target}}% of Priority 2 tickets within <mark>{{hours}} hours</mark>.</p>
    </div>
    <figcaption class="pledge__note">
-    <img class="pledge__logo" src="/brand/tzu.svg" alt="Tzu" width="40" height="20">
-    <strong class="pledge__verdict">{{rate}}% resolved on time</strong>
-    <span class="pledge__why">{{met}} of {{total}} incidents met the deadline.</span>
-    <span class="pledge__fix"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="var(--accent)"/><path d="m5.8 10.4 2.9 2.9 5.5-6" fill="none" stroke="var(--accent-ink)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>A <strong>{{offerDays}}-day deadline</strong> would have covered <strong>{{offerRate}}%</strong>.</span></span>
+    <div class="pledge__source">
+     <img class="pledge__logo" src="/brand/tzu.svg" alt="Tzu" width="34" height="17">
+     <span>{{total}} tickets · May 2016</span>
+    </div>
+    <strong class="pledge__verdict">Friday tickets are due Saturday.</strong>
+    <dl class="pledge__comparison">
+     <div><dt>Late tickets allowed</dt><dd>{{allowedLate}}</dd></div>
+     <div><dt>Late in this test</dt><dd>{{missed}}</dd></div>
+    </dl>
+    <p class="pledge__why">{{weekendMisses}} of the {{missed}} were due on weekends.</p>
+    <p class="pledge__fix"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2"/></svg>Try counting only business hours.</p>
    </figcaption>
   </figure>
  </div></div>

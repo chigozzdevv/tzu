@@ -39,11 +39,10 @@ export default defineConfig({
         const values: Record<string, number> = {
           target: service.target,
           hours: service.hours,
-          met: service.met,
           total: service.total,
-          rate: service.rate,
-          offerDays: service.offerDays,
-          offerRate: service.offer.rate,
+          allowedLate: service.allowedLate,
+          missed: service.missed,
+          weekendMisses: service.weekendMisses,
         }
         return html.replace(/{{(\w+)}}/g, (_, key: string) => {
           if (values[key] === undefined) throw Error('Unknown homepage figure ' + key)
