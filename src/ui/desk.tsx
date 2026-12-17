@@ -3,9 +3,11 @@ import { type ComponentType, createContext, type ReactNode, useContext } from 'r
 import type { Entry } from '@/shared/portfolio'
 import type { Client } from '@/ui/client'
 
+export type Deletion = { id: string; title: string; active: boolean; detail?: string }
+
 type Desk = {
+  askDelete?: (review: Deletion) => void
   access?: ComponentType<{
-    archived?: boolean
     client: Client
     review: string
     installation: string

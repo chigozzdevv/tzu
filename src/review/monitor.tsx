@@ -24,7 +24,7 @@ import { dateLabel, type EventKind, type LiveResult, money, type Watch } from '@
 import type { ReviewData } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { reviewPath } from '@/ui/client'
-import { Share } from '@/ui/contract-links'
+import { DeleteAction, Share } from '@/ui/contract-links'
 import { Heading, useDesk } from '@/ui/desk'
 import { clockName, goal, hour, metricName, period, serviceName, timestamp } from '@/ui/format'
 import { Dialog, More } from '@/ui/overlay'
@@ -358,12 +358,13 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
               <History />
               Review history
             </button>
-            {access && data.canEdit && (
+            {access && data.canEdit && !data.replacedBy && (
               <button type="button" onClick={() => setPopup('share')}>
                 <Users />
-                {client.local ? 'Manage review' : 'Share review'}
+                Share review
               </button>
             )}
+            {data.canEdit && <DeleteAction id={id} title={data.source.title} active />}
           </More>
         </div>
       </Heading>

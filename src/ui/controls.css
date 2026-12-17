@@ -23,6 +23,11 @@
 .desk .report-tools select {
   min-width: 156px;
 }
+.desk .sheet-modal .delete-review strong {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .desk .stages button.bare {
   flex-direction: row;
   align-items: baseline;
@@ -113,6 +118,25 @@
   width: 16px;
   height: 16px;
   color: var(--sub);
+}
+.desk .more .more-list .delete-action,
+.desk .delete-action svg {
+  color: #b42318;
+}
+.desk .more .more-list .delete-action:hover {
+  background: #fff3f2;
+}
+.desk .sheet-modal .delete-confirm {
+  background: #b42318;
+  border-color: transparent;
+  color: white;
+  padding-inline: 16px;
+}
+.desk .sheet-modal .delete-confirm:enabled:hover {
+  background: #941c13;
+}
+.desk .delete-review p {
+  margin: 8px 0 0;
 }
 .desk .sheet-modal {
   width: min(460px, calc(100% - 32px));

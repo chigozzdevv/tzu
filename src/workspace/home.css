@@ -179,6 +179,26 @@
   position: relative;
   z-index: 1;
 }
+.desk .row-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  position: relative;
+}
+.desk .row-actions .bare.tool {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  color: var(--sub);
+}
+.desk .row-actions .bare.tool:is(:hover, [aria-expanded="true"]) {
+  background: var(--shade);
+  color: var(--ink);
+}
+.desk .row-actions .more-list {
+  min-width: 176px;
+}
 @container (max-width: 740px) {
   .desk .library-tools {
     flex-direction: column-reverse;
@@ -196,7 +216,7 @@
   }
   .desk .contracts tr {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: start;
     gap: 6px 4px;
     padding-block: 13px;
@@ -220,6 +240,13 @@
   }
   .desk .contracts td:last-child {
     justify-self: end;
+  }
+  .desk .row-actions .bare.tool {
+    width: 44px;
+    height: 44px;
+  }
+  .desk .contracts .row-actions .more-list button {
+    min-height: 44px;
   }
   .desk table.contracts {
     margin-top: 0;

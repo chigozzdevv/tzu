@@ -1,8 +1,8 @@
-import { ArrowUpRight, History, RefreshCw, Users } from 'lucide-react'
+import { ArrowUpRight, History, RefreshCw, Trash2, Users } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import type { ReviewData, Source } from '@/shared/review'
 import { reviewPath } from '@/ui/client'
-import { useDesk } from '@/ui/desk'
+import { type Deletion, useDesk } from '@/ui/desk'
 import { Dialog, More } from '@/ui/overlay'
 
 export function OriginalPage({ source, compact = false }: { source: Source; compact?: boolean }) {
@@ -18,6 +18,17 @@ export function OriginalPage({ source, compact = false }: { source: Source; comp
     >
       {!compact && <span>Open in Confluence</span>}
       <ArrowUpRight size={17} aria-hidden="true" />
+    </button>
+  )
+}
+
+export function DeleteAction(props: Deletion) {
+  const { askDelete } = useDesk()
+  if (!askDelete) return null
+  return (
+    <button type="button" className="delete-action" onClick={() => askDelete(props)}>
+      <Trash2 />
+      Delete review
     </button>
   )
 }
@@ -57,11 +68,14 @@ export function ContractLinks({
           <History />
           Review history
         </button>
-        {access && data.canEdit && (
+        {access && data.canEdit && !data.replacedBy && (
           <button type="button" onClick={() => share(true)}>
             <Users />
-            {client.local ? 'Manage review' : 'Share review'}
+            Share review
           </button>
+        )}
+        {data.canEdit && (
+          <DeleteAction id={data.review.id} title={data.source.title} active={!!data.watch} />
         )}
       </More>
       {sharing && <Share data={data} close={() => share(false)} />}
@@ -72,13 +86,8 @@ export function Share({ data, close }: { data: ReviewData; close: () => void }) 
   const { access: Access, client } = useDesk()
   if (!Access) return null
   return (
-    <Dialog title={client.local ? 'Manage review' : 'Share review'} close={close}>
-      <Access
-        archived={!!data.replacedBy}
-        client={client}
-        review={data.review.id}
-        installation={data.installation}
-      />
+    <Dialog title="Share review" close={close}>
+      <Access client={client} review={data.review.id} installation={data.installation} />
     </Dialog>
   )
 }

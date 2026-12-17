@@ -1,18 +1,30 @@
 import { Ellipsis, X } from 'lucide-react'
-import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 
 export function Dialog({
   title,
   close,
   children,
+  busy,
+  description,
 }: {
   title: string
   close: () => void
   children: ReactNode
+  busy?: boolean
+  description?: string
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const id = useId()
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = dialog.current
     el?.showModal()
     return () => el?.close()
@@ -20,16 +32,17 @@ export function Dialog({
   return (
     <dialog
       aria-labelledby={id}
+      aria-describedby={description}
       className="sheet-modal"
       ref={dialog}
       onCancel={(e) => {
         e.preventDefault()
-        close()
+        if (!busy) close()
       }}
     >
       <div className="tc-row modal-title">
         <h2 id={id}>{title}</h2>
-        <button type="button" className="bare" aria-label="Close" onClick={close}>
+        <button type="button" className="bare" aria-label="Close" disabled={busy} onClick={close}>
           <X size={18} />
         </button>
       </div>
@@ -54,6 +67,19 @@ export function More({
   const button = useRef<HTMLButtonElement>(null)
   const focus = useRef<'first' | 'last' | null>(null)
   const id = useId()
+  useLayoutEffect(() => {
+    if (!open) return
+    const list = root.current?.querySelector('fieldset')
+    const rect = button.current?.getBoundingClientRect()
+    if (!list || !rect) return
+    if (
+      rect.bottom + list.offsetHeight + 8 > window.innerHeight &&
+      rect.top >= list.offsetHeight + 8
+    ) {
+      list.style.top = 'auto'
+      list.style.bottom = 'calc(100% + 4px)'
+    }
+  }, [open])
   const focusItem = useCallback(() => {
     if (!focus.current) return
     const items = root.current?.querySelectorAll<HTMLButtonElement>('fieldset button:enabled')

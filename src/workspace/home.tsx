@@ -1,10 +1,12 @@
-import { Bell, BellOff, Plus, Search } from 'lucide-react'
+import { ArrowUpRight, Bell, BellOff, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Alerts } from '@/review/monitor'
 import { dateLabel, type Entry } from '@/shared/portfolio'
 import { entryPath } from '@/ui/client'
+import { DeleteAction } from '@/ui/contract-links'
 import { useDesk } from '@/ui/desk'
 import { obligationName } from '@/ui/format'
+import { More } from '@/ui/overlay'
 
 function update(row: Entry) {
   if (row.unavailable) return 'Source access lost'
@@ -135,7 +137,7 @@ export function Home() {
       <table className="contracts">
         <thead>
           <tr>
-            {['Contract', 'Status', 'Next step', 'Renewal', 'Alerts'].map((s) => (
+            {['Contract', 'Status', 'Next step', 'Renewal', 'Actions'].map((s) => (
               <th key={s}>{s}</th>
             ))}
           </tr>
@@ -172,21 +174,41 @@ export function Home() {
               </td>
               <td>{row.watch?.policy.renewal ? dateLabel(row.watch.policy.renewal) : '—'}</td>
               <td>
-                {row.watch ? (
-                  <button
-                    type="button"
-                    className="tc-link"
-                    aria-label={
-                      (row.watch.policy.enabled ? 'Manage' : 'Set up') + ' alerts for ' + row.title
-                    }
-                    title={row.watch.policy.enabled ? 'Manage alerts' : 'Set up alerts'}
-                    onClick={() => show(row)}
-                  >
-                    {row.watch.policy.enabled ? <Bell size={16} /> : <BellOff size={16} />}
-                  </button>
-                ) : (
-                  '—'
-                )}
+                <div className="row-actions">
+                  {row.watch && (
+                    <button
+                      type="button"
+                      className="bare tool"
+                      aria-label={
+                        (row.watch.policy.enabled ? 'Manage' : 'Set up') +
+                        ' alerts for ' +
+                        row.title
+                      }
+                      title={row.watch.policy.enabled ? 'Manage alerts' : 'Set up alerts'}
+                      onClick={() => show(row)}
+                    >
+                      {row.watch.policy.enabled ? <Bell size={16} /> : <BellOff size={16} />}
+                    </button>
+                  )}
+                  <More label={'More actions for ' + row.title}>
+                    {!row.unavailable && (
+                      <button type="button" onClick={() => client.navigate(entryPath(row))}>
+                        <ArrowUpRight />
+                        Open review
+                      </button>
+                    )}
+                    <DeleteAction
+                      id={row.id}
+                      title={row.title}
+                      active={!!(row.watch || row.active)}
+                      detail={
+                        row.link || (all.get(row.id)?.length ?? 0) > 1
+                          ? obligationName(row)
+                          : undefined
+                      }
+                    />
+                  </More>
+                </div>
               </td>
             </tr>
           ))}

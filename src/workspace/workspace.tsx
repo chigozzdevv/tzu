@@ -3,9 +3,10 @@ import { type ComponentType, useCallback, useEffect, useMemo, useRef, useState }
 import type { Output } from '@/shared/invoke'
 import { Brand } from '@/ui/brand'
 import type { Client } from '@/ui/client'
-import { DeskContext } from '@/ui/desk'
+import { type Deletion, DeskContext } from '@/ui/desk'
 import { Spinner } from '@/ui/spinner'
 import { Access } from '@/workspace/access'
+import { DeleteReview } from '@/workspace/delete-review'
 import { Home } from '@/workspace/home'
 import { Inbox } from '@/workspace/inbox'
 import { Intake } from '@/workspace/intake'
@@ -60,6 +61,7 @@ export function Workspace({ connect, scope }: Options & { connect: Connect }) {
   const [locked, lock] = useState('')
   const [issue, warn] = useState('')
   const [site, load] = useState<Output<'welcome'>>()
+  const [deletion, askDelete] = useState<Deletion>()
   const refresh = useRef<() => void>(() => {})
   const reload = useCallback(() => refresh.current(), [])
   const historyStack = useRef<string[]>([])
@@ -181,7 +183,8 @@ export function Workspace({ connect, scope }: Options & { connect: Connect }) {
   const desk = useMemo(
     () =>
       client && {
-        access: Access,
+        access: client.local ? undefined : Access,
+        askDelete: client.sandbox ? undefined : askDelete,
         client,
         items: site?.recent ?? [],
         tabs: tabs.current,
@@ -261,6 +264,24 @@ export function Workspace({ connect, scope }: Options & { connect: Connect }) {
               <Screen scope={scope} client={client} path={screen} />
             </div>
             {underlying && <Screen scope={scope} client={client} path={path} />}
+            {deletion && (
+              <DeleteReview
+                review={deletion}
+                close={() => askDelete(undefined)}
+                deleted={() => {
+                  askDelete(undefined)
+                  load(
+                    (current) =>
+                      current && {
+                        ...current,
+                        recent: current.recent.filter((r) => r.id !== deletion.id),
+                      },
+                  )
+                  if (isHome) reload()
+                  else client.navigate('/')
+                }}
+              />
+            )}
           </DeskContext.Provider>
         ) : (
           <Spinner label="Loading contracts" />
