@@ -1,16 +1,10 @@
 import { Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import type { Obligation } from '@/shared/insights'
-import type { Plan, PlanRecord, Price } from '@/shared/portfolio'
+import { hasCounteroffer, type Plan, type PlanRecord, type Price } from '@/shared/portfolio'
 import type { Source } from '@/shared/review'
 
-export function hasCounteroffer({ offer, proposal }: Plan) {
-  return (
-    offer.amount !== proposal.amount ||
-    offer.charge !== proposal.charge ||
-    offer.due !== proposal.due
-  )
-}
+export { hasCounteroffer }
 export function PriceFields({
   title,
   price,

@@ -21,15 +21,24 @@ if (source.modules['rovo:mcp'] || source.modules['rovo:skill'] || source.app.rov
 }
 const actions = source.modules.action
 const tools = source.modules['rovo:mcp']?.[0]?.tools
-const expected = ['tzu_scope', 'tzu_compare', 'tzu_deadlines']
+const expected = ['tzu_read', 'tzu_context', 'tzu_simulate', 'tzu_optimize', 'tzu_report']
+const native = source.modules['rovo:agent']?.[0]?.actions
 if (
   source.modules['rovo:mcp']?.length !== 1 ||
-  tools?.length !== expected.length ||
-  expected.some(
-    (key) => !tools.includes(key) || actions.find((a) => a.key === key)?.actionVerb !== 'GET',
-  )
+  source.modules['rovo:agent']?.length !== 1 ||
+  actions.length !== expected.length ||
+  [tools, native].some(
+    (keys) => keys?.length !== expected.length || expected.some((key) => !keys.includes(key)),
+  ) ||
+  expected.some((key) => {
+    const action = actions.find((a) => a.key === key)
+    return (
+      action?.actionVerb !== (key === 'tzu_report' ? 'CREATE' : 'GET') ||
+      !action.inputs?.result_url?.required
+    )
+  })
 )
-  throw Error('Tzu MCP must expose exactly the three approved read-only actions.')
+  throw Error('Rovo and MCP must share all five Tzu actions. Only tzu_report may create a report.')
 const unregistered = !source.app.id
 const file = 'check-' + randomUUID() + '.local.yml'
 if (unregistered) source.app.id = 'ari:cloud:ecosystem::app/' + randomUUID()

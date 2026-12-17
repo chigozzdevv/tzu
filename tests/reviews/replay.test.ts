@@ -11,7 +11,15 @@ import { deputy } from '@/cli/deputy'
 import { gusto } from '@/cli/gusto'
 import { send, signed } from '@/cli/operations'
 import { organizationAtCreation } from '@/evidence/history'
-import { handler, ingest, mcpCompare, mcpDeadlines, mcpScope } from '@/index'
+import {
+  gatherContext,
+  generateReport,
+  handler,
+  ingest,
+  optimize,
+  readContract,
+  simulate,
+} from '@/index'
 import { type ForecastJob, runForecast } from '@/jobs/forecast'
 import { calculate, type Job } from '@/jobs/replay'
 import { publish } from '@/monitor/health'
@@ -20,7 +28,6 @@ import { checkContract, monitor, schedule } from '@/monitor/worker'
 import * as privacy from '@/privacy/agent'
 import { cleanup } from '@/privacy/cleanup'
 import { expense } from '@/review/receipts'
-import { gatherContext, generateReport, optimize, readContract, simulate } from '@/rovo'
 import { current, draft } from '@/samples/renewal'
 import { transfer } from '@/server/transfer'
 import { variance } from '@/shared/expenses'
@@ -670,7 +677,10 @@ it('travels from page to verified results to one private report on retry', async
     code: 'forbidden',
   })
   expect(
-    await simulate({ review_id: review, run_id: run }, { principal: { accountId: 'owner' } }),
+    await simulate(
+      { result_url: '/apps/123/reviews/' + review + '/runs/' + run },
+      { principal: { accountId: 'owner' } },
+    ),
   ).toMatchObject({
     status: 'forbidden',
   })
@@ -740,62 +750,64 @@ it('replays a saved result through MCP without disclosing requests, costs or raw
   const who = { principal: { accountId: 'owner' } }
   const url = '/apps/123/reviews/' + review + '/runs/' + run
   const input = { result_url: 'https://team.atlassian.net' + url }
-  const scope = await mcpScope(input, who)
+  const scope = await gatherContext(input, who)
   expect(scope).toMatchObject({ observed: 1, url, targetPercent: 95, monthly: [{ missed: 1 }] })
-  const compared = await mcpCompare({ ...input, minutes: 151 }, who)
+  const compared = await simulate({ ...input, minutes: 151 }, who)
   expect(compared).toMatchObject({
     service: 'Core',
     testedMinutes: 151,
-    proposal: [{ missed: 1 }],
-    tested: [{ met: 1 }],
+    monthly: [{}, { months: [{ missed: 1 }] }, { name: 'What if', months: [{ met: 1 }] }],
   })
-  expect(await mcpDeadlines({ ...input, times: '149, 151' }, who)).toMatchObject({
+  expect(await optimize({ ...input, times: '149, 151' }, who)).toMatchObject({
     status: 'needs_input',
   })
-  const best = await mcpDeadlines({ ...input, service: 'Core', times: '149, 151' }, who)
+  const best = await optimize({ ...input, service: 'Core', times: '149, 151' }, who)
   expect(best).toMatchObject({ shortestPassingMinutes: 151, coverageRestored: true })
   expect(JSON.stringify([scope, compared, best])).not.toMatch(
     /HELP-|First reply within|staffing|events|tickets|passages|hourly|accountId|comment|currency|payroll/i,
   )
-  expect(await mcpScope({ result_url: url }, who)).toEqual(scope)
+  expect(await gatherContext({ result_url: url }, who)).toEqual(scope)
   expect(chat).not.toHaveBeenCalled()
 })
 it('denies MCP reads after revocation and rejects forbidden inputs and mismatched installations', async () => {
   const { review, run } = await fixture()
   const who = { principal: { accountId: 'owner' } }
   const input = { result_url: '/apps/123/reviews/' + review + '/runs/' + run }
-  expect(await mcpScope({ ...input, context: who }, {})).toMatchObject({ status: 'forbidden' })
-  expect(await mcpScope({ ...input, actor: 'owner' }, who)).toMatchObject({ status: 'invalid' })
+  expect(await gatherContext({ ...input, context: who }, {})).toMatchObject({ status: 'forbidden' })
+  expect(await gatherContext({ ...input, actor: 'owner' }, who)).toMatchObject({
+    status: 'invalid',
+  })
   expect(
-    await mcpScope({ result_url: input.result_url.replace('/123/', '/456/') }, who),
+    await gatherContext({ result_url: input.result_url.replace('/123/', '/456/') }, who),
   ).toMatchObject({ status: 'forbidden' })
-  expect(await mcpScope(input, { principal: { accountId: 'outsider' } })).toMatchObject({
+  expect(await gatherContext(input, { principal: { accountId: 'outsider' } })).toMatchObject({
     status: 'forbidden',
   })
   expect(
-    await mcpScope({ result_url: 'https://invalid.example' + input.result_url }, who),
+    await gatherContext({ result_url: 'https://invalid.example' + input.result_url }, who),
   ).toMatchObject({ status: 'invalid' })
-  expect(await mcpCompare({ ...input, minutes: 0 }, who)).toMatchObject({ status: 'invalid' })
-  expect(await mcpDeadlines({ ...input, times: '1,'.repeat(20) + '2' }, who)).toMatchObject({
+  expect(await simulate({ ...input, minutes: 0 }, who)).toMatchObject({ status: 'invalid' })
+  expect(await optimize({ ...input, times: '1,'.repeat(20) + '2' }, who)).toMatchObject({
     status: 'invalid',
   })
-  expect(await mcpScope({ ...input, operation_id: review }, who)).toMatchObject({
+  expect(await gatherContext({ ...input, operation_id: review }, who)).toMatchObject({
     status: 'invalid',
   })
   flags.denied = true
-  expect(await mcpCompare({ ...input, minutes: 90 }, who)).toMatchObject({ status: 'forbidden' })
+  expect(await simulate({ ...input, minutes: 90 }, who)).toMatchObject({ status: 'forbidden' })
 })
 it('resolves a unique review result and service for reads, never guesses or writes implicitly', async () => {
   const { review, run, input } = await fixture()
   const who = { principal: { accountId: 'owner' } }
-  const args = { review_id: review }
+  const args = { result_url: '/apps/123/reviews/' + review }
   const link = { result_url: '/apps/123/reviews/' + review }
   expect(await gatherContext(args, who)).toMatchObject({
     observed: 1,
     url: link.result_url + '/runs/' + run,
   })
   expect(await simulate({ ...args, minutes: 151 }, who)).toMatchObject({
-    tested: { service: 'Core', minutes: 151 },
+    service: 'Core',
+    testedMinutes: 151,
   })
   expect(await simulate({ ...args, service: 'Unlisted', minutes: 151 }, who)).toMatchObject({
     status: 'needs_input',
@@ -804,29 +816,33 @@ it('resolves a unique review result and service for reads, never guesses or writ
     status: 'needs_input',
     services: ['Core', 'Integrations'],
   })
-  expect(await generateReport({ ...args, operation_id: 'a'.repeat(32) }, who)).toMatchObject({
+  expect(await generateReport(args, who)).toMatchObject({
     status: 'needs_input',
   })
-  expect(await mcpCompare({ ...link, minutes: 151 }, who)).toMatchObject({ service: 'Core' })
-  expect(await mcpScope(link, { principal: { accountId: 'stranger' } })).toMatchObject({
+  expect(await simulate({ ...link, minutes: 151 }, who)).toMatchObject({ service: 'Core' })
+  expect(await gatherContext(link, { principal: { accountId: 'stranger' } })).toMatchObject({
     status: 'forbidden',
   })
   const second = await ok('save', {
     ...input,
     scenarios: [{ ...draft, limits: [{ service: 'Core', minutes: 120 }] }],
   })
-  expect(await optimize({ ...args, run_id: second.id }, who)).toMatchObject({
-    service: 'Core',
-    best: { minutes: 150 },
-  })
+  expect(await optimize({ result_url: args.result_url + '/runs/' + second.id }, who)).toMatchObject(
+    {
+      service: 'Core',
+      shortestPassingMinutes: 150,
+    },
+  )
   expect(await gatherContext(args, who)).toMatchObject({ status: 'needs_input' })
-  expect(await mcpScope(link, who)).toMatchObject({ status: 'needs_input' })
-  expect(await gatherContext({ ...args, run_id: run }, who)).toMatchObject({ observed: 1 })
+  expect(await gatherContext(link, who)).toMatchObject({ status: 'needs_input' })
+  expect(await gatherContext({ result_url: args.result_url + '/runs/' + run }, who)).toMatchObject({
+    observed: 1,
+  })
 })
 it('validates five native tool results and rejects a forged actor or nested settings', async () => {
   const { review, run } = await fixture()
   const who = { principal: { accountId: 'owner' } }
-  const args = { review_id: review, run_id: run }
+  const args = { result_url: '/apps/123/reviews/' + review + '/runs/' + run }
   expect(await readContract(args, who)).toMatchObject({ version: 1, passages: [{ minutes: 120 }] })
   expect(await readContract({ ...args, contextToken: 'token', orgId: 'org' }, who)).toMatchObject({
     total: 1,
@@ -834,22 +850,53 @@ it('validates five native tool results and rejects a forged actor or nested sett
     passages: [{ text: 'First reply within 2 hours' }],
   })
   expect(await simulate({ ...args, service: 'Core', minutes: 151 }, who)).toMatchObject({
-    tested: { minutes: 151 },
+    testedMinutes: 151,
     monthly: [{}, {}, { name: 'What if', months: [{ met: 1 }] }],
   })
   expect(await optimize({ ...args, service: 'Core', times: '149, 151' }, who)).toMatchObject({
-    best: { minutes: 151 },
+    shortestPassingMinutes: 151,
   })
   expect(await gatherContext(args, who)).toMatchObject({ observed: 1, zone: 'UTC' })
   expect(await simulate(args, who)).toMatchObject({ observed: 1, changes: [{ left: 0 }] })
   expect(await optimize({ ...args, service: 'Core' }, who)).toMatchObject({
-    best: { minutes: 150 },
+    shortestPassingMinutes: 150,
     coverageRestored: true,
     metric: 'first-reply',
   })
-  const operation_id = 'badfacadebadfacadebadfacade'
-  expect(await generateReport({ ...args, operation_id }, who)).toMatchObject({ revision: 1 })
-  expect(await generateReport({ ...args, operation_id }, who)).toMatchObject({ revision: 1 })
+  expect(await generateReport({ ...args, confirmed: true }, who)).toMatchObject({
+    status: 'forbidden',
+  })
+  expect(
+    await generateReport({ ...args, operation_id: randomUUID(), confirmed: true }, who),
+  ).toMatchObject({ status: 'expired' })
+  const preview = await generateReport(args, who)
+  expect(preview).toMatchObject({ status: 'confirmation_required' })
+  if (!preview || !('operation_id' in preview)) throw Error('Missing confirmation reference')
+  const { operation_id } = preview
+  expect(await generateReport({ ...args, operation_id }, who)).toMatchObject({ status: 'invalid' })
+  expect(
+    await generateReport(
+      { ...args, operation_id, confirmed: true },
+      { principal: { accountId: 'other' } },
+    ),
+  ).toMatchObject({ status: 'forbidden' })
+  expect(
+    await generateReport(
+      {
+        ...args,
+        operation_id,
+        confirmed: true,
+        result_url: args.result_url.replace(run, 'a'.repeat(64)),
+      },
+      who,
+    ),
+  ).toMatchObject({ status: 'changed' })
+  expect(await generateReport({ ...args, operation_id, confirmed: true }, who)).toMatchObject({
+    revision: 1,
+  })
+  expect(await generateReport({ ...args, operation_id, confirmed: true }, who)).toMatchObject({
+    revision: 1,
+  })
   expect(await generateReport({ ...args, operation_id, settings: {} }, who)).toMatchObject({
     status: 'invalid',
   })
@@ -1248,24 +1295,26 @@ it('collects all pages, verifies access across resumptions and exports a 241-req
   const { id: run } = await continued('save', args)
   await calculate({ review, id: run })
   const who = { principal: { accountId: 'owner' } }
-  const argsRovo = { review_id: review, run_id: run }
+  const argsRovo = { result_url: '/apps/123/reviews/' + review + '/runs/' + run }
   let part = await simulate(argsRovo, who)
   expect(part).toMatchObject({ status: 'continue' })
   if (!part || !('cursor' in part)) throw Error('Missing Rovo cursor')
-  expect(await simulate({ ...argsRovo, cursor: part.cursor, service: 'Core' }, who)).toMatchObject({
+  expect(
+    await simulate({ ...argsRovo, cursor: part.cursor, service: 'Core', minutes: 151 }, who),
+  ).toMatchObject({
     status: 'forbidden',
   })
   for (let i = 0; part && 'cursor' in part && i < 16; i++)
     part = await simulate({ ...argsRovo, cursor: part.cursor }, who)
   expect(part).toMatchObject({ observed: 241 })
   const check = { result_url: '/apps/123/reviews/' + review + '/runs/' + run }
-  let chunk = await mcpScope(check, who)
+  let chunk = await gatherContext(check, who)
   if (!chunk || !('cursor' in chunk)) throw Error('Missing MCP cursor')
-  expect(await mcpCompare({ ...check, minutes: 150, cursor: chunk.cursor }, who)).toMatchObject({
+  expect(await simulate({ ...check, minutes: 150, cursor: chunk.cursor }, who)).toMatchObject({
     status: 'forbidden',
   })
   for (let i = 0; chunk && 'cursor' in chunk && i < 16; i++)
-    chunk = await mcpScope({ ...check, cursor: chunk.cursor }, who)
+    chunk = await gatherContext({ ...check, cursor: chunk.cursor }, who)
   expect(chunk).toMatchObject({ observed: 241, monthly: [{ missed: 241 }] })
   const ready = await continued('result', { review, run })
   expect(ready?.results[1]?.monthly[0]).toMatchObject({ covered: 241, missed: 241 })
@@ -1510,7 +1559,7 @@ it('keeps the private source intact while protecting the model, its cache and Ro
   expect(prompt).not.toContain('Help Desk')
   const cache = [...db].filter(([key]) => key.includes('assistant:'))
   expect(cache).toHaveLength(1)
-  const args = { review_id: review }
+  const args = { result_url: '/apps/123/reviews/' + review }
   const rovo = await readContract(args, { principal: { accountId: 'owner' } })
   expect(rovo).toMatchObject({
     passages: [{ text: quote }, { text: expect.stringContaining('[EMAIL_') }],
@@ -1588,14 +1637,14 @@ it('round trips service aliases through MCP and Rovo without returning personal 
   const service = privacy.reviewFilter(review).mask(name)
   const who = { principal: { accountId: 'owner' } }
   const link = { result_url: '/apps/123/reviews/' + review + '/runs/' + run }
-  const args = { review_id: review, run_id: run }
-  const scoped = await mcpScope(link, who)
+  const args = { result_url: '/apps/123/reviews/' + review + '/runs/' + run }
+  const scoped = await gatherContext(link, who)
   expect(scoped).toMatchObject({ services: [{ service: 'Core' }, { service }] })
   const context = await gatherContext(args, who)
-  expect(context).toMatchObject({ services: ['Core', service] })
+  expect(context).toEqual(scoped)
   const result = await optimize({ ...args, service, times: '180' }, who)
   expect(result).toMatchObject({ service })
-  const tested = await mcpDeadlines({ ...link, service, times: '180' }, who)
+  const tested = await optimize({ ...link, service, times: '180' }, who)
   expect(tested).toMatchObject({ service })
   expect(JSON.stringify([scoped, context, result, tested])).not.toContain(name)
 })
@@ -2063,10 +2112,19 @@ it('enforces granular grants on both saved scenarios and replay results', () =>
     expect(state?.decisions).toEqual([])
     expect(
       JSON.stringify(
-        await simulate({ review_id: review, run_id: run }, { principal: { accountId: 'reader' } }),
+        await simulate(
+          { result_url: '/apps/123/reviews/' + review + '/runs/' + run },
+          { principal: { accountId: 'reader' } },
+        ),
       ),
     ).not.toContain('estimatedMonthlyCost')
     await ok('invite', { ...invite, grants: ['contract', 'evidence', 'finance'] })
+    const result_url = '/apps/123/reviews/' + review + '/runs/' + run
+    const who = { principal: { accountId: 'reader' } }
+    const financial = await simulate({ result_url }, who)
+    expect(financial).toMatchObject({ monthly: [{ currency: staffPlan.currency }] })
+    expect(JSON.stringify(financial)).not.toMatch(/hourly|staffing|payroll|accountId|pool|tickets/)
+    expect(await generateReport({ result_url }, who)).toMatchObject({ status: 'forbidden' })
     expect(await ok('readers', { review })).toEqual([
       { account: 'reader', grants: ['contract', 'evidence', 'finance'] },
     ])
@@ -3286,9 +3344,31 @@ it('routes a contract to project history, sprint and code evidence, with a live 
   expect(result.other).toEqual({ count: 1, hours: 4 })
   expect(requests.every((q) => q.startsWith('project = "APP" AND issuetype '))).toBe(true)
   const who = { principal: { accountId: 'owner' } }
-  const context = await gatherContext({ review_id: input.review }, who)
-  const mcp = await mcpScope({ result_url: '/apps/123/reviews/' + input.review }, who)
+  const context = await gatherContext({ result_url: '/apps/123/reviews/' + input.review }, who)
+  const mcp = await gatherContext({ result_url: '/apps/123/reviews/' + input.review }, who)
   expect(context).toMatchObject({ mode: 'delivery', unit: 'feature', quantity: 15, days: 42 })
+  const link = { result_url: '/apps/123/reviews/' + input.review }
+  const comparison = await simulate({ ...link, quantity: 1, days: 28 }, who)
+  expect(comparison).toMatchObject({
+    quantity: 15,
+    days: 42,
+    tested: { quantity: 1, days: 28, result: { reserved: 1 } },
+  })
+  expect(await optimize(link, who)).toHaveProperty('counteroffer')
+  expect(await simulate({ ...link, quantity: 1, minutes: 55 }, who)).toMatchObject({
+    status: 'invalid',
+  })
+  expect(await gatherContext(link, who)).toMatchObject({ quantity: 15, days: 42 })
+  expect(JSON.stringify(comparison)).not.toMatch(
+    /Private Jira story|APP-1|history":|Secret staff|payroll|accountId/,
+  )
+  const preview = await generateReport(link, who)
+  if (!preview || !('operation_id' in preview)) throw Error('Missing delivery report confirmation')
+  const confirmed = { ...link, confirmed: true, operation_id: preview.operation_id }
+  const saved = await generateReport(confirmed, who)
+  expect(saved).toMatchObject({ status: 'saved', revision: 1 })
+  expect(await generateReport(confirmed, who)).toEqual(saved)
+  expect((await ok('open', { review: input.review })).deliveryReports).toHaveLength(1)
   expect(mcp).toMatchObject({ mode: 'delivery', result: { status: 'short' } })
   expect(JSON.stringify([mcp, context])).not.toMatch(
     /APP-1|Product delivery|Secret staff|Private Jira story/,
@@ -3306,7 +3386,9 @@ it('routes a contract to project history, sprint and code evidence, with a live 
   })
   flags.denied = true
   expect(await invoke('investigate', input)).toMatchObject({ ok: false, code: 'forbidden' })
-  expect(await gatherContext({ review_id: input.review }, who)).toMatchObject({
+  expect(
+    await gatherContext({ result_url: '/apps/123/reviews/' + input.review }, who),
+  ).toMatchObject({
     status: 'forbidden',
   })
 })
@@ -3339,17 +3421,19 @@ it('resolves duplicate readings of one checked clause in MCP and Rovo without gu
     days: 42,
     linkedDevelopment: { linked: 1, open: 1 },
   }
-  expect(await mcpScope(link, who)).toMatchObject(expected)
-  expect(await gatherContext({ review_id: review }, who)).toMatchObject(expected)
+  expect(await gatherContext(link, who)).toMatchObject(expected)
+  expect(await gatherContext({ result_url: '/apps/123/reviews/' + review }, who)).toMatchObject(
+    expected,
+  )
   const choice = keyFor(review, 'investigated:' + second)
   db.set(choice, { project: 'APP', type: '9' })
-  expect(await mcpScope(link, who)).toMatchObject({ status: 'needs_input' })
+  expect(await gatherContext(link, who)).toMatchObject({ status: 'needs_input' })
   db.delete(choice)
-  expect(await mcpScope(link, who)).toMatchObject(expected)
+  expect(await gatherContext(link, who)).toMatchObject(expected)
   const key = keyFor(review, 'inquiry:' + second)
   const plan = await kvs.get<import('@/investigation/plan').Plan>(key)
   db.set(key, { ...plan, passage: 'p2' })
-  expect(await mcpScope(link, who)).toMatchObject({ status: 'needs_input' })
+  expect(await gatherContext(link, who)).toMatchObject({ status: 'needs_input' })
 })
 it('resolves only necessary choices, remembers the scope and keeps alternatives out of the saved assessment', async () => {
   const input = await deliveryContract('Deliver fifteen features within six weeks.', {
@@ -3637,4 +3721,64 @@ it('pins the approved evidence, confirms matching Jira work and checks active de
   expect(
     (await invoke('deliveryReport', { ...report, record: saved.report.id, save: false })).ok,
   ).toBe(false)
+})
+
+it('compares a saved payment schedule without changing it and binds financial reports to the reviewed revision', async () => {
+  const { review } = await ok('intake', {
+    documents: [{ title: 'Lease', kind: 'text', text: 'Monthly rent including a service charge.' }],
+  })
+  const price = { amount: 140, charge: 10, due: '2027-01-01' }
+  const schedule = {
+    review,
+    revision: 0,
+    reason: '',
+    notify: false,
+    plan: {
+      kind: 'lease' as const,
+      months: 12,
+      currency: 'USD',
+      zone: 'UTC',
+      passage: 'p1',
+      current: { ...price, amount: 110 },
+      proposal: price,
+      offer: { ...price, amount: 130 },
+      dates: [],
+    },
+  }
+  await ok('plan', schedule)
+  const who = { principal: { accountId: 'owner' } }
+  const link = { result_url: '/apps/123/reviews/' + review + '/schedule' }
+  expect(await gatherContext(link, who)).toMatchObject({
+    mode: 'financial',
+    months: 12,
+    hasCounteroffer: true,
+  })
+  expect(await simulate({ ...link, amount: 120.5 }, who)).toMatchObject({
+    currency: 'USD',
+    current: { total: 1440 },
+    proposal: { total: 1800 },
+    proposalChangeFromCurrent: 360,
+    counteroffer: { total: 1680 },
+    tested: { total: 1566, changeFromProposal: -234 },
+  })
+  expect(await optimize(link, who)).toMatchObject({ lowerCost: 'counteroffer' })
+  expect(await simulate({ ...link, amount: 0, days: 21 }, who)).toMatchObject({ status: 'invalid' })
+  expect(await simulate({ ...link, amount: -1 }, who)).toMatchObject({ status: 'invalid' })
+  expect(await simulate(link, { principal: { accountId: 'other' } })).toMatchObject({
+    status: 'forbidden',
+  })
+  expect((await ok('open', { review })).plan?.revision).toBe(1)
+  const preview = await generateReport(link, who)
+  if (!preview || !('operation_id' in preview)) throw Error('Missing confirmation reference')
+  const request = { ...link, operation_id: preview.operation_id, confirmed: true }
+  expect(await generateReport(request, who)).toMatchObject({
+    status: 'generated',
+    report: { proposal: { total: 1800 } },
+  })
+  await ok('plan', {
+    ...schedule,
+    revision: 1,
+    plan: { ...schedule.plan, proposal: { ...price, amount: 165 } },
+  })
+  expect(await generateReport(request, who)).toMatchObject({ status: 'changed' })
 })

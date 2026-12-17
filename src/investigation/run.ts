@@ -249,7 +249,7 @@ export async function investigate(actor: string, input: Question) {
   }
 }
 
-async function checkedInquiry(review: string) {
+export async function checkedInquiry(review: string) {
   const prefix = keyFor(review, 'inquiry:')
   const plans = await entries<Plan>(prefix)
   let clause: string | undefined
@@ -271,34 +271,4 @@ async function checkedInquiry(review: string) {
     if (!selected || plan.work.code) selected = { inquiry, choice, plan }
   }
   return selected
-}
-
-export async function deliveryContext(actor: string, review: string) {
-  const { review: record } = await access(review, actor)
-  if (record.owner !== actor) return
-  const checked = await checkedInquiry(review)
-  if (!checked) return
-  const { inquiry, plan } = checked
-  const assessment = await assess(actor, { review, inquiry }, false)
-  if (!assessment.result) return
-  return {
-    mode: 'delivery',
-    unit: plan.work.unit,
-    quantity: assessment.quantity,
-    days: assessment.days,
-    result: assessment.result,
-    checked: assessment.checked,
-    gaps: assessment.gaps,
-    linkedDevelopment: assessment.code,
-    otherWork: assessment.other,
-    ...(assessment.repository && {
-      bitbucket: {
-        merged: assessment.repository.merged,
-        open: assessment.repository.open,
-        through: assessment.repository.through,
-      },
-    }),
-    limitation:
-      'Historical comparisons assume similar work and staffing. Code activity alone cannot establish feature delivery.',
-  }
 }

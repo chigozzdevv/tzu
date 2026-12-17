@@ -114,3 +114,11 @@ export type Expense = {
 export type Actual = Completion | Expense
 export type Journal = { revision: number; records: (Actual & { created: number })[] }
 export const recordKey = (a: Actual) => ('item' in a ? a.item : a.month)
+
+export function hasCounteroffer({ offer, proposal }: Plan) {
+  return (
+    offer.amount !== proposal.amount ||
+    offer.charge !== proposal.charge ||
+    offer.due !== proposal.due
+  )
+}

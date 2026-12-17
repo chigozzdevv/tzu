@@ -171,7 +171,7 @@ async function storeReview(
   await kvs.set(actorKey(actor) + id, index(saved), { ttl: ttl(saved.expires) })
   return { review: id, installation: installation().installation }
 }
-async function visibleRuns(id: string) {
+export async function visibleRuns(id: string) {
   const records = await list<{
     id: string
     created: number
@@ -179,14 +179,6 @@ async function visibleRuns(id: string) {
     editableUntil?: number
   }>(keyFor(id, 'run:'))
   return records.filter((r) => r.expires > Date.now()).sort((a, b) => b.created - a.created)
-}
-// Read-only actions may resolve a review link to its only unexpired result.
-// The result still goes through the usual Jira and evidence permission checks.
-export async function onlyRun(id: string, actor: string) {
-  const { review } = await access(id, actor)
-  if (!grantsFor(review, actor).includes('evidence')) return
-  const history = await visibleRuns(id)
-  return history.length === 1 ? history[0]?.id : undefined
 }
 export async function updatedPage(actor: string, input: Input<'updatedPage'>) {
   const { review, source, changed } = await access(input.review, actor, true, true)

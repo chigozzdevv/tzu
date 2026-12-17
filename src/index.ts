@@ -1,4 +1,3 @@
-export { mcpCompare, mcpDeadlines, mcpScope } from '@/agent/mcp'
 export { ingest } from '@/integrations/operations/feed'
 export { monitor, schedule } from '@/monitor/worker'
 export { cleanup as privacy } from '@/privacy/cleanup'

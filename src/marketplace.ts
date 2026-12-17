@@ -27,9 +27,6 @@ export const gatherContext = action(app.gatherContext)
 export const simulate = action(app.simulate)
 export const optimize = action(app.optimize)
 export const generateReport = action(app.generateReport)
-export const mcpScope = action(app.mcpScope)
-export const mcpCompare = action(app.mcpCompare)
-export const mcpDeadlines = action(app.mcpDeadlines)
 
 export async function ingest(...args: Parameters<typeof app.ingest>) {
   if (!licensed()) return { outputKey: 'rejected' }

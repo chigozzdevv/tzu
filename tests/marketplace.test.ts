@@ -20,9 +20,6 @@ vi.mock('@/index', () => ({
   simulate: mocked.run,
   optimize: mocked.run,
   generateReport: mocked.run,
-  mcpScope: mocked.run,
-  mcpCompare: mocked.run,
-  mcpDeadlines: mocked.run,
 }))
 
 const manifest = parse(readFileSync('manifest.yml', 'utf8'))
