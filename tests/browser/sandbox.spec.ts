@@ -239,6 +239,10 @@ test('Rovo tools keep the conversation in place at phone and desktop widths', as
     const chat = section.locator('.rovo-chat')
     const height = await chat.evaluate((element) => element.clientHeight)
     await active.press('Home')
+    await expect(section.getByRole('tabpanel')).toHaveAccessibleName('Read contract')
+    await active.press('End')
+    await expect(section.getByRole('tabpanel')).toHaveAccessibleName('Create private report')
+    await active.press('Home')
     for (const tab of await section.getByRole('tab').all()) {
       await expect(tab).toBeFocused()
       await expect(tab).toHaveAttribute('aria-selected', 'true')

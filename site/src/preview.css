@@ -5,7 +5,7 @@ html[data-tour] .desk .main-bar {
   display: none;
 }
 html[data-tour] .desk .body {
-  padding-block: clamp(16px, 3.6vw, 32px);
+  padding-block: clamp(16px, 2vw, 24px);
 }
 html[data-tour] .desk .paper {
   padding-block: 0;

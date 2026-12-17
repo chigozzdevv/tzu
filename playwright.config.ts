@@ -4,9 +4,13 @@ const port = Number(process.env.TZU_TEST_PORT ?? 3101)
 if (!Number.isInteger(port) || port < 1024 || port > 65535)
   throw Error('Use a local test port between 1024 and 65535.')
 function server(workspace: string, port: number) {
+  // Exercise the published script order and precomputed examples in the public tour.
+  const start =
+    workspace === 'site'
+      ? 'npm run build -w site && npm run preview -w site'
+      : 'npm run dev -w ' + workspace
   return {
-    command:
-      'npm run dev -w ' + workspace + ' -- --host 127.0.0.1 --port ' + port + ' --strictPort',
+    command: start + ' -- --host 127.0.0.1 --port ' + port + ' --strictPort',
     url: 'http://127.0.0.1:' + port,
     reuseExistingServer: false,
   }

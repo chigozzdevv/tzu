@@ -1,7 +1,7 @@
 #top > #features {
   background: #2b232a;
   color: #fff;
-  padding-block: clamp(96px, 7vw, 112px);
+  padding-block: clamp(84px, 6.1vw, 108px) clamp(48px, 4vw, 64px);
   scroll-margin-top: 0;
 }
 .tour-layout {
@@ -9,9 +9,6 @@
   grid-template-columns: minmax(264px, 0.83fr) minmax(0, 2fr);
   gap: clamp(40px, 5vw, 80px);
   align-items: start;
-}
-.tour-guide {
-  padding-top: clamp(12px, 3vw, 48px);
 }
 #features-h {
   max-width: 16ch;
@@ -103,10 +100,10 @@
     max-width: 760px;
     width: 100%;
     margin-inline: auto;
-    gap: 24px;
+    gap: 10px;
   }
-  .tour-guide {
-    padding: 0;
+  #top > #features {
+    padding-block: 96px;
   }
   #features-h {
     max-width: none;
@@ -153,7 +150,11 @@
   background: #392f37;
   color: #efebee;
   border-color: #655762;
-  margin-bottom: 24px;
+  margin-bottom: clamp(20px, 1.65vw, 24px);
+}
+.tour-guide .case-picker button:focus-visible {
+  outline-color: white;
+  box-shadow: 0 0 0 1px #392f37;
 }
 .tour-guide .case-picker button:hover {
   background: #50434d;
@@ -173,20 +174,4 @@
 }
 .tour-guide .benchmark-source:hover {
   color: white;
-}
-@media (min-width: 1024px) {
-  #top > #features {
-    padding-block: clamp(84px, 6.1vw, 108px);
-  }
-  .tour-guide {
-    padding-top: 14px;
-  }
-}
-@media (max-width: 1023px) {
-  .tour-guide .case-picker {
-    margin-bottom: 20px;
-  }
-  .tour-layout {
-    gap: 10px;
-  }
 }
