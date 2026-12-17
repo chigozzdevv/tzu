@@ -5,6 +5,7 @@ import type { Output } from '@/shared/invoke'
 import type { Configuration, Progress } from '@/shared/review'
 import { useActivity } from '@/ui/activity'
 import { Dialog } from '@/ui/overlay'
+import { Spinner } from '@/ui/spinner'
 import { customerMatch, customerMatches, JiraPicker, useOrganizations } from '@/web/jira-picker'
 import { RequestCheck } from '@/web/request-check'
 import { canRestoreDraft, confirmedProposal, sameScope } from '@/web/reuse'
@@ -135,23 +136,21 @@ export function ScopeForm({
       live = false
     }
   }, [review, client, findingProjects])
-  const [locating, locate] = useState(false)
-  const checkedProjects = useRef(false)
+  const [checkedProjects, finishSearch] = useState(false)
+  const customer = reading?.reading?.customer
+  const locating = !!(
+    reading?.automatic &&
+    customer &&
+    !project &&
+    !known &&
+    !picked.current &&
+    !checkedProjects &&
+    projects.length >= 2 &&
+    projects.length <= 8
+  )
   useEffect(() => {
-    const customer = reading?.reading?.customer
-    if (
-      !reading?.automatic ||
-      !customer ||
-      project ||
-      known ||
-      picked.current ||
-      checkedProjects.current ||
-      projects.length < 2 ||
-      projects.length > 8
-    )
-      return
+    if (!locating) return
     let live = true
-    locate(true)
     async function find() {
       const matching: string[] = []
       for (let i = 0; i < projects.length; i += 3) {
@@ -173,14 +172,12 @@ export function ScopeForm({
     void find()
       .catch(() => undefined)
       .finally(() => {
-        if (!live) return
-        checkedProjects.current = true
-        locate(false)
+        if (live) finishSearch(true)
       })
     return () => {
       live = false
     }
-  }, [reading, project, known, projects, client, review])
+  }, [locating, customer, projects, client, review])
   const projectChoices = projects.map(({ key, name }) => ({ id: key, name: name.trim() }))
   const selectedProject = projectChoices.find((p) => p.id === project)
   const savedProject = !!project && !projects.length && project === known?.project && !client.local
@@ -441,28 +438,25 @@ export function ScopeForm({
     !error &&
     !attempted.current
   )
-  const waiting = locating || (investigate && !!project && directory === undefined && !field)
+  const waiting =
+    locating ||
+    (investigate && (findingProjects || (!!project && directory === undefined && !field)))
+  const autoStart =
+    investigate &&
+    !waiting &&
+    resolutionOnly &&
+    selectedProject &&
+    customerField &&
+    !stale &&
+    !picked.current &&
+    !customerChanged &&
+    !dates &&
+    clause &&
+    reading?.reading &&
+    (!!selectedCustomer ||
+      (reading.reading.projectScope && field === 'project' && project === reading.reading.project))
   useEffect(() => {
-    if (
-      !investigate ||
-      waiting ||
-      !resolutionOnly ||
-      !selectedProject ||
-      !customerField ||
-      stale ||
-      attempted.current ||
-      picked.current ||
-      customerChanged ||
-      dates ||
-      !clause ||
-      !reading?.reading
-    )
-      return
-    if (
-      !selectedCustomer &&
-      (!reading.reading.projectScope || field !== 'project' || project !== reading.reading.project)
-    )
-      return
+    if (!autoStart || attempted.current) return
     attempted.current = true
     collect({
       passage,
@@ -470,8 +464,7 @@ export function ScopeForm({
       assumption: automatic,
       scope: {
         project,
-        customer:
-          selectedCustomer?.name ?? reading.reading.customer ?? selectedProject.name.slice(0, 100),
+        customer: selectedCustomer?.name ?? customer ?? selectedProject.name.slice(0, 100),
         customerField,
         ...(selectedCustomer && { organization: selectedCustomer.id }),
         serviceField: service,
@@ -483,7 +476,8 @@ export function ScopeForm({
       },
     })
   })
-  if (waiting) return <p role="status">Finding matching Jira requests…</p>
+  if (waiting || autoStart || (attempted.current && busy && !cursor && !edited))
+    return <Spinner label="Checking Jira requests" />
   if (progress?.snapshot && progress.settings && !busy)
     return (
       <Rules

@@ -105,11 +105,11 @@ export function InitialReview({
       tools={tools}
       subtitle={month ? period(month.month) : term.due ? dateLabel(term.due) : term.subject}
     >
-      <div hidden={tab !== 'Impact'}>
+      <div className="initial-impact" hidden={tab !== 'Impact'}>
         {select}
-        {!preview && <h2>{summary}</h2>}
         {!scope && (
           <>
+            <h2>{summary}</h2>
             <p className="takeaway">{term.quote}</p>
             {term.question && <p>{term.question}</p>}
             {!action && <p>{gap}</p>}

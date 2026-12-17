@@ -10,7 +10,7 @@
 .desk .main-bar {
   margin-bottom: 26px;
 }
-.desk .body:has(.assessment, .monitor, .setup) {
+.desk .body:has(.monitor, .setup):not(:has(.assessment)) {
   max-width: 912px;
 }
 .desk select,

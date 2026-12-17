@@ -42,6 +42,7 @@ export function DeliveryOffer({
   if (locked && !data.selection?.offer) return <p>The original proposal was accepted.</p>
   return (
     <form
+      className="delivery-offer"
       onSubmit={(e) => {
         e.preventDefault()
         if (locked) {
@@ -92,7 +93,7 @@ export function DeliveryOffer({
           preview &&
           term.work && (
             <>
-              <strong>{summary(term, preview)}</strong>
+              <h3>{summary(term, preview)}</h3>
               <p>{deliverySummary(preview, term.work.unit)}</p>
               {labour(preview) && <p>Estimated labour cost · {labour(preview)}</p>}
               {chart && <Chart plot={chart} />}

@@ -1,4 +1,5 @@
-.desk .assessment .page-head {
+.desk .assessment .page-head,
+.desk .page-head:has(+ .wait) {
   margin-bottom: 10px;
 }
 .desk .assessment h2 {
@@ -6,9 +7,10 @@
   letter-spacing: -0.04em;
 }
 .desk .assessment .takeaway {
-  max-width: none;
-  margin-bottom: 24px;
-  color: #52535b;
+  max-width: 84ch;
+  text-wrap: pretty;
+  margin-block: 8px 20px;
+  color: #494a55;
 }
 .desk .actions {
   display: flex;
@@ -22,12 +24,37 @@
   margin-left: auto;
   min-height: 42px;
 }
+.desk .assessment :is([role="tabpanel"], .decision, .activation, .delivery-offer) > .actions {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
 .desk .budget td,
 .desk .budget th {
   padding-block: 10px;
 }
+.desk .assessment .comparison {
+  border-collapse: separate;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.desk .assessment .comparison thead {
+  background: var(--shade);
+}
 .desk .comparison tr > *:first-child {
   width: 32%;
+  padding-left: 15px;
+}
+.desk .comparison tr > *:last-child {
+  padding-right: 15px;
+}
+.desk .scenario-mark {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 2px;
+  vertical-align: 1px;
 }
 .desk .comparison :is(td, th) {
   font-size: 14px;
@@ -35,16 +62,14 @@
 }
 .desk .comparison tbody th {
   overflow-wrap: anywhere;
-  font-weight: 600;
-  letter-spacing: -0.018em;
+  font-weight: 540;
+  letter-spacing: -0.014em;
 }
 .desk .comparison thead th {
   font-size: 13px;
-  font-weight: 450;
-}
-.desk .comparison thead th:last-child:nth-child(n + 3) {
-  font-weight: 620;
-  color: var(--accent);
+  font-weight: 550;
+  color: #41424d;
+  white-space: normal;
 }
 .desk .comparison button.score {
   align-items: flex-end;
@@ -203,7 +228,8 @@
   margin: 9px 0;
 }
 @container (max-width: 600px) {
-  .desk .assessment .page-head {
+  .desk .assessment .page-head,
+  .desk .page-head:has(+ .wait) {
     margin-bottom: 6px;
   }
   .desk .actions {
@@ -226,11 +252,21 @@
     margin-bottom: 16px;
     font-size: 13px;
   }
+  .desk .scenario-mark {
+    display: none;
+  }
   .desk .comparison tr > *:first-child {
-    width: 26%;
+    padding-left: 8px;
+    width: 30%;
   }
   .desk .comparison tr > *:last-child {
-    width: 27%;
+    padding-right: 8px;
+  }
+  .desk .comparison:has(th:nth-child(4)) tr > *:last-child {
+    width: 28%;
+  }
+  .desk .comparison:has(th:nth-child(2):last-child) tr > *:first-child {
+    width: 54%;
   }
   .desk .comparison :is(th, td),
   .desk .paper .comparison :is(th, td),
@@ -442,7 +478,7 @@
 .desk form[hidden] {
   display: none;
 }
-.desk details.adjust > .tc-fields {
+.desk :where(details).adjust > .tc-fields {
   margin: 8px 0 16px;
 }
 
@@ -469,36 +505,51 @@
 }
 
 .desk .delivery-plot {
-  margin: 24px 0 12px;
-  font-variant-numeric: tabular-nums;
+  margin: 22px 0 0;
+  min-width: 0;
 }
-.desk .assessment .delivery-plot figcaption {
+.desk .delivery-plot figcaption,
+.desk .plot-key {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 560;
+  gap: 6px 16px;
 }
-.desk .assessment .delivery-plot figcaption span {
-  font-size: 13px;
+.desk .delivery-plot figcaption {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.desk .plot-key {
+  color: var(--sub);
+  font-size: 12px;
   font-weight: 500;
+  letter-spacing: -0.01em;
 }
-.desk .assessment .delivery-plot figcaption span::before {
+.desk .plot-key span::before {
   content: "";
   display: inline-block;
-  border-top: 2px dashed currentColor;
-  width: 22px;
+  border-top: 2px solid #777985;
+  width: 20px;
   vertical-align: middle;
-  margin-right: 7px;
+  margin-right: 6px;
+}
+.desk .plot-key .bars::before {
+  width: 9px;
+  border-width: 9px;
+  border-radius: 2px;
+}
+.desk .plot-key .target::before {
+  border-top: 2px dashed currentColor;
 }
 .desk .plot-scroll {
   overflow-x: auto;
-  padding: 32px 0 28px;
+  padding: 30px 0 28px;
 }
 .desk .plot-canvas {
   position: relative;
-  height: clamp(105px, 16cqw, 155px);
+  height: clamp(116px, 14cqw, 136px);
   border-bottom: 1px solid var(--line);
   font-size: 12px;
   text-align: center;
@@ -512,34 +563,80 @@
   top: 0;
   height: 100%;
 }
-.desk .plot-canvas b,
-.desk .plot-canvas time {
+.desk .plot-canvas :is(span, time, b) {
   position: absolute;
   left: 0;
   transform: translateX(-50%);
   white-space: nowrap;
 }
+.desk .plot-canvas .point::before {
+  content: "";
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 6px;
+  height: 6px;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: #777985;
+}
 .desk .plot-canvas b {
-  padding: 1px 4px;
-  background: var(--surface, #fff);
-  font-weight: 580;
+  bottom: 6px;
+  padding: 0 3px;
+  background: var(--paper);
+  font-weight: 590;
+}
+.desk .plot-canvas .below {
+  bottom: auto;
+  top: 5px;
 }
 .desk .plot-canvas time {
-  top: calc(100% + 5px);
+  top: calc(100% + 7px);
   color: var(--sub);
 }
 .desk .delivery-missing,
-.desk .delivery-sources,
-.desk .delivery-preview,
 .desk .delivery-status {
-  margin-top: 20px;
+  margin-top: 18px;
 }
-.desk .delivery-preview {
-  display: grid;
-  gap: 10px;
+.desk .delivery-sources {
+  margin-top: 12px;
 }
-.desk .assessment .delivery-preview p {
+.desk .delivery-sources .adjust {
   margin: 0;
+}
+.desk .delivery-facts:not(:empty) {
+  display: grid;
+  gap: 5px;
+  margin-top: 14px;
+}
+.desk .delivery-facts :is(p, small) {
+  margin: 0;
+  font-size: 13px;
+}
+.desk .delivery-offer {
+  display: block;
+  margin: 0;
+}
+.desk .delivery-offer .tc-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.desk .delivery-preview:not(:empty) {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.desk .delivery-preview h3 {
+  font-size: 17px;
+}
+.desk .delivery-offer .delivery-preview p {
+  margin: 6px 0 0;
+  text-wrap: pretty;
+}
+.desk .delivery-preview .delivery-plot {
+  margin-block: 18px 0;
+}
+.desk .delivery-sources .tc-fields {
+  margin-bottom: 12px;
 }
 .desk .delivery-sources .tc-fields:empty {
   display: none;
@@ -556,19 +653,9 @@
   height: 9px;
   accent-color: var(--accent);
 }
-.desk .proof :is(.ticket span, .ticket b, .timeline span) {
-  overflow-wrap: anywhere;
-}
-.desk .proof .ticket b {
-  text-align: right;
-}
-.desk .proof .ticket {
-  gap: 10px;
-}
-
 .desk .assessment .delivery-comparison :is(td, th) {
-  padding-block: 9px;
+  padding-block: 10px;
 }
-.desk .assessment .comparison.delivery-comparison thead th {
-  white-space: normal;
+.desk .delivery-facts + .delivery-comparison {
+  margin-top: 20px;
 }

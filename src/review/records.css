@@ -1,5 +1,5 @@
 .desk .report-tools {
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
 .desk .report-tools select {
   font-size: 13px;
@@ -34,7 +34,34 @@
   background: var(--accent-soft);
 }
 .desk .paper {
-  padding-block: 4px 14px;
+  padding: 0;
+}
+.desk .paper > p.attention {
+  display: block;
+  max-width: none;
+  padding: 10px 14px;
+  margin: 0;
+  color: #754510;
+  background: #fff8eb;
+  font-weight: 480;
+  border-radius: 7px;
+}
+.desk .paper > .report-section {
+  padding-top: 18px;
+}
+.desk .paper > .report-section + .report-section {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.desk .paper > .report-section:first-child {
+  padding-top: 0;
+}
+.desk .paper .delivery-plot {
+  margin-top: 16px;
+}
+.desk .paper .delivery-plot figcaption {
+  font-size: 13px;
+  font-weight: 550;
 }
 .desk .paper .review-note {
   margin-block: 16px;
@@ -43,13 +70,9 @@
   margin-top: 16px;
 }
 .desk .paper h2 {
-  font-size: 14px;
-  margin-top: 21px;
-  font-weight: 570;
+  font-size: 16px;
+  font-weight: 610;
   letter-spacing: -0.02em;
-}
-.desk .paper > :where(div:first-child) h2 {
-  margin-top: 6px;
 }
 .desk .paper p {
   font-size: 13px;

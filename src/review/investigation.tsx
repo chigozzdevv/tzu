@@ -7,13 +7,14 @@ import { DeliveryImpact } from '@/review/delivery-impact'
 import { DeliveryOffer } from '@/review/delivery-offer'
 import { DeliveryReport } from '@/review/delivery-report'
 import { PayrollSettings, usePayroll } from '@/review/operations'
-import { Tabs, useTabs } from '@/review/tabs'
+import { ReviewFrame, Tabs, useTabs } from '@/review/tabs'
 import { WorkEvidence } from '@/review/work-evidence'
 import type { Obligation } from '@/shared/insights'
 import type { Alternative, Investigation, Question } from '@/shared/investigation'
 import { dateLabel } from '@/shared/portfolio'
 import type { ReviewData } from '@/shared/review'
 import { useDesk } from '@/ui/desk'
+import { Spinner } from '@/ui/spinner'
 
 function ProjectChoice({
   data,
@@ -176,6 +177,7 @@ export function DeliveryReview({
   const active = !!review.watch
   const refresh = (q: Question = query) => {
     if (active) return
+    warn('')
     show(undefined)
     pin(undefined)
     setQuery({ ...q })
@@ -202,7 +204,7 @@ export function DeliveryReview({
         if (live && n === generation.current) {
           pinned.current = undefined
           show(undefined)
-          warn(e instanceof Error ? e.message : 'Could not verify delivery evidence.')
+          warn(e instanceof Error && e.message ? e.message : 'Could not verify delivery evidence.')
         }
       }
     }
@@ -216,7 +218,12 @@ export function DeliveryReview({
       document.removeEventListener('visibilitychange', focus)
     }
   }, [client, query, lockedId, id])
-  const pending = !value && !error
+  if (!value && !error)
+    return (
+      <ReviewFrame data={review} active={active} tools={tools}>
+        <Spinner label="Checking delivery history" />
+      </ReviewFrame>
+    )
   const data = value ?? {
     quantity: term.work?.quantity,
     days: term.work?.days,
@@ -243,7 +250,7 @@ export function DeliveryReview({
     reload()
   }
   const retry = !active ? (
-    <button type="button" className="tc-link" onClick={() => refresh()} disabled={pending}>
+    <button type="button" className="tc-link" onClick={() => refresh()}>
       <RefreshCw size={15} />
       Refresh evidence
     </button>
@@ -273,7 +280,11 @@ export function DeliveryReview({
       {tab === 'Impact' && (
         <>
           {context}
-          <DeliveryImpact term={term} data={data} pending={pending} evidence={() => go('Evidence')}>
+          <DeliveryImpact
+            term={term}
+            data={data}
+            evidence={value ? () => go('Evidence') : undefined}
+          >
             {missing}
             {data.issue && !active && (!data.project || !data.type) && (
               <ProjectChoice data={data} query={query} set={refresh} />
@@ -281,35 +292,30 @@ export function DeliveryReview({
           </DeliveryImpact>
         </>
       )}
-      {tab === 'Evidence' && (
+      {tab === 'Evidence' && value && (
         <>
-          {pending && <p role="status">Checking delivery history…</p>}
-          {value && (
-            <>
-              <WorkEvidence key={data.stamp} term={term} data={data} />
-              {missing}
-              {!active && !lockedId && (
-                <Sources review={id} data={data} term={term} query={query} set={refresh} />
-              )}
-              <div className="actions">
-                {retry}
-                <small>Checked {dateLabel(dateOf(data.checked))}</small>
-                {ready && (
-                  <button type="button" className="tc-primary" onClick={() => go('Counteroffer')}>
-                    Counteroffer <ArrowRight size={16} />
-                  </button>
-                )}
-              </div>
-            </>
+          <WorkEvidence key={data.stamp} term={term} data={data} />
+          {missing}
+          {!active && !lockedId && (
+            <Sources review={id} data={data} term={term} query={query} set={refresh} />
           )}
+          <div className="actions">
+            <div className="tc-actions evidence-check">
+              {retry}
+              <small>Checked {dateLabel(dateOf(data.checked))}</small>
+            </div>
+            {ready && (
+              <button type="button" className="tc-primary" onClick={() => go('Counteroffer')}>
+                Counteroffer <ArrowRight size={16} />
+              </button>
+            )}
+          </div>
         </>
       )}
       {tab !== 'Impact' &&
         tab !== 'Evidence' &&
         !error &&
-        (pending ? (
-          <p role="status">Checking delivery history…</p>
-        ) : !ready && tab !== 'Report' ? (
+        (!ready && tab !== 'Report' ? (
           <>
             <p>{data.issue ?? 'Check the evidence for this commitment first.'}</p>
             <button type="button" className="tc-primary" onClick={() => go('Evidence')}>

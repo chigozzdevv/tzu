@@ -3,6 +3,7 @@ import { Decision, type Selection } from '@/review/decision'
 import { RevisedClause } from '@/review/offer'
 import { PlanForm, PriceFields, readPrice } from '@/review/plan-form'
 import { ReportPanel, useReportDraft } from '@/review/report'
+import { ScenarioHeader } from '@/review/scenario-header'
 import { Tabs, useTabs } from '@/review/tabs'
 import type { Obligation } from '@/shared/insights'
 import { dateLabel, money, type Plan, type Price, planTotal } from '@/shared/portfolio'
@@ -152,9 +153,9 @@ export function Schedule({
             <thead>
               <tr>
                 <th>Terms</th>
-                {current && <th>Current</th>}
-                <th>Proposal</th>
-                <th>Counteroffer</th>
+                {current && <ScenarioHeader label="Current" />}
+                <ScenarioHeader label="Proposal" />
+                <ScenarioHeader label="Counteroffer" />
               </tr>
             </thead>
             <tbody>

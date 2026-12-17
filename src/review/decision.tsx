@@ -140,6 +140,7 @@ export function Decision({
   if (confirm)
     return (
       <form
+        className="activation"
         onSubmit={(e) => {
           e.preventDefault()
           if (dateError) return
@@ -263,7 +264,7 @@ export function Decision({
             : 'Decision recorded'}
       </h2>
       {editing && editable && (
-        <div className="segmented">
+        <fieldset className="segmented" aria-label="Decision">
           {(Object.keys(choices) as Choice[])
             .filter((c) => !noOffer || c !== 'revise')
             .map((choice) => (
@@ -277,23 +278,21 @@ export function Decision({
                 {choices[choice]}
               </button>
             ))}
-        </div>
+        </fieldset>
       )}
       {(!editing || editable) && (
         <div className="clause">
-          <h3>
-            {selected === 'approve'
-              ? editing
-                ? 'Proposal'
-                : 'Proposal accepted'
-              : defer
-                ? editing
-                  ? 'Defer decision'
-                  : 'Decision deferred'
-                : watch
-                  ? 'Counteroffer accepted'
-                  : 'Counteroffer'}
-          </h3>
+          {!editing && (
+            <h3>
+              {selected === 'approve'
+                ? 'Proposal accepted'
+                : defer
+                  ? 'Decision deferred'
+                  : watch
+                    ? 'Counteroffer accepted'
+                    : 'Counteroffer'}
+            </h3>
+          )}
           <p>{description(selected)}</p>
           {!editing && initial?.reason && <p>{initial.reason}</p>}
         </div>

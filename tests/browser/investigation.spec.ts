@@ -6,6 +6,14 @@ import type { Configuration } from '@/shared/review'
 
 const review = 'b'.repeat(32)
 const checked = Date.UTC(2026, 11, 12)
+function delayedCheck() {
+  let release!: () => void
+  const hold = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  return { hold, release }
+}
+
 async function mount(
   page: Page,
   scenario:
@@ -17,6 +25,7 @@ async function mount(
     | 'unpaired'
     | 'lease'
     | 'noService',
+  hold?: Promise<void>,
 ) {
   const service = scenario === 'resolution' || scenario === 'ambiguous' || scenario === 'noService'
   const quote = service
@@ -50,7 +59,7 @@ async function mount(
   await page.clock.setFixedTime(new Date(checked))
   await page.exposeFunction(
     'testCall',
-    (method: string, input: Question & { settings: Configuration }) => {
+    async (method: string, input: Question & { settings: Configuration }) => {
       calls.push(method)
       switch (method) {
         case 'welcome':
@@ -135,6 +144,7 @@ async function mount(
           }
         case 'start':
           starts.push(input.settings)
+          await hold
           return {
             settings: input.settings,
             collection: 'import',
@@ -209,6 +219,7 @@ async function mount(
             },
           }
         case 'investigate': {
+          await hold
           if (scenario === 'offline') throw Error('Jira could not be reached.')
           if (scenario === 'unpaired')
             return {
@@ -284,6 +295,26 @@ async function mount(
     },
   }
 }
+test('waits for delivery history before showing Impact or offering actions', async ({ page }) => {
+  const { hold, release } = delayedCheck()
+  const { app, calls } = await mount(page, 'delivery', hold)
+  const spinner = app.getByRole('status', { name: 'Checking delivery history' })
+  try {
+    await expect(spinner).toBeVisible()
+    await expect(app.getByRole('heading', { name: 'Delivery agreement' })).toBeVisible()
+    await expect(app.getByRole('tablist')).toHaveCount(0)
+    await expect(app.getByRole('heading', { name: /15 features/ })).toHaveCount(0)
+    await expect(app.getByRole('button', { name: 'View evidence' })).toHaveCount(0)
+  } finally {
+    release()
+  }
+  await expect(app.getByText(/0 of 4 comparable/)).toBeVisible()
+  await expect(spinner).toHaveCount(0)
+  await expect(app.getByRole('tab', { name: 'Impact' })).toHaveAttribute('aria-selected', 'true')
+  await expect(app.getByRole('button', { name: 'View evidence' })).toBeVisible()
+  expect(calls.filter((m) => m === 'investigate')).toHaveLength(1)
+})
+
 test('evaluates delivery on opening the contract, lets the reviewer inspect, compare and export, and checks access again', async ({
   page,
 }) => {
@@ -332,6 +363,23 @@ test('evaluates delivery on opening the contract, lets the reviewer inspect, com
   await expect(app.getByLabel('Find evidence')).toHaveCount(0)
   expect(calls).not.toContain('save')
 })
+test('keeps the review tabs and their contents within a narrow workspace', async ({ page }) => {
+  const { app } = await mount(page, 'delivery')
+  await page.locator('iframe').evaluate((frame) => frame.setAttribute('width', '390'))
+  await expect(app.getByRole('table', { name: 'Contract comparison' })).toBeVisible()
+  for (const name of ['Impact', 'Evidence', 'Counteroffer', 'Decision', 'Report']) {
+    await app.getByRole('tab', { name, exact: true }).click()
+    const panel = app.getByRole('tabpanel', { name })
+    await expect(panel).toBeVisible()
+    if (name === 'Evidence') {
+      await app.getByLabel('Evidence type').selectOption('Periods')
+      await expect(panel.getByText('Completions', { exact: true })).toBeVisible()
+    }
+    const overflow = await app.locator('html').evaluate((el) => el.scrollWidth - el.clientWidth)
+    expect(overflow, name).toBe(0)
+  }
+})
+
 test('separates approval from activation and tracks Jira implementation tickets without payroll or code', async ({
   page,
 }) => {
@@ -371,6 +419,22 @@ test('only asks for an absent delivery window', async ({ page }) => {
   await app.getByText('Test these terms').click()
   await expect(app.getByText(/0 of 4 comparable/)).toBeVisible()
 })
+test('automatic resolution checks wait to show the measured result', async ({ page }) => {
+  const { hold, release } = delayedCheck()
+  const { app, starts } = await mount(page, 'resolution', hold)
+  const spinner = app.getByRole('status', { name: 'Checking Jira requests' })
+  try {
+    await expect.poll(() => starts.length).toBe(1)
+    await expect(spinner).toBeVisible()
+    await expect(app.getByRole('tablist')).toHaveCount(0)
+    await expect(app.getByRole('heading', { name: /Resolution|Review evidence/ })).toHaveCount(0)
+  } finally {
+    release()
+  }
+  await expect(app.getByText(/Target met · 100/)).toBeVisible()
+  await expect(spinner).toHaveCount(0)
+})
+
 test('locates the only exact customer, runs a verified resolution preview and lets the reviewer inspect or change its source', async ({
   page,
 }) => {

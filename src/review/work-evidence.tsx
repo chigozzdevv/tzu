@@ -1,5 +1,5 @@
-import { ExternalLink, Search } from 'lucide-react'
-import { useState } from 'react'
+import { ExternalLink, Info, Search } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { dateOf, dayMs, utcDay } from '@/engine/delivery'
 import { staffingSection } from '@/reports/delivery'
 import type { Obligation } from '@/shared/insights'
@@ -8,7 +8,20 @@ import { dateLabel } from '@/shared/portfolio'
 import { useDesk } from '@/ui/desk'
 import { timestamp } from '@/ui/format'
 
-type Row = { name: string; kind: string; detail: string; url?: string; facts: [string, string][] }
+const dates = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+type Row = {
+  name: string
+  kind: string
+  detail: string
+  url?: string
+  facts: [string, string][]
+  dates?: string
+}
 export function workRows(data: Investigation, term: Obligation) {
   const rows: Row[] = []
   const until = data.days ? dateOf(utcDay(data.checked) + (data.days - 1) * dayMs) : ''
@@ -40,7 +53,7 @@ export function workRows(data: Investigation, term: Obligation) {
           'Counted as',
           when
             ? window
-              ? window.from + ' to ' + window.through
+              ? dates.formatRange(Date.parse(window.from), Date.parse(window.through))
               : 'Outside complete periods'
             : reserved
               ? 'Existing commitment'
@@ -67,7 +80,7 @@ export function workRows(data: Investigation, term: Obligation) {
     rows.push({
       name: repo.project,
       kind: 'Bitbucket',
-      detail: 'Through ' + repo.through,
+      detail: 'Through ' + dateLabel(repo.through),
       facts: [
         ['Merged', String(repo.merged)],
         ['Open', String(repo.open)],
@@ -79,7 +92,8 @@ export function workRows(data: Investigation, term: Obligation) {
     series.counts.forEach((count, i) => {
       const day = dateOf(series.through - (series.counts.length - i) * dayMs)
       rows.push({
-        name: day,
+        name: dateLabel(day),
+        dates: day,
         kind: 'Bitbucket',
         detail: count + ' merged',
         facts: [
@@ -98,7 +112,8 @@ export function workRows(data: Investigation, term: Obligation) {
     })
   for (const p of data.result?.periods ?? [])
     rows.push({
-      name: p.from + ' – ' + p.through,
+      name: dates.formatRange(Date.parse(p.from), Date.parse(p.through)),
+      dates: p.from + ' ' + p.through,
       kind: 'Periods',
       detail: p.completed + ' completed',
       facts: [
@@ -130,11 +145,11 @@ export function WorkEvidence({ data, term }: { data: Investigation; term: Obliga
   const [kind, filter] = useState('')
   const [search, type] = useState('')
   const [index, select] = useState(0)
-  const rows = workRows(data, term)
+  const rows = useMemo(() => workRows(data, term), [data, term])
   const matches = rows.filter(
     (row) =>
       (!kind || row.kind === kind) &&
-      [row.name, row.detail, row.kind]
+      [row.name, row.detail, row.kind, row.dates]
         .join(' ')
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
@@ -146,13 +161,11 @@ export function WorkEvidence({ data, term }: { data: Investigation; term: Obliga
       <div className="evidence-top">
         <div>
           <strong>{data.project?.name ?? data.repository?.project ?? 'Contract'}</strong>
-          <span>
-            {data.history
-              ? ' · ' + data.history.items.length + ' Jira items'
-              : data.repository
-                ? ' · ' + data.repository.merged + ' merged'
-                : ''}
-          </span>
+          {data.history ? (
+            <small>{data.history.items.length} Jira items</small>
+          ) : data.repository ? (
+            <small>{data.repository.merged} merged</small>
+          ) : null}
         </div>
         <select
           aria-label="Evidence type"
@@ -225,7 +238,7 @@ export function WorkEvidence({ data, term }: { data: Investigation; term: Obliga
               </div>
             )}
           </div>
-          <div className="timeline">
+          <div className="work-detail" aria-live="polite">
             <div className="tc-row">
               <h3>{current.name}</h3>
               {current.url && (
@@ -239,23 +252,30 @@ export function WorkEvidence({ data, term }: { data: Investigation; term: Obliga
                 </button>
               )}
             </div>
-            <small>{current.detail}</small>
-            <ol>
+            {current.kind !== 'Periods' && <small>{current.detail}</small>}
+            <dl>
               {current.facts.map(([key, value]) => (
-                <li key={key + value} className={key === 'Counted as' ? 'counted' : ''}>
-                  {key && <time>{key}</time>}
-                  <span>{value}</span>
-                </li>
+                <div key={key + value}>
+                  <dt className={key ? undefined : 'tc-sr'}>{key || current.kind}</dt>
+                  <dd>{value}</dd>
+                </div>
               ))}
-            </ol>
+            </dl>
           </div>
         </div>
       ) : (
         <p>No evidence matches this search.</p>
       )}
-      {data.gaps.map((g) => (
-        <p key={g}>{g}</p>
-      ))}
+      {data.gaps.length > 0 && (
+        <div className="evidence-gaps">
+          <Info size={16} aria-hidden="true" />
+          <div>
+            {data.gaps.map((g) => (
+              <p key={g}>{g}</p>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   )
 }

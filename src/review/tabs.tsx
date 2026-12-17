@@ -25,28 +25,15 @@ export function useTabs(initial?: Tab) {
   }
   return { tab, go }
 }
-export function Tabs({
-  data,
-  subtitle,
-  preserve,
-  refresh,
-  tools,
-  active,
-  tab,
-  go,
-  children,
-}: {
+type FrameProps = {
   data: ReviewData
-  subtitle: string
-  preserve?: boolean
   refresh?: () => void
   tools?: ReactNode
   active: boolean
   children: ReactNode
-} & ReturnType<typeof useTabs>) {
-  const navigation = useContext(TabNavigation)
-  const { path } = useDesk()
-  useEffect(() => navigation?.subscribe(path, go), [navigation, path, go])
+}
+
+export function ReviewFrame({ data, active, tools, refresh, children }: FrameProps) {
   return (
     <section className="assessment">
       <Heading title={data.source.title} status={active ? 'Original review' : 'In review'}>
@@ -54,6 +41,24 @@ export function Tabs({
           {tools}
         </ContractLinks>
       </Heading>
+      {children}
+    </section>
+  )
+}
+
+export function Tabs({
+  subtitle,
+  preserve,
+  tab,
+  go,
+  children,
+  ...frame
+}: FrameProps & { subtitle: string; preserve?: boolean } & ReturnType<typeof useTabs>) {
+  const navigation = useContext(TabNavigation)
+  const { path } = useDesk()
+  useEffect(() => navigation?.subscribe(path, go), [navigation, path, go])
+  return (
+    <ReviewFrame {...frame}>
       <div className="rail">
         <div role="tablist" aria-label="Contract review">
           {names.map((name, i) => (
@@ -98,6 +103,6 @@ export function Tabs({
       >
         {children}
       </div>
-    </section>
+    </ReviewFrame>
   )
 }

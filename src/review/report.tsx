@@ -77,6 +77,8 @@ export function ReportPanel({
     initial && snapshot
       ? periodRange(snapshot.from, snapshot.through) + ' · ' + requestCount(snapshot.tickets.length)
       : model.context
+  const prefix = settings.audience + ' · '
+  const detail = context.startsWith(prefix) ? context.slice(prefix.length) : context
   const singleMonth = snapshot?.tickets.length && snapshot.from === snapshot.through
   async function verified() {
     return selected && open ? open(selected) : draft ? draft(settings) : model
@@ -103,7 +105,7 @@ export function ReportPanel({
             <option>Operations</option>
           </select>
         )}
-        <small>{context}</small>
+        {detail && <small>{detail}</small>}
       </div>
       {!initial && settings.evidence && (
         <div className="tc-actions">
@@ -137,7 +139,7 @@ export function ReportPanel({
               </details>
             )
           return (
-            <div key={key}>
+            <div key={key} className="report-section">
               <h2>{heading}</h2>
               {text}
               {plot && <Chart plot={plot} />}

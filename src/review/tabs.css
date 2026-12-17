@@ -6,6 +6,9 @@
   border-bottom: 1px solid var(--line);
   margin-bottom: 22px;
 }
+.desk .rail:has(+ [role="tabpanel"] > .initial-impact:not([hidden]) > .wait) {
+  display: none;
+}
 .desk .rail [role="tablist"] {
   display: flex;
   gap: clamp(15px, 3cqw, 30px);

@@ -4,6 +4,7 @@ import type { Run, Snapshot, Terms } from '@/engine/types'
 import { Budget, costCell } from '@/review/budget'
 import { type CostPlan, costPlan } from '@/review/estimates'
 import type { Group } from '@/review/evidence'
+import { ScenarioHeader } from '@/review/scenario-header'
 import { count, percent, selectedMonth, time, visibleRuns } from '@/review/summary'
 import { clockName, goal, metricName, period, serviceName } from '@/ui/format'
 
@@ -38,7 +39,7 @@ export function Comparison({
         <tr>
           <th>{mixed || !runs[0] ? 'Terms' : metricName(runs[0].terms)}</th>
           {runs.map(({ terms }) => (
-            <th key={terms.label}>{terms.label}</th>
+            <ScenarioHeader key={terms.label} label={terms.label} />
           ))}
         </tr>
       </thead>
