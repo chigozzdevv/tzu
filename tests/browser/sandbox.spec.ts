@@ -566,7 +566,7 @@ test('the service agreement and signing warning fit the first screen', async ({ 
     [320, 640],
   ] as const) {
     await page.setViewportSize({ width, height })
-    await expect(card).toBeInViewport({ ratio: 1 })
+    await expect(card, `Service review at ${width}×${height}`).toBeInViewport({ ratio: 1 })
     expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   }
 })
