@@ -63,7 +63,7 @@ export function Rovo() {
           Rovo
         </div>
         <div className="rovo-thread">
-          {replies.map(({ view, question, answer, link }) => (
+          {replies.map(({ view, question, answer, link, tool }) => (
             <div
               key={view}
               role="tabpanel"
@@ -74,7 +74,7 @@ export function Rovo() {
               <p className="rovo-question">{question}</p>
               <div className="rovo-agent">
                 <img src={tzuIcon} width="26" height="26" alt="" loading="lazy" />
-                Tzu
+                Tzu <code>{tool}</code>
               </div>
               {answer}
               <a href={'/demo.html?view=' + view}>

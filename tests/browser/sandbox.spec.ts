@@ -152,13 +152,21 @@ test('Rovo shows one answer at a time and opens the corresponding sandbox view',
   for (const [action, detail, view] of [
     ['Read contract', '95% of requests', 'Contract'],
     ['Inspect evidence', '100 requests', 'Evidence'],
-    ['Compare service terms', '87 of 100 replies', 'Trial'],
+    ['Compare terms', '87 of 100 replies', 'Trial'],
     ['Find a counteroffer', '4 hours for Integrations', 'Counteroffer'],
     ['Create private report', 'once you confirm', 'Report'],
   ] as const) {
     await page.goto('/#rovo')
     await section.getByRole('tab', { name: action }).click()
     await expect(reply).toHaveAccessibleName(action)
+    const tools = {
+      Contract: 'tzu_read',
+      Evidence: 'tzu_context',
+      Trial: 'tzu_simulate',
+      Counteroffer: 'tzu_optimize',
+      Report: 'tzu_report',
+    }
+    await expect(reply.locator('code')).toHaveText(tools[view])
     await expect(reply).toContainText(detail)
     if (view === 'Trial' || view === 'Counteroffer') {
       await expect(reply.locator('dd')).toHaveText(['76%', view === 'Trial' ? '87%' : '95%'])
@@ -416,6 +424,14 @@ test('setup offers an inline copy icon with keyboard feedback and plain action s
   await expect(button.locator('svg > path')).toBeVisible()
   await expect(page.getByRole('status')).toHaveText('Copied')
   await expect(button.locator('svg g')).toBeVisible()
+  await page.goto('/setup/#mcp')
+  const endpoint = page.getByRole('button', { name: 'Copy MCP server URL' })
+  await endpoint.press('Enter')
+  await expect(page.locator('body')).toHaveAttribute(
+    'data-copied',
+    'https://mcp.atlassian.com/forge/c9a9806c-01dd-4f04-826e-0e56fbf10015',
+  )
+  await expect(page.locator('#mcp-status')).toHaveText('Copied')
 })
 
 test('the Jira setup link opens an expandable example and keeps the review steps intact', async ({
@@ -451,6 +467,11 @@ test('setup keeps the rent example available when clipboard access is blocked', 
   await expect(page.locator('#sample')).toContainText('USD 21,394.51')
   await page.goto('/setup/#mcp')
   await expect(page.locator('#mcp p').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Copy MCP server URL' }).click()
+  await expect(page.locator('#mcp-server')).toBeVisible()
+  await expect(page.locator('#mcp-server')).toContainText('mcp.atlassian.com/forge/')
+  await page.setViewportSize({ width: 320, height: 844 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
 test('the setup guide shows each real review screen, opens full images and links to privacy', async ({

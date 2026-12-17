@@ -68,6 +68,13 @@
   gap: 10px;
   font-weight: 600;
 }
+.rovo-agent code {
+  margin-left: auto;
+  font-size: 0.78em;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
+}
 .rovo-brand {
   font-size: 1.14em;
   letter-spacing: -0.025em;

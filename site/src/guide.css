@@ -167,7 +167,7 @@ li {
 .copy-inline {
   white-space: nowrap;
 }
-#copy-summary {
+button[data-copy] {
   vertical-align: middle;
   display: inline-grid;
   place-items: center;
@@ -181,23 +181,26 @@ li {
   background: none;
   outline-offset: 1px;
 }
-#copy-summary:hover {
+button[data-copy]:hover {
   background: #f4f3f5;
 }
-#copy-summary[hidden],
-#copy-summary:not(.copied) svg > path,
-#copy-summary.copied g {
+button[data-copy][hidden],
+button[data-copy]:not(.copied) svg > path,
+button[data-copy].copied g {
   display: none;
 }
-#copy-status:not(.manual) {
+:is(#copy-status, #mcp-status):not(.manual) {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
 }
-#copy-status.manual {
+:is(#copy-status, #mcp-status).manual {
   margin-bottom: 8px;
+}
+#mcp-server {
+  overflow-wrap: anywhere;
 }
 #sample {
   white-space: pre-line;

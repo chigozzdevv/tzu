@@ -27,6 +27,7 @@ export const replies = [
   {
     view: 'Contract',
     icon: FileText,
+    tool: 'tzu_read',
     label: 'Read contract',
     question: 'What does the renewal require?',
     answer: (
@@ -52,6 +53,7 @@ export const replies = [
   {
     view: 'Evidence',
     icon: ListChecks,
+    tool: 'tzu_context',
     label: 'Inspect evidence',
     question: 'Which requests did we check?',
     answer: (
@@ -77,7 +79,8 @@ export const replies = [
   {
     view: 'Trial',
     icon: Clock3,
-    label: 'Compare service terms',
+    tool: 'tzu_simulate',
+    label: 'Compare terms',
     question: 'What if Core had 3 hours?',
     answer: (
       <>
@@ -96,6 +99,7 @@ export const replies = [
   {
     view: 'Counteroffer',
     icon: ArrowLeftRight,
+    tool: 'tzu_optimize',
     label: 'Find a counteroffer',
     question: 'What should we offer?',
     answer: (
@@ -112,6 +116,7 @@ export const replies = [
   {
     view: 'Report',
     icon: FileLock2,
+    tool: 'tzu_report',
     label: 'Create private report',
     question: 'Draft a negotiation brief.',
     answer: (

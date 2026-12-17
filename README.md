@@ -118,17 +118,25 @@ The [checks workflow](.github/workflows/checks.yml) runs these commands on pull 
 
 The backend entry is `src/index.ts`. An esbuild step resolves `@/` imports to the generated `src/bundle.js` used by Forge. Vite builds the embedded app into `static/workspace` and the independent public site into `site/dist`. Generated output stays outside Git.
 
-## Atlassian Rovo MCP
+## Try Tzu in Rovo and Atlassian MCP
 
-Tzu exposes three read-only tools through [Atlassian's Rovo MCP server](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/). In Rovo Studio, add the Tzu tools to an agent. For service comparisons, give the agent a saved result link including the `/runs/` part. For a review with one checked project commitment and no saved service run, the owner can give the agent the review link. `tzu_scope` and the Rovo **Inspect evidence** action then recheck the delivery history.
+Open the shared installation link as a site admin. Install Tzu in Confluence and connect Jira on the same site for delivery and service evidence. The [first review walkthrough](https://tzu.web.app/setup/#walkthrough) uses a public lease and works without Jira. Save the comparison and copy its address from Tzu. Each installation has separate reviews. The public sandbox has no access to them.
 
-| Tool | What to ask |
+**Rovo Chat.** Use a site with Rovo Chat, such as a [Forge demo site](https://developer.atlassian.com/platform/forge/provision-a-demo-development-site/). The Cloud Developer Bundle excludes Rovo Chat. Open **Ask Rovo → Browse agents → Tzu**. Paste your Tzu link and ask “What changes over 12 months if monthly rent is $21,000?” For a delivery review, try “What if we delivered 10 items in 56 days instead?” To build your own agent, add the same tools in Rovo Studio.
+
+**External MCP clients.** A site admin opens **Atlassian Administration → Apps → Sites → your site → Connected apps → Tzu → Enable tools**. Copy the app's MCP server URL into a remote MCP client. For the shared judge build use `https://mcp.atlassian.com/forge/c9a9806c-01dd-4f04-826e-0e56fbf10015`. The Marketplace registration has a different URL. Sign in, select the site where the review was saved, check the permissions and accept. Refresh the tool list. External access is optional and controlled separately on each installation. See [Atlassian’s connection guide](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/#connect-tools-to-third-party-ai-clients-preview).
+
+| Shared action | What it does |
 | --- | --- |
-| `tzu_scope` | How often did the team deliver this much work in the proposed time? Which services, months and targets does this result cover? |
-| `tzu_compare` | How many requests would have met a four-hour deadline each month? |
-| `tzu_deadlines` | Which of two, four or six hours met the target while keeping existing services covered? |
+| `tzu_read` | Reads the pinned contract in batches of five passages, masking detected personal details. |
+| `tzu_context` | Checks service scope, dates and gaps, delivery history and commitments, or the saved financial schedule. |
+| `tzu_simulate` | Compares saved scenarios and permitted costs. Try service `minutes`, delivery `quantity` and `days`, or a different rent or delivery `amount`. |
+| `tzu_optimize` | Tests service deadlines with existing coverage, checks delivery alternatives, or compares saved prices. A missing recommendation does not establish feasibility. |
+| `tzu_report` | Asks for confirmation before saving a private service or delivery report or generating a financial summary. Export a PDF from **Report** in Tzu. |
 
-Use whole minutes for deadlines. A comparison changes one covered service on the same snapshot. An empty recommendation means no tested option confirmed the target. The caller needs access to the review and its evidence. A continuation cursor is valid only for the same caller, action and inputs. Tzu returns delivery comparisons, counts and service rules. Contract wording, request conversations, staffing costs and write actions stay outside these tools. A site administrator controls access from external MCP clients separately.
+Use the review or result address as `result_url`. Keep `/schedule` for a financial comparison and `/runs/…` to select a service result. If a review has several kinds of evidence, choose `mode` only when needed. Use a listed service when several are covered. To restrict a service search, pass `times` as up to 20 comma-separated deadlines in whole minutes. Follow `next_offset` for more passages. When a check returns `continue`, repeat the same action and inputs with its `cursor`.
+
+Only the owner can request reports, delivery assessments or financial schedules. Shared service results respect evidence and finance permissions. A report request requires a specific service result or one unambiguous assessment. First omit `confirmed` and `operation_id`. Show the owner the proposed action and the selected result. After explicit approval, repeat with `confirmed=true` and the returned `operation_id` within ten minutes. Reuse that reference for retries. These tools cannot approve terms, activate monitoring or send a report.
 
 ## Forge CLI
 

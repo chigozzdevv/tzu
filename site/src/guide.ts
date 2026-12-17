@@ -2,10 +2,10 @@ const screens = document.querySelectorAll<HTMLAnchorElement>('.preview a')
 const dialog = document.querySelector('dialog')
 const image = dialog?.querySelector('img')
 const title = document.getElementById('enlarged-title')
-const copy = document.getElementById('copy-summary')
-const sample = document.getElementById('sample')
-const copyStatus = document.getElementById('copy-status')
-if (copy && sample && copyStatus && navigator.clipboard?.writeText) {
+for (const copy of document.querySelectorAll<HTMLButtonElement>('button[data-copy]')) {
+  const sample = document.getElementById(copy.dataset.copy ?? '')
+  const copyStatus = document.getElementById(copy.getAttribute('aria-describedby') ?? '')
+  if (!sample || !copyStatus || !navigator.clipboard?.writeText) continue
   copy.hidden = false
   sample.hidden = true
   let reset: number | undefined
@@ -23,7 +23,10 @@ if (copy && sample && copyStatus && navigator.clipboard?.writeText) {
       sample.hidden = false
       copy.hidden = true
       copyStatus.classList.add('manual')
-      copyStatus.textContent = 'Select and copy the summary below.'
+      copyStatus.textContent =
+        sample.id === 'sample'
+          ? 'Select and copy the summary below.'
+          : 'Select and copy the server URL below.'
     }
   })
 }
