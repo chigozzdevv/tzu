@@ -22,7 +22,7 @@ Claude Sonnet 5.5 on Forge reads contract wording in context, identifies obligat
 
 Tzu masks detected personal details before sending text to Forge AI or returning tool results to Rovo and MCP. It uses a bundled English language model and local checks for contact details, addresses and identifiers. Temporary references let Tzu verify quotes against the original source. The source stays available to authorised reviewers. The same checks run on copied wording, reports and PDFs. Automatic detection can miss details or mask ordinary wording, so review exports before sharing.
 
-Use `TZU_AI=marketplace` on the licensed production app, `TZU_AI=production` on the shared judge app and `TZU_AI=development` for development. Redeploy the matching environment. Each paying installation has a USD 2 allowance per UTC calendar month. Trials have USD 0.50 once. The judge and development allowances remain USD 2 and USD 10 respectively for the life of each installation. When AI is unavailable, use **Review other terms** to continue manually.
+When AI is unavailable, use **Review other terms** to enter the details manually.
 
 An active agreement can have several linked obligations. Owners can review an amendment before switching the affected obligation, confirm deliveries and payments with an evidence reference, and reconcile monthly operating costs. Alerts stay in the owner's Tzu inbox.
 
@@ -124,7 +124,7 @@ Open the shared installation link as a site admin. Install Tzu in Confluence and
 
 **Rovo Chat.** Use a site with Rovo Chat, such as a [Forge demo site](https://developer.atlassian.com/platform/forge/provision-a-demo-development-site/). The Cloud Developer Bundle excludes Rovo Chat. Open **Ask Rovo → Browse agents → Tzu**. Paste your Tzu link and ask “What changes over 12 months if monthly rent is $21,000?” For a delivery review, try “What if we delivered 10 items in 56 days instead?” To build your own agent, add the same tools in Rovo Studio.
 
-**External MCP clients.** A site admin opens **Atlassian Administration → Apps → Sites → your site → Connected apps → Tzu → Enable tools**. Copy the app's MCP server URL into a remote MCP client. For the shared judge build use `https://mcp.atlassian.com/forge/c9a9806c-01dd-4f04-826e-0e56fbf10015`. The Marketplace registration has a different URL. Sign in, select the site where the review was saved, check the permissions and accept. Refresh the tool list. External access is optional and controlled separately on each installation. See [Atlassian’s connection guide](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/#connect-tools-to-third-party-ai-clients-preview).
+**External MCP clients.** A site admin opens **Atlassian Administration → Apps → Sites → your site → Connected apps → Tzu → Enable tools**. For the shared installation, use `https://mcp.atlassian.com/forge/c9a9806c-01dd-4f04-826e-0e56fbf10015`. The Marketplace registration has a different URL. Sign in, select the site where the review was saved, check the permissions and refresh the tool list. External access is optional and controlled separately on each installation. See [Atlassian’s MCP guide](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/).
 
 | Shared action | What it does |
 | --- | --- |
@@ -140,7 +140,16 @@ Only the owner can request reports, delivery assessments or financial schedules.
 
 ## Forge CLI
 
-Use the root manifest for the free shared installation. The Marketplace build has its own registration and server-side licensing checks. Do not submit the shared app ID to Marketplace.
+The root manifest is for the shared installation. The Marketplace build uses a separate app ID and checks licences on the server.
+
+Set `TZU_AI` for the target Forge environment and redeploy. Tzu tracks AI usage separately for each installation.
+
+| Installation | `TZU_AI` | AI allowance |
+| --- | --- | --- |
+| Development | `development` | USD 10 for the life of the installation |
+| Shared production | `production` | USD 2 for the life of the installation |
+| Marketplace trial | `marketplace` | USD 0.50 once |
+| Paid Marketplace | `marketplace` | USD 2 per calendar month in UTC |
 
 Set `ATLASSIAN_FORGE` to the Atlassian CLI executable to avoid conflicts with Foundry. After building, run `"$ATLASSIAN_FORGE" lint` and `"$ATLASSIAN_FORGE" deploy --environment development` from the repository root.
 

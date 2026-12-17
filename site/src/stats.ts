@@ -31,7 +31,6 @@ function workload({ result, quantity, days }: Investigation) {
 }
 const minutes = proposal.terms.limits[0]?.minutes
 if (!minutes) throw Error('Missing service deadline.')
-// The public incident timestamps match the records imported into the Jira demo.
 const weekendMisses = proposal.rows.filter(({ status, deadline }) => {
   if (status !== 'missed') return false
   if (deadline === undefined) throw Error('Missing ticket deadline.')

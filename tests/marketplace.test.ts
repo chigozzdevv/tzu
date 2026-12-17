@@ -36,7 +36,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocked.context.mockReturnValue({})
 })
-it('keeps the judge registration unlicensed and covers every handler in the paid bundle', async () => {
+it('keeps the shared registration unlicensed and covers every handler in the paid bundle', async () => {
   expect(manifest.app.licensing).toBeUndefined()
   expect(Object.keys(paid).sort()).toEqual([...handlers].sort())
   mocked.context.mockReturnValue({ license: { active: true, isEvaluation: true } })

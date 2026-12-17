@@ -27,11 +27,10 @@ async function marketplace() {
   const id = check ? randomUUID() : z.uuid().parse(process.env.TZU_MARKETPLACE_ID)
   const ari = 'ari:cloud:ecosystem::app/' + id
   if (ari.toLowerCase() === manifest.app.id?.toLowerCase())
-    throw Error('Marketplace requires a separate registration. Refusing the judge app ID.')
+    throw Error('Marketplace requires a different app ID from the shared installation.')
   manifest.app.id = ari
   manifest.app.licensing = { enabled: true }
 
-  // Build in a fresh folder. Never write a licensed bundle under the judge manifest.
   const root = '.tzu/marketplace'
   await mkdir(root, { recursive: true })
   const folder = await mkdtemp(join(root, check ? 'check-' : 'release-'))

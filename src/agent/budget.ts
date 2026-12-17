@@ -8,8 +8,7 @@ export const maxOutput = 1600
 export const maxBytes = 28000
 
 // Amounts are in millionths of a dollar.
-// KVS is scoped to one installation. The judge and development ledgers
-// survive releases and deletions, with no calendar reset.
+// Only paid installations use a monthly key. Redeploying keeps the existing balance.
 const development = { prefix: 'ai:dev:budget:', limit: 10_000_000 }
 const production = { prefix: 'ai:prod:budget:', limit: 2_000_000 }
 const trial = { prefix: 'ai:trial:budget:', limit: 500_000 }
