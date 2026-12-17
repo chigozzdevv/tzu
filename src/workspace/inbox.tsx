@@ -15,7 +15,7 @@ export function Inbox() {
     async function verify() {
       for (const item of items) {
         if (!current) return
-        if (!item.notices?.some((n) => n.event === 'service')) continue
+        if (!item.notices?.some((n) => n.event === 'service' || n.event === 'delivery')) continue
         const rows = await client.call('alertDetails', { review: item.id }).catch(() => [])
         if (current && rows.length)
           setDetails((previous) => {

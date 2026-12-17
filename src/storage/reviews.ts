@@ -288,7 +288,18 @@ export async function open(id: string, actor: string, includeHistory = false): P
     ...(!changed && state?.scope && { activeScope: state.scope }),
     ...(successor && { replacedBy: successor.id }),
     ...(changed && owner === actor && !successor && watch ? { activeSource: true } : {}),
-    ...(!changed && owner === actor ? { watch, plan: await planFor(id) } : {}),
+    ...(!changed && owner === actor
+      ? {
+          watch,
+          plan: await planFor(id),
+          deliveryReports: await list<import('@/shared/review').Report>(
+            keyFor(id, 'delivery-report:'),
+          ),
+          delivery: await kvs.get<import('@/shared/investigation').DeliveryRecord>(
+            keyFor(id, 'delivery-head'),
+          ),
+        }
+      : {}),
     changed,
     rules: !changed && owner === actor ? await activeRules(id) : [],
     runs,

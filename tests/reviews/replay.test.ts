@@ -3144,7 +3144,10 @@ async function deliveryContract(
 }
 const workDay = 86400000
 const today = () => Math.floor(Date.now() / workDay) * workDay
-function projectFixture(mode = 'complete') {
+function projectFixture(
+  mode = 'complete',
+  progress?: { created: number; done?: number; blocked?: boolean },
+) {
   const dates = [160, 118, 87, 74, 16, 2, 1]
   const readings: string[] = []
   workJira.mockImplementation((url, body) => {
@@ -3176,6 +3179,14 @@ function projectFixture(mode = 'complete') {
     if (!url.includes('/search/jql')) return
     const { jql, fields, nextPageToken } = JSON.parse(body ?? '{}')
     readings.push(jql)
+    if (jql.startsWith('id in ('))
+      return {
+        isLast: true,
+        issues: [1, 2, 3, 4, 5, 6, 7].map((i) => ({
+          id: String(i),
+          fields: { updated: '2026-12-16' },
+        })),
+      }
     if (
       fields.some((f: string) =>
         ['summary', 'description', 'assignee', 'reporter', 'comment'].includes(f),
@@ -3200,7 +3211,8 @@ function projectFixture(mode = 'complete') {
       }
     if (jql.includes('development[')) return { issues: [{ id: '1', key: 'APP-1' }], isLast: true }
     const rows = dates.map((d, i) => {
-      const completed = today() - d * workDay
+      const completed =
+        (progress ? Math.floor(progress.created / workDay) * workDay : today()) - d * workDay
       const at = (offset: number) => new Date(completed + offset * workDay).toISOString()
       return {
         id: String(i + 1),
@@ -3223,6 +3235,15 @@ function projectFixture(mode = 'complete') {
         },
       }
     })
+    const ticket = rows[6]
+    if (progress && ticket) {
+      ticket.fields.created = new Date(progress.created).toISOString()
+      ticket.fields.status = {
+        name: progress.done ? 'Done' : progress.blocked ? 'Blocked' : 'In progress',
+        statusCategory: { key: progress.done ? 'done' : 'indeterminate' },
+      }
+      ticket.fields.resolutiondate = progress.done ? new Date(progress.done).toISOString() : null
+    }
     if (mode === 'incomplete') return { issues: rows, isLast: false }
     if (mode === 'wrong') return { issues: [{ ...rows[0], key: 'OTHER-1' }] }
     return nextPageToken
@@ -3315,10 +3336,17 @@ it('resolves only necessary choices, remembers the scope and keeps alternatives 
     quantity: 15,
     days: 42,
   })
-  for (const mode of ['wrong', 'incomplete']) {
-    projectFixture(mode)
-    expect((await invoke('investigate', input)).ok).toBe(false)
-  }
+  projectFixture('wrong')
+  expect((await invoke('investigate', input)).ok).toBe(false)
+  projectFixture('incomplete')
+  const partial = await ok('investigate', input)
+  expect(partial).toMatchObject({
+    quantity: 15,
+    days: 42,
+    issue: expect.stringMatching(/full history/),
+  })
+  expect(partial.history).toBeUndefined()
+  expect(partial.result).toBeUndefined()
 })
 it('keeps signed Bitbucket evidence bound to the review, project and UTC date and separates payroll totals', async () => {
   const input = await deliveryContract('Merge 12 pull requests in project APP within six weeks.', {
@@ -3433,4 +3461,139 @@ it('skips invented project plans and refuses ambiguous or superseded delivery ev
       [],
     ).terms,
   ).toHaveLength(0)
+})
+it('pins the approved evidence, confirms matching Jira work and checks active delivery without a repository or payroll', async () => {
+  const input = await deliveryContract('Deliver 15 features in project APP within six weeks.', {
+    unit: 'feature',
+    days: 42,
+    quantity: 15,
+    project: 'APP',
+    chart: 'bars',
+  })
+  const { review } = input
+  projectFixture()
+  const evidence = await ok('investigate', input)
+  const stamp = evidence.stamp ?? ''
+  expect(evidence.history?.items).toHaveLength(6)
+  expect(evidence.history?.excluded?.[0]).toMatchObject({ reason: 'cancelled' })
+  expect(JSON.stringify(evidence)).not.toMatch(/Private Jira story|Secret staff/)
+  const proposal = {
+    ...input,
+    stamp,
+    revision: 0,
+    offer: { days: 56, quantity: 2 },
+    reason: '',
+    notify: false,
+  }
+  expect((await invoke('recordDelivery', { ...proposal, stamp: 'a'.repeat(64) })).ok).toBe(false)
+  const first = await ok('recordDelivery', proposal)
+  expect(first.record.revision).toBe(1)
+  const enrollment = {
+    policy: defaultPolicy(true),
+    until: new Date(today() + 90 * workDay).toISOString().slice(0, 10),
+  }
+  expect((await invoke('confirmDelivery', { review, id: first.record.id, enrollment })).ok).toBe(
+    false,
+  )
+  const approved = await ok('recordDelivery', {
+    ...proposal,
+    revision: 1,
+    choice: 'revise',
+    notify: true,
+  })
+  const id = approved.record.id
+  expect((await ok('open', { review })).delivery?.choice).toBe('revise')
+  expect((await invoke('savedDelivery', { review, id }, 'other')).ok).toBe(false)
+  const report = {
+    ...input,
+    stamp,
+    revision: 2,
+    settings: { audience: 'Executive' as const, charts: true, detailed: true, evidence: false },
+    operation: 'd'.repeat(32),
+    save: true,
+  }
+  const saved = await ok('deliveryReport', { ...report, selection: id })
+  expect(saved.data.selection?.choice).toBe('revise')
+  expect((await ok('open', { review })).deliveryReports).toHaveLength(1)
+  expect(
+    (
+      await invoke('confirmDelivery', {
+        review,
+        id,
+        enrollment,
+        scope: { kind: 'label', value: 'x" OR 1=1' },
+      })
+    ).ok,
+  ).toBe(false)
+  expect(
+    (
+      await invoke('confirmDelivery', {
+        review,
+        id: first.record.id,
+        enrollment,
+        scope: { kind: 'project', value: '' },
+      })
+    ).ok,
+  ).toBe(false)
+  const watch = await ok('confirmDelivery', {
+    review,
+    id,
+    enrollment,
+    scope: { kind: 'new', value: '' },
+  })
+  expect(watch.delivery?.inquiry).toBe(input.inquiry)
+  expect((await invoke('recordDelivery', { ...proposal, revision: 2 })).ok).toBe(false)
+  expect(await ok('deliveryProgress', { review })).toMatchObject({
+    done: 0,
+    target: 2,
+    open: 0,
+    status: 'tracking',
+  })
+  await checkContract(review, undefined, 'scheduled')
+  expect((await ok('welcome', {})).recent[0]?.watch?.scheduled).toBeTruthy()
+  const base = Date.now()
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(base + workDay)
+  try {
+    projectFixture('complete', { created: base + 1000, blocked: true })
+    await checkContract(review, undefined, 'scheduled')
+    await checkContract(review, undefined, 'scheduled')
+    expect(await ok('deliveryProgress', { review })).toMatchObject({
+      open: 1,
+      blocked: 1,
+      status: 'risk',
+    })
+    const risk = (await ok('alertDetails', { review })).filter(
+      (a) => a.message === 'Delivery at risk',
+    )
+    expect(risk).toHaveLength(1)
+    expect(JSON.stringify((await ok('welcome', {})).recent[0]?.notices)).not.toContain(
+      'Delivery at risk',
+    )
+    projectFixture('complete', { created: base + 1000, done: base + 2000 })
+    expect(await ok('deliveryProgress', { review })).toMatchObject({
+      done: 1,
+      open: 0,
+      status: 'tracking',
+    })
+    clock.mockReturnValue(base + 58 * workDay)
+    await checkContract(review, undefined, 'scheduled')
+    expect(await ok('deliveryProgress', { review })).toMatchObject({ done: 1, status: 'missed' })
+    expect(
+      (await ok('alertDetails', { review })).some((a) => a.message === 'Delivery target missed'),
+    ).toBe(true)
+    projectFixture('complete', { created: base - workDay })
+    expect((await invoke('alertDetails', { review })).ok).toBe(false)
+  } finally {
+    clock.mockRestore()
+    projectFixture()
+  }
+  expect(
+    (await ok('deliveryReport', { ...report, record: saved.report.id, save: false })).report.id,
+  ).toBe(saved.report.id)
+  flags.denied = true
+  expect((await invoke('savedDelivery', { review, id })).ok).toBe(false)
+  expect((await invoke('deliveryProgress', { review })).ok).toBe(false)
+  expect(
+    (await invoke('deliveryReport', { ...report, record: saved.report.id, save: false })).ok,
+  ).toBe(false)
 })

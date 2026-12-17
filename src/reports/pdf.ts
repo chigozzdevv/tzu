@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf'
 import type { Tally } from '@/engine/types'
 import type { Model } from '@/reports/model'
+import { ink, layout } from '@/reports/series'
 import { shareable } from '@/reports/share'
 import { pct } from '@/ui/format'
 
@@ -87,6 +88,44 @@ export function makePdf(source: Model) {
     space(needed)
     line(section.heading, 14, true)
     for (const text of section.lines) line(text)
+    if (section.plot) {
+      const plot = section.plot
+      const pts = layout(plot)
+      space(150)
+      line(
+        (plot.kind === 'cumulative' ? 'Cumulative completions' : 'Completed per period') +
+          ' / ' +
+          plot.role +
+          ' target ' +
+          plot.target +
+          ' per period',
+        10,
+        true,
+      )
+      const x = (n: number) => 42 + n * 510
+      const at = (n: number) => y + 14 + 84 * n
+      pdf.setFont('helvetica', 'normal').setFontSize(9)
+      pts.forEach((p, i) => {
+        const prev = pts[i - 1]
+        if (plot.kind === 'bars')
+          pdf
+            .setFillColor(ink.current)
+            .rect(x(p.x) - 90 / pts.length, at(p.y), 180 / pts.length, 84 * (1 - p.y), 'F')
+        else if (prev) pdf.setDrawColor(ink.current).line(x(prev.x), at(prev.y), x(p.x), at(p.y))
+        pdf
+          .text(String(p.value), x(p.x), at(p.y) - 4, { align: 'center' })
+          .text(p.label, x(p.x), at(1) + 14, { align: 'center' })
+      })
+      pdf.setDrawColor(ink[plot.role]).setLineDashPattern([4, 3], 0)
+      if (plot.kind === 'cumulative') {
+        pts.forEach((p, i) => {
+          const prev = pts[i - 1]
+          if (prev) pdf.line(x(prev.x), at(prev.guide), x(p.x), at(p.guide))
+        })
+      } else pdf.line(x(0), at(pts[0]?.guide ?? 0), x(1), at(pts[0]?.guide ?? 0))
+      pdf.setLineDashPattern([], 0)
+      y += 122
+    }
     if (bars) {
       space(chartHeight)
       line(legend, 9)

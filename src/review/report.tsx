@@ -2,6 +2,7 @@ import { ChevronDown, Copy, Download, Link2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { Run, Snapshot } from '@/engine/types'
 import type { Model } from '@/reports/model'
+import { Chart } from '@/review/chart'
 import { Comparison } from '@/review/impact'
 import { type NoteStatus, ReviewNote } from '@/review/review-note'
 import type { Report, ReportSettings } from '@/shared/review'
@@ -124,7 +125,7 @@ export function ReportPanel({
           text={model.insight}
           status={!initial && settings.audience !== 'Negotiation' ? status : undefined}
         />
-        {model.sections.map(({ kind, heading, lines }, index) => {
+        {model.sections.map(({ kind, heading, lines, plot }, index) => {
           if (kind === 'summary' && singleMonth) return null
           const key = heading + String(index)
           const text = lines.map((line, i) => <p key={line + String(i)}>{line}</p>)
@@ -139,6 +140,7 @@ export function ReportPanel({
             <div key={key}>
               <h2>{heading}</h2>
               {text}
+              {plot && <Chart plot={plot} />}
               {index === 0 && runs && month && !initial && (
                 <Comparison
                   snapshot={snapshot}

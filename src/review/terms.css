@@ -468,21 +468,107 @@
   overflow-wrap: anywhere;
 }
 
-.desk .work-check {
-  width: 100%;
-  min-width: 0;
+.desk .delivery-plot {
+  margin: 24px 0 12px;
+  font-variant-numeric: tabular-nums;
 }
-.desk .investigation {
-  margin-top: 16px;
-}
-.desk .investigation details > div,
-.desk .investigation label {
-  margin-top: 12px;
-}
-.desk .investigation .tc-actions {
-  margin-block: 6px;
+.desk .assessment .delivery-plot figcaption {
+  display: flex;
+  justify-content: space-between;
   flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 560;
 }
-.desk .investigation .adjust {
-  margin-block: 6px 0;
+.desk .assessment .delivery-plot figcaption span {
+  font-size: 13px;
+  font-weight: 500;
+}
+.desk .assessment .delivery-plot figcaption span::before {
+  content: "";
+  display: inline-block;
+  border-top: 2px dashed currentColor;
+  width: 22px;
+  vertical-align: middle;
+  margin-right: 7px;
+}
+.desk .plot-scroll {
+  overflow-x: auto;
+  padding: 32px 0 28px;
+}
+.desk .plot-canvas {
+  position: relative;
+  height: clamp(105px, 16cqw, 155px);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  text-align: center;
+}
+.desk .plot-canvas svg {
+  width: 100%;
+  height: 100%;
+}
+.desk .plot-canvas div {
+  position: absolute;
+  top: 0;
+  height: 100%;
+}
+.desk .plot-canvas b,
+.desk .plot-canvas time {
+  position: absolute;
+  left: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.desk .plot-canvas b {
+  padding: 1px 4px;
+  background: var(--surface, #fff);
+  font-weight: 580;
+}
+.desk .plot-canvas time {
+  top: calc(100% + 5px);
+  color: var(--sub);
+}
+.desk .delivery-missing,
+.desk .delivery-sources,
+.desk .delivery-preview,
+.desk .delivery-status {
+  margin-top: 20px;
+}
+.desk .delivery-preview {
+  display: grid;
+  gap: 10px;
+}
+.desk .assessment .delivery-preview p {
+  margin: 0;
+}
+.desk .delivery-sources .tc-fields:empty {
+  display: none;
+}
+.desk .assessment .delivery-missing button {
+  margin-top: 10px;
+}
+.desk .delivery-context,
+.desk .delivery-version {
+  margin-bottom: 16px;
+}
+.desk .delivery-status progress {
+  width: 100%;
+  height: 9px;
+  accent-color: var(--accent);
+}
+.desk .proof :is(.ticket span, .ticket b, .timeline span) {
+  overflow-wrap: anywhere;
+}
+.desk .proof .ticket b {
+  text-align: right;
+}
+.desk .proof .ticket {
+  gap: 10px;
+}
+
+.desk .assessment .delivery-comparison :is(td, th) {
+  padding-block: 9px;
+}
+.desk .assessment .comparison.delivery-comparison thead th {
+  white-space: normal;
 }

@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react'
 import { todayAt } from '@/monitor/rules'
 import { Actuals } from '@/review/actuals'
 import { Switch } from '@/review/decision'
+import { DeliveryStatus } from '@/review/delivery-status'
 import type { Group } from '@/review/evidence'
 import { Evidence } from '@/review/evidence'
 import { LinkedTerms } from '@/review/links'
@@ -61,13 +62,20 @@ export function Alerts({
         }
       : { due: watch.plan?.plan.kind === 'lease' ? 'Notice dates' : 'Delivery milestones' }),
   }
+  if (watch.delivery) {
+    labels.risk = 'Delivery at risk'
+    labels.breach = 'Delivery target missed'
+    labels.due = 'Deadlines, scope changes and completed targets'
+  }
   const [policy, set] = useState(watch.policy)
   const { busy, task, error } = useActivity()
   const available: EventKind[] = watch.terms
     ? ['risk', 'miss', 'breach', 'forecast']
-    : watch.plan?.plan.kind === 'lease'
-      ? ['payment', 'due']
-      : ['due']
+    : watch.delivery
+      ? ['risk', 'breach', 'due']
+      : watch.plan?.plan.kind === 'lease'
+        ? ['payment', 'due']
+        : ['due']
   if (policy.renewal) available.push('renewal')
   return (
     <Dialog title="Alerts" close={exit}>
@@ -221,7 +229,11 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
     !live?.snapshot.tickets.length
   const run = watch.run && data.runs.includes(watch.run) ? watch.run : undefined
   function decision(tab = 'Decision') {
-    const dest = run ? reviewPath(id, run) : reviewPath(id) + '/schedule'
+    const dest = watch.delivery
+      ? reviewPath(id)
+      : run
+        ? reviewPath(id, run)
+        : reviewPath(id) + '/schedule'
     tabs.set(dest, tab)
     client.navigate(dest)
   }
@@ -317,7 +329,7 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
               <FileText />
               View contract
             </button>
-            {(run || plan) && (
+            {(run || plan || watch.delivery) && (
               <button type="button" onClick={() => decision()}>
                 <ClipboardCheck />
                 View decision
@@ -387,6 +399,7 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
           results.
         </p>
       )}
+      {watch.delivery && <DeliveryStatus key={checked} review={id} />}
       {watch.terms &&
         (pending ? (
           <Spinner />
@@ -586,7 +599,7 @@ export function Active({ data, watch }: { data: ReviewData; watch: Watch }) {
                 timestamp(checked, watch.zone)
               : 'First check pending'}
         </small>
-        {((live && latest) || run || plan) && (
+        {((live && latest) || run || plan || watch.delivery) && (
           <button
             type="button"
             className="tc-link"

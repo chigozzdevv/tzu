@@ -4,6 +4,10 @@ export const dateOf = (time: number) => new Date(time).toISOString().slice(0, 10
 export const utcDay = (time: number) => Math.floor(time / dayMs) * dayMs
 
 export type WorkItem = {
+  id?: string
+  status?: string
+  linked?: boolean
+  openPull?: boolean
   key: string
   created: number
   done?: number
@@ -17,6 +21,7 @@ export type WorkItem = {
 export type History = {
   items: WorkItem[]
   omitted: number
+  excluded?: { id: string; key: string; status: string; reason: 'cancelled' | 'unverified' }[]
   cancelled: number
   code?: { linked: number; open: number }
 }

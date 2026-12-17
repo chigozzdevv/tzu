@@ -38,6 +38,7 @@ export async function evidenceFeed(review: string, actor: string) {
   const item = await load(review, actor)
   if (!item) return
   return {
+    connection: item.id,
     team: item.team,
     repository: item.repository,
     receipts: item.receipts.filter((r) => Date.now() - r.issued < 30 * day),

@@ -64,7 +64,11 @@ export function Decision({
   provisional: hasGaps,
   noOffer,
   canFollow,
+  activationFields,
+  throughDate,
 }: {
+  activationFields?: import('react').ReactNode
+  throughDate?: string
   review: string
   zone?: string
   amendment?: boolean
@@ -101,7 +105,7 @@ export function Decision({
   const through =
     confirm && plan
       ? datesFor({ plan, zone: clock, started: Date.now(), until: day(1093) }).at(-1)?.date
-      : undefined
+      : throughDate
   const until = customUntil ?? (through && through > day(365) ? through : day(365))
   const [enabled, enable] = useState(watch?.policy.enabled ?? false)
   const selected = editing ? draft.choice : (initial?.choice ?? draft.choice)
@@ -163,6 +167,7 @@ export function Decision({
             : 'Confirm only after both parties have agreed and the terms have taken effect.'}
         </p>
         <div className="clause">{description(selected)}</div>
+        {activationFields}
         <div className="tc-fields">
           <label>
             Renewal date (optional)

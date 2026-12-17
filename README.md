@@ -2,11 +2,11 @@
 
 [Try the sandbox](https://tzu.web.app/demo.html) · [Set up Tzu](https://tzu.web.app/setup/) · [Privacy](https://tzu.web.app/privacy/)
 
-Tzu checks proposed contracts against a team’s delivery history, service records and costs. Compare a different deadline or price, see the evidence behind the result and monitor agreed service and payment terms.
+Tzu checks proposed contracts against a team’s delivery history, service records and costs. Compare a different deadline or price, see the evidence behind the result and monitor agreed delivery targets, service levels and payments.
 
 Forge hosts the workspace, storage, hourly checks and queues. Install on Confluence and connect Jira on the same site to check project work and service requests. Each installation starts with its own private review history.
 
-For service deadlines, Tzu looks for an exact customer match in the service projects you can access. A clear resolution target can go straight to a preview. Use **Review evidence** to check the selection. If there are several deadlines, choose **Test in Jira** beside one. Choose **Entire project** only when the contract covers everyone in that project. You can also match an existing customer field.
+For service deadlines, Tzu looks for an exact customer match in the service projects you can access. A clear resolution target can go straight to a preview. Use **Review evidence** to check the selection. If there are several commitments, select one in **Impact** and choose **Test in Jira**. Choose **Entire project** only when the contract covers everyone in that project. You can also match an existing customer field.
 
 Existing installations need an admin to approve the Forge upgrade for the read-only `read:servicedesk.organization:jira-service-management` permission. Tzu uses it as the signed-in reviewer. Monitoring checks the organization ID on each request without reading the directory.
 
@@ -14,7 +14,7 @@ Existing installations need an admin to approve the Forge upgrade for the read-o
 
 1. Start a review with pasted wording, local PDF, DOCX or TXT files, or a published Confluence page.
 2. Tzu identifies the commitments and checks the evidence it can find. Resolve any missing terms or ambiguous sources. First replies require verified responders. Resolution uses Jira creation and resolution dates. For a schedule, confirm dates, currency and amounts.
-3. **Impact** compares coverage, targets and known costs. **Evidence** shows the source or the underlying requests. **Counteroffer** recalculates alternatives and prepares revised wording.
+3. **Impact** shows what Tzu can verify as evidence arrives. It keeps the contract terms visible when a source is missing and leaves unverified performance and costs out of the comparison. **Evidence** shows the source, underlying tickets and exclusions. **Counteroffer** recalculates alternatives and prepares revised wording.
 4. **Decision** records a choice. The owner separately confirms when agreed terms take effect. **Report** produces a copy or PDF. Saved service reports belong to a specific run.
 5. The dashboard lists reviews owned by the current user. After opt-in, Forge checks active commitments hourly. Notifications go to the owner's Tzu inbox.
 
@@ -44,9 +44,11 @@ Resolution-only reviews skip comment collection. Switching to a first reply in e
 
 ## Project delivery
 
-When a clause calls for 15 features in six weeks, Tzu looks for the project and work type in Jira. If the clause names a Confluence plan, a unique, accessible page with that title can supply a reference such as `Jira project APP`. The owner can inspect or change the comparison under **Review evidence**. Tzu rechecks access and reads fresh evidence when you reopen the review, test an alternative or export a PDF.
+When a clause calls for 15 features in six weeks, Tzu looks for the project and work type in Jira. If the clause names a Confluence plan, a unique, accessible page with that title can supply a reference such as `Jira project APP`. The owner can inspect the matching tickets in **Evidence** and change the comparison. **Counteroffer** tests a different quantity or deadline on the same history. Saving a decision pins the terms and evidence. Tzu checks access again when you reopen the decision or export its report.
 
-Tzu compares up to 12 complete periods of equal length in the last 182 UTC days. It needs at least three periods, recorded completions and usable dates to assess the deadline. Work of the same type already in progress or due within the window counts once toward demand. Other work appears separately. Estimates, completion times, sprint points and linked pull requests appear when available. A merge counts as delivery only for a commitment to merge pull requests. The comparison assumes similar work and staffing. It does not activate monitoring.
+Tzu compares up to 12 complete periods of equal length in the last 182 UTC days. It needs at least three periods, recorded completions and usable dates to assess the deadline. Work of the same type already in progress or due within the window counts once toward demand. Other work appears separately. Estimates, completion times, sprint points and linked pull requests appear when available. A merge counts as delivery only for a commitment to merge pull requests. The comparison assumes similar work and staffing. The model can select a bar chart, a trend, a cumulative comparison or a table. Tzu calculates the values and uses the same colours in the workspace and PDF.
+
+Once the parties agree, record the choice in **Decision** and confirm the terms separately. Choose which Jira tickets count. The default counts new tickets of the agreed type created after activation. You can also narrow the work to a parent, label or specific tickets, or include matching completions across the project. Only completions within the agreed window count. With alerts enabled, Tzu checks hourly for blocked or overdue work, changes in scope, progress against the target and the deadline. A missing source or lost access triggers a verification problem. Merge targets use signed daily totals starting on the next full UTC day.
 
 ### Direct Bitbucket evidence
 

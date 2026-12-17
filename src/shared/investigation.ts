@@ -19,6 +19,7 @@ export type Work = {
   project?: string
   code?: boolean
   planTitle?: string
+  chart?: 'bars' | 'trend' | 'cumulative' | 'table'
 }
 export type Question = {
   review: string
@@ -44,6 +45,10 @@ export type Workload = {
   payroll?: { month: string; cents: number }
 }
 export type Investigation = {
+  history?: import('@/engine/delivery').History
+  series?: import('@/engine/delivery').Series
+  stamp?: string
+  selection?: DeliveryRecord
   checked: number
   quantity?: number
   days?: number
@@ -63,4 +68,53 @@ export type Investigation = {
   gaps: string[]
   cancelled?: number
   samples?: string[]
+}
+export type Alternative = { quantity: number; days: number }
+export type DeliveryRecord = {
+  id: string
+  inquiry: string
+  revision: number
+  created: number
+  offer?: Alternative
+  choice?: import('@/shared/portfolio').Choice
+  reason: string
+  notify: boolean
+  term: import('@/shared/insights').Obligation
+}
+export type DeliveryScope = { kind: 'project' | 'new' | 'keys' | 'epic' | 'label'; value: string }
+export type DeliveryBinding = {
+  project: string
+  type?: string
+  scope?: DeliveryScope
+  target: number
+  unit: Work['unit']
+  from: number
+  end: number
+  connection?: string
+}
+export type DeliveryProgress = {
+  checked: number
+  target: number
+  unit: Work['unit']
+  through: string
+  done: number
+  total: number
+  overdue: number
+  blocked: number
+  open: number
+  status: 'achieved' | 'risk' | 'tracking' | 'missed'
+  changed: boolean
+  source: string
+  items?: import('@/engine/delivery').WorkItem[]
+}
+export type DeliveryFile = { record: DeliveryRecord; data: Investigation }
+export type DeliverySave = {
+  review: string
+  inquiry: string
+  stamp: string
+  revision: number
+  offer?: Alternative
+  choice?: import('@/shared/portfolio').Choice
+  reason: string
+  notify: boolean
 }

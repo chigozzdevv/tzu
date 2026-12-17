@@ -121,6 +121,8 @@ export type AuditEvent = {
   revision?: number
 }
 export type ReviewData = {
+  deliveryReports?: Report[]
+  delivery?: import('@/shared/investigation').DeliveryRecord
   activeScope?: Scope
   amendment?: { scope?: Scope; terms?: Terms; plan?: PlanRecord }
   previous?: Source

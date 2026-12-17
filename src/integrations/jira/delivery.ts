@@ -143,10 +143,11 @@ export async function projectHistory(
   type: string,
   now: number,
   code: boolean,
+  scope?: { since: number; clause: string },
 ): Promise<History> {
   projectKey.parse(project)
   id.parse(type)
-  const start = utcDay(now) - historyDays * dayMs
+  const start = scope?.since ?? utcDay(now) - historyDays * dayMs
   const fields: Partial<Fields> = await deliveryFields().catch(() => ({}))
   const names = [
     'project',
@@ -166,6 +167,7 @@ export async function projectHistory(
     project +
     '" AND issuetype = ' +
     type +
+    (scope?.clause ?? '') +
     ' AND (statusCategory != Done OR updated >= "' +
     dateOf(start - 2 * dayMs) +
     '")'
@@ -173,7 +175,7 @@ export async function projectHistory(
   const rows = await search(project, where + order, names, now + 12000)
   const history: History = { items: [], cancelled: 0, omitted: 0 }
   const keys = new Set<string>()
-  for (const { key, fields: raw } of rows) {
+  for (const { id, key, fields: raw } of rows) {
     const data = item.parse(raw)
     if (data.project.key !== project || data.issuetype.id !== type || keys.has(key)) denied()
     keys.add(key)
@@ -187,6 +189,8 @@ export async function projectHistory(
       state === 'done' &&
       (excluded.test(data.status.name) || excluded.test(data.resolution?.name ?? ''))
     ) {
+      history.excluded ??= []
+      history.excluded.push({ id, key, status: data.status.name, reason: 'cancelled' })
       history.cancelled++
       continue
     }
@@ -196,11 +200,15 @@ export async function projectHistory(
       (done !== undefined && (!Number.isFinite(done) || done < created || done > now)) ||
       (state !== 'done' && data.resolutiondate)
     ) {
+      history.excluded ??= []
+      history.excluded.push({ id, key, status: data.status.name, reason: 'unverified' })
       history.omitted++
       continue
     }
     if (done !== undefined && done < start) continue
     const entry: WorkItem = {
+      id,
+      status: data.status.name,
       key,
       created,
       active: state === 'indeterminate',
@@ -227,8 +235,13 @@ export async function projectHistory(
       return new Set(linked.filter((r) => visible.has(r.key)).map((r) => r.key))
     }
     const counts = await Promise.all([matching('all'), matching('open')]).catch(() => undefined)
-    if (counts && [...counts[1]].every((key) => counts[0].has(key)))
+    if (counts && [...counts[1]].every((key) => counts[0].has(key))) {
       history.code = { linked: counts[0].size, open: counts[1].size }
+      for (const work of history.items) {
+        work.linked = counts[0].has(work.key)
+        work.openPull = counts[1].has(work.key)
+      }
+    }
   }
   return history
 }

@@ -35,7 +35,7 @@ export type Enrollment = {
 export type Notice = {
   id: string
   review: string
-  event: EventKind | 'health' | 'overdue' | 'service'
+  event: EventKind | 'health' | 'overdue' | 'service' | 'delivery'
   created: number
   read: boolean
   message: string
@@ -45,6 +45,7 @@ export type Watch = Enrollment & {
   id: string
   started: number
   zone: string
+  delivery?: { inquiry: string; through: string }
   run?: string
   terms?: Terms
   plan?: PlanRecord

@@ -10,6 +10,12 @@ import { authors, examples, organizations, probe, projects } from '@/evidence/pr
 import { getPage } from '@/integrations/confluence/page'
 import { discover } from '@/integrations/confluence/search'
 import { changeFeed, readFeed } from '@/integrations/operations/feed'
+import {
+  confirmDelivery,
+  deliveryReport,
+  recordDelivery,
+  savedDelivery,
+} from '@/investigation/records'
 import { investigate } from '@/investigation/run'
 import { forecast, projection, savedRoster } from '@/jobs/forecast'
 import { actuals, recordActuals } from '@/monitor/actuals'
@@ -17,6 +23,7 @@ import { saveStatement, statement, statements } from '@/monitor/reports'
 import {
   alertDetails,
   confirmPlan,
+  deliveryProgress,
   getLive,
   readAlerts,
   savePlan,
@@ -75,7 +82,16 @@ function route<K extends Method>(
           const input = parsed.data
           const execute = () => handler(actor, input as Input<K>)
           const result =
-            ['plan', 'invite', 'alerts', 'remove', 'recordActuals', 'changeFeed'].includes(name) &&
+            [
+              'recordDelivery',
+              'deliveryReport',
+              'plan',
+              'invite',
+              'alerts',
+              'remove',
+              'recordActuals',
+              'changeFeed',
+            ].includes(name) &&
             'review' in input &&
             typeof input.review === 'string'
               ? await serialized(input.review, execute, actor)
@@ -95,6 +111,11 @@ function route<K extends Method>(
   }
 }
 export const handler = makeResolver<Bridge>({
+  recordDelivery: route('recordDelivery', recordDelivery),
+  savedDelivery: route('savedDelivery', savedDelivery),
+  confirmDelivery: route('confirmDelivery', confirmDelivery),
+  deliveryReport: route('deliveryReport', deliveryReport),
+  deliveryProgress: route('deliveryProgress', deliveryProgress),
   investigate: route('investigate', investigate),
   interpret: route('interpret', interpretSource),
   match: route('match', matchServices),

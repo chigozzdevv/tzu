@@ -44,6 +44,35 @@ export type Api = {
   investigate: (
     input: import('@/shared/investigation').Question,
   ) => import('@/shared/investigation').Investigation
+  recordDelivery: (
+    input: import('@/shared/investigation').DeliverySave,
+  ) => import('@/shared/investigation').DeliveryFile
+  savedDelivery: (input: {
+    review: string
+    id: string
+  }) => import('@/shared/investigation').DeliveryFile
+  confirmDelivery: (input: {
+    review: string
+    id: string
+    enrollment: Enrollment
+    scope?: import('@/shared/investigation').DeliveryScope
+  }) => Watch
+  deliveryProgress: (input: { review: string }) => import('@/shared/investigation').DeliveryProgress
+  deliveryReport: (input: {
+    review: string
+    selection?: string
+    inquiry: string
+    stamp: string
+    revision: number
+    settings: ReportSettings
+    operation: string
+    save: boolean
+    record?: string
+  }) => {
+    report: Report
+    data: import('@/shared/investigation').Investigation
+    term: import('@/shared/insights').Obligation
+  }
   linkReview: (input: {
     review: string
     kind: 'obligation' | 'amendment'

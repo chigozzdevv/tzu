@@ -6,7 +6,11 @@ import { digest } from '@/storage/digest'
 import { keyFor, ttl } from '@/storage/records'
 
 export const inquiryKey = (review: string, inquiry: string) => keyFor(review, 'inquiry:' + inquiry)
-export type Plan = Inquiry & { source: string; reference?: { start: number; length: number } }
+export type Plan = Inquiry & {
+  term?: import('@/shared/insights').Obligation
+  source: string
+  reference?: { start: number; length: number }
+}
 export async function planWork(review: Review, source: Source, reading: Reading) {
   for (const t of reading.terms) {
     if (t.kind !== 'delivery' || !t.work) continue
@@ -24,8 +28,13 @@ export async function planWork(review: Review, source: Source, reading: Reading)
       ...(t.due && { due: t.due }),
       ...(t.question && { condition: true }),
     }
-    const inquiry = digest({ plan, quote: t.quote })
-    await kvs.set(inquiryKey(review.id, inquiry), plan, { ttl: ttl(review.expires) })
+    const { chart: _chart, ...terms } = work
+    const inquiry = digest({ plan: { ...plan, work: terms }, quote: t.quote })
+    await kvs.set(
+      inquiryKey(review.id, inquiry),
+      { ...plan, term: { ...t, inquiry } },
+      { ttl: ttl(review.expires) },
+    )
     t.inquiry = inquiry
   }
 }

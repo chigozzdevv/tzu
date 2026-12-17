@@ -131,6 +131,45 @@ export const schemas = {
     days: z.int().positive().max(3650).optional(),
     quantity: z.int().positive().max(100000).optional(),
   }),
+  recordDelivery: z.strictObject({
+    ...ref,
+    inquiry: id,
+    stamp: id,
+    revision: z.int().nonnegative(),
+    offer: z
+      .strictObject({
+        quantity: z.int().positive().max(100000),
+        days: z.int().positive().max(3650),
+      })
+      .optional(),
+    choice: z.enum(['approve', 'revise', 'defer']).optional(),
+    reason: z.string().trim().max(1200),
+    notify: z.boolean(),
+  }),
+  savedDelivery: z.strictObject({ ...ref, id }),
+  confirmDelivery: z.strictObject({
+    ...ref,
+    id,
+    enrollment,
+    scope: z
+      .strictObject({
+        kind: z.enum(['project', 'new', 'keys', 'label', 'epic']),
+        value: z.string().trim().max(2400),
+      })
+      .optional(),
+  }),
+  deliveryProgress: z.strictObject(ref),
+  deliveryReport: z.strictObject({
+    ...ref,
+    selection: id.optional(),
+    inquiry: id,
+    stamp: id,
+    revision: z.int().nonnegative(),
+    settings: reportSettings,
+    operation: id,
+    save: z.boolean(),
+    record: id.optional(),
+  }),
   interpret: z.strictObject({ ...ref, offset: z.int().min(0).max(1000) }),
   match: z.strictObject({
     ...ref,

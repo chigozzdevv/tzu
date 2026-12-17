@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useState } from 'react'
 import { hasConditions } from '@/clauses/bind'
 import { missingServices, servicesIn } from '@/engine/coverage'
 import { replay } from '@/engine/replay'
 import { dailyMinutes, validCalendar } from '@/engine/schedule'
 import type { Snapshot, Terms } from '@/engine/types'
 import { ClockFields } from '@/review/clock-fields'
+import { RequestPreview } from '@/review/initial'
 import type { Obligation } from '@/shared/insights'
 import type { Output } from '@/shared/invoke'
 import type { Configuration, Passage, Source } from '@/shared/review'
@@ -179,6 +180,13 @@ export function Rules({
     settings,
     services.length,
   ])
+  const preview = useContext(RequestPreview)
+  const ready = !!measured
+  useEffect(() => {
+    if (!preview || !ready) return
+    preview({ run: replay(snapshot, proposal), snapshot })
+    return () => preview()
+  }, [preview, ready, proposal, snapshot])
   if (measured)
     return (
       <section className="tc-card">

@@ -10,6 +10,7 @@ import { compareActual, type Ledger, roll } from '@/forecast/tracking'
 import { asOwner } from '@/integrations/identity'
 import { verifyProject } from '@/integrations/jira/projects'
 import { journalFor } from '@/monitor/actuals'
+import { deliveryAlerts, observeDelivery } from '@/monitor/delivery'
 import { healthFor, missingRequests, publish, recordCheck, upgradeBaseline } from '@/monitor/health'
 import { evaluate, todayAt } from '@/monitor/rules'
 import { tracking } from '@/monitor/store'
@@ -79,11 +80,13 @@ export async function checkContract(id: string, cursor?: string, origin?: Job['o
       current.expires > Date.now() &&
       current.watch.id === watch.id &&
       digest(current.scope ?? null) === digest(scope ?? null) &&
+      digest(current.delivery ?? null) === digest(state.delivery ?? null) &&
       digest(current.watch.policy) === digest(watch.policy) &&
       !!(await kvs.get(keyFor(id, 'info')))
     )
   }
   await asOwner(review.owner, async () => {
+    let delivery: Awaited<ReturnType<typeof deliveryAlerts>> | undefined
     let live: LiveResult | undefined
     let issue = false
     let missing = false
@@ -94,6 +97,13 @@ export async function checkContract(id: string, cursor?: string, origin?: Job['o
     try {
       last = await upgradeBaseline(id, watch, expires, last)
       await access(id, review.owner, true)
+      if (state.delivery)
+        delivery = await deliveryAlerts(
+          id,
+          watch,
+          await observeDelivery(review.owner, id, state.delivery, now),
+          expires,
+        )
       if (scope && watch.terms) {
         const resolutionOnly = watch.terms.metric === 'resolution'
         if (!resolutionOnly && !scope.support.length)
@@ -192,7 +202,9 @@ export async function checkContract(id: string, cursor?: string, origin?: Job['o
     if (!(await valid())) return
     const journal = watch.plan && !issue ? await journalFor(id, watch.id) : undefined
     const facts = issue ? [] : evaluate(watch, now, live, journal)
+    if (delivery && !issue) facts.push(...delivery.alerts)
     for (const event of facts) await publish(id, watch, event, now, expires, live)
+    if (delivery && !issue && (await valid())) await delivery.commit()
     if (await valid())
       await recordCheck(id, watch, expires, now, last, live, issue, origin, missing)
   })

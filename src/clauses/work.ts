@@ -44,6 +44,7 @@ export function bindWork(term: Obligation, passage: string): Obligation {
   const value = duration && count(duration)
   const days = value && duration && value * (duration[2]?.toLowerCase() === 'week' ? 7 : 1)
   const valid: Work = { unit: work.unit }
+  if (work.chart) valid.chart = work.chart
   if (work.quantity && amount && amounts.length === 1 && work.quantity === count(amount))
     valid.quantity = work.quantity
   if (

@@ -13,6 +13,7 @@ import { access, installation } from '@/server/access'
 import { denied, ReviewError } from '@/server/errors'
 import type { Investigation, Question, Workload } from '@/shared/investigation'
 import { capacity } from '@/storage/capacity'
+import { digest } from '@/storage/digest'
 import { entries, keyFor, ttl } from '@/storage/records'
 
 const choiceKey = (review: string, id: string) => keyFor(review, 'investigated:' + id)
@@ -36,9 +37,14 @@ async function assess(actor: string, input: Question, persist: boolean) {
   const { work, due } = plan
   const checked = Date.now()
   const saved = await kvs.get<Choice>(choiceKey(review, inquiry))
-  const amount = input.quantity ?? work.quantity ?? saved?.quantity
+  const amount =
+    (input.preview ? input.quantity : undefined) ??
+    work.quantity ??
+    input.quantity ??
+    saved?.quantity
   const remaining = due ? 1 + (Date.parse(due) - utcDay(checked)) / dayMs : undefined
-  const days = input.days ?? (remaining !== undefined ? remaining : (work.days ?? saved?.days))
+  const days =
+    (input.preview ? input.days : undefined) ?? remaining ?? work.days ?? input.days ?? saved?.days
   const result: Investigation = {
     checked,
     gaps: [],
@@ -46,17 +52,11 @@ async function assess(actor: string, input: Question, persist: boolean) {
     days: days && days > 0 ? days : undefined,
   }
   const stop = (issue: string): Investigation => ({ ...result, issue })
-  if (!days || !amount || days <= 0 || (plan.condition && !input.confirmed && !saved?.confirmed)) {
-    result.clarify = !!plan.condition
-    if (days !== undefined && days <= 0)
-      return stop('The stated date has passed. Choose a new window to test an alternative.')
-    return stop(
-      plan.condition
-        ? 'Check the assumptions before testing this scenario.'
-        : 'Complete the missing delivery terms.',
-    )
-  }
-  const data = await evidenceFeed(review, actor)
+  const data = await evidenceFeed(review, actor).catch((error) => {
+    if (error instanceof ReviewError && error.code !== 'retry') throw error
+    result.gaps.push('Connected totals could not be checked.')
+    return undefined
+  })
   if (data?.receipts.length) {
     const load: Workload = { team: data.team }
     for (const { data: r } of data.receipts) {
@@ -98,6 +98,22 @@ async function assess(actor: string, input: Question, persist: boolean) {
     }
     return true
   }
+  if (work.unit === 'pull request' || (work.code && work.project)) includeRepository(work.project)
+  if (!days || !amount || days <= 0 || (plan.condition && !input.confirmed && !saved?.confirmed)) {
+    result.clarify = !!plan.condition
+    if (days !== undefined && days <= 0)
+      return stop('The stated date has passed. Update the commitment before approval.')
+    return stop(
+      plan.condition
+        ? 'Check the assumptions before testing this scenario.'
+        : 'Complete the missing delivery terms.',
+    )
+  }
+
+  if (persist && (input.quantity || input.days || input.confirmed || input.project))
+    await remember(
+      input.project && input.project !== saved?.project ? { project: input.project } : { ...saved },
+    )
   if (work.unit === 'pull request') {
     if (!repository || !includeRepository(work.project))
       return stop(
@@ -105,12 +121,23 @@ async function assess(actor: string, input: Question, persist: boolean) {
           ? 'Refresh the matching Bitbucket repository totals for today.'
           : 'Connect the Bitbucket repository to check merge history.',
       )
+    result.series = { counts: repository.counts, through: repository.through }
     result.result = deliveryForecast(amount, days, checked, repository)
     await remember({})
     return result
   }
   if (!installation().jira) return stop('Connect Jira on this site to check project delivery.')
-  const list = await deliveryProjects()
+  let reason = 'Jira could not be reached. Refresh the evidence to try again.'
+  const unavailable = (error: unknown) => {
+    if (error instanceof ReviewError) {
+      if (error.code !== 'retry') throw error
+      reason = error.message
+    }
+    return undefined
+  }
+  const outage = () => stop(reason)
+  const list = await deliveryProjects().catch(unavailable)
+  if (!list) return outage()
   if (!list.length) return stop('No software or business project is visible in Jira.')
   const named = list.filter((p) => new RegExp('\\b' + p.key + '\\b').test(passage.text))
   const matches = list.filter(
@@ -121,7 +148,7 @@ async function assess(actor: string, input: Question, persist: boolean) {
       ),
   )
   let linked: string | undefined
-  if (plan.reference && !work.project && !input.project) {
+  if (plan.reference && !work.project && !input.project && !saved?.project) {
     const { start, length } = plan.reference
     const doc = await namedPlan(passage.text.slice(start, start + length)).catch(() => undefined)
     if (doc) {
@@ -161,7 +188,8 @@ async function assess(actor: string, input: Question, persist: boolean) {
         : 'Which project has comparable work?',
     )
   result.project = { key: current.key, name: current.name }
-  const types = await workTypes(current.id)
+  const types = await workTypes(current.id).catch(unavailable)
+  if (!types) return outage()
   if (!types.length) return stop('No comparable Jira work types are available in this project.')
   result.types = types
   const typeId = input.type ?? (saved?.project === current.key ? saved.type : undefined)
@@ -172,12 +200,15 @@ async function assess(actor: string, input: Question, persist: boolean) {
   result.type = type
   if (normalize(type.name) !== work.unit || (work.project && work.project !== current.key))
     result.selected = true
+  if (result.repository && result.repository.project !== current.key) delete result.repository
+  if (work.code) includeRepository(current.key)
   const [history, other] = await Promise.all([
-    projectHistory(current.key, type.id, checked, !!work.code),
+    projectHistory(current.key, type.id, checked, !!work.code).catch(unavailable),
     otherWork(current.key, type.id, checked, days).catch(() => undefined),
   ])
   if (!other) result.gaps.push('Other work types could not be verified.')
   else result.other = other
+  if (!history) return outage()
   if (history.omitted)
     result.gaps.push(history.omitted + ' work items have unresolved dates or statuses.')
   if (work.code) {
@@ -189,6 +220,7 @@ async function assess(actor: string, input: Question, persist: boolean) {
     if (repo && !result.repository)
       result.gaps.push('The repository sync is stale or belongs to another project.')
   }
+  result.history = history
   result.cancelled = history.cancelled
   result.result = deliveryForecast(amount, days, checked, history)
   const from = Date.parse(result.result.periods[0]?.from ?? '')
@@ -206,7 +238,11 @@ async function assess(actor: string, input: Question, persist: boolean) {
 
 export async function investigate(actor: string, input: Question) {
   try {
-    return await assess(actor, input, !input.preview)
+    const result = await assess(actor, input, !input.preview)
+    await access(input.review, actor, true)
+    const { checked, projects: _projects, types: _types, ...facts } = result
+    result.stamp = digest({ inquiry: input.inquiry, day: utcDay(checked), facts })
+    return result
   } catch (error) {
     if (error instanceof ReviewError) throw error
     throw new ReviewError('Tzu could not verify the full project history. Try again.', 'retry')

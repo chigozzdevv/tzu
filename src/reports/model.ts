@@ -20,6 +20,7 @@ export type Section = {
   kind?: 'summary' | 'references'
   heading: string
   lines: string[]
+  plot?: import('@/reports/series').Plot
   chart?: { names: string[]; rows: Tally[] }
 }
 export function forecastSection(result: Forecast) {

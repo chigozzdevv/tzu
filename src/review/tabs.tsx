@@ -28,6 +28,7 @@ export function useTabs(initial?: Tab) {
 export function Tabs({
   data,
   subtitle,
+  preserve,
   refresh,
   tools,
   active,
@@ -37,6 +38,7 @@ export function Tabs({
 }: {
   data: ReviewData
   subtitle: string
+  preserve?: boolean
   refresh?: () => void
   tools?: ReactNode
   active: boolean
@@ -89,7 +91,7 @@ export function Tabs({
       </div>
       <div
         role="tabpanel"
-        key={tab}
+        key={preserve ? 'review' : tab}
         id="review-body"
         aria-labelledby={'tab-' + tab}
         className="appear"

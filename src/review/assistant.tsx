@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { reconcile } from '@/clauses/bind'
-import { InvestigationPanel } from '@/review/investigation'
 import { time } from '@/review/summary'
 import type { Brief, Finding, Obligation, PageReading } from '@/shared/insights'
 import type { ReviewData } from '@/shared/review'
@@ -121,11 +120,7 @@ export function Reading({
       {reading && (
         <>
           <h2>
-            {reading.terms.some((t) => t.inquiry)
-              ? 'Contract assessment'
-              : reading.terms.length
-                ? 'What would you like to review?'
-                : 'No commitment identified'}
+            {reading.terms.length ? 'What would you like to review?' : 'No commitment identified'}
           </h2>
           {reading.terms.length !== 1 && <p>{reading.summary}</p>}
           {reading.terms.map((t, i) => {
@@ -134,7 +129,7 @@ export function Reading({
             const supported = timing ? data.jira : t.kind !== 'other'
             return (
               <div className="obligation" key={t.passage + String(i)}>
-                <div className={inquiry ? 'work-check' : undefined}>
+                <div>
                   <strong>{t.subject}</strong>
                   {timing && (
                     <small>
@@ -150,14 +145,6 @@ export function Reading({
                   )}
                   <p>{t.quote}</p>
                   {t.question && <small>{t.question}</small>}
-                  {inquiry && (
-                    <InvestigationPanel
-                      key={inquiry}
-                      review={data.review.id}
-                      inquiry={inquiry}
-                      term={t}
-                    />
-                  )}
                   {t.kind === 'lease' &&
                     t.amount !== undefined &&
                     t.currency &&
@@ -174,13 +161,13 @@ export function Reading({
                       </strong>
                     )}
                 </div>
-                {inquiry && !t.due && t.amount === undefined ? null : supported ? (
+                {supported ? (
                   <button
                     className={reading.terms.length === 1 ? 'tc-primary' : undefined}
                     type="button"
                     onClick={() => choose(t)}
                   >
-                    {timing ? 'Test in Jira' : 'Review dates'}
+                    {inquiry ? 'View impact' : timing ? 'Test in Jira' : 'Review dates'}
                   </button>
                 ) : (
                   <small>Needs review</small>

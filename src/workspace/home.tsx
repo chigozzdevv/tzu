@@ -13,6 +13,7 @@ function update(row: Entry) {
   if (row.watch) {
     const note = row.notices?.find((n) => !n.read)
     if (note) return note.message
+    if (row.watch.delivery) return 'Check delivery'
     if (row.watch.plan)
       return row.watch.plan.plan.kind === 'lease' ? 'Review payments' : 'Check delivery'
     if (!row.watch.policy.enabled) return 'Set up monitoring'
@@ -43,6 +44,7 @@ export function Home() {
       row.watch &&
       !row.watch.policy.enabled &&
       !row.watch.plan &&
+      !row.watch.delivery &&
       !row.changed &&
       !row.watch.issue
     ) {

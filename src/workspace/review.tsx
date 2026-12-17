@@ -1,5 +1,7 @@
 import { type ComponentType, lazy, Suspense, useEffect, useState } from 'react'
 import { Reading, useReading } from '@/review/assistant'
+import { InitialReview } from '@/review/initial'
+import { DeliveryReview } from '@/review/investigation'
 import { LinkedTerms } from '@/review/links'
 import { Active, Alerts } from '@/review/monitor'
 import { Schedule } from '@/review/schedule'
@@ -40,6 +42,7 @@ type Props = {
 }
 export function Review({ scope: ScopeForm, client, review, run, report, mode }: Props) {
   const { items } = useDesk()
+  const [otherTerms, showOther] = useState(false)
   const [term, choose] = useState<Obligation>()
   const [schedule, startSchedule] = useState(false)
   const [setup, configure] = useState(false)
@@ -197,6 +200,7 @@ export function Review({ scope: ScopeForm, client, review, run, report, mode }: 
   const automatic = !!(
     ScopeForm &&
     !dismissed &&
+    !otherTerms &&
     !setup &&
     !mode &&
     !hasResults &&
@@ -239,6 +243,113 @@ export function Review({ scope: ScopeForm, client, review, run, report, mode }: 
           cancel={schedule ? () => startSchedule(false) : undefined}
         />
       )
+    const selected =
+      term ?? data.delivery?.term ?? terms?.find((t) => t.inquiry && t.work) ?? terms?.[0]
+    const delivery = selected?.inquiry ? selected : undefined
+    const picker =
+      !watch && selected && terms && terms.length > 1 ? (
+        <div className="delivery-context">
+          <label>
+            Commitment
+            <select
+              value={terms.findIndex(
+                (t) => t === selected || (!!t.inquiry && t.inquiry === selected.inquiry),
+              )}
+              onChange={(e) => {
+                const next = terms[Number(e.target.value)]
+                if (!next) return
+                choose(next)
+                dismiss(false)
+                configure(false)
+              }}
+            >
+              {terms.map((t, i) => (
+                <option key={t.inquiry ?? t.passage + t.quote + t.kind} value={i}>
+                  {t.subject}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      ) : null
+    const tools = !watch ? (
+      <button
+        type="button"
+        onClick={() => {
+          configure(false)
+          dismiss(true)
+          showOther(true)
+        }}
+      >
+        Review other terms
+      </button>
+    ) : null
+    if (
+      !mode &&
+      overview &&
+      !run &&
+      !otherTerms &&
+      delivery?.inquiry &&
+      delivery.work &&
+      data.canEdit &&
+      (!watch || watch.delivery)
+    ) {
+      return (
+        <DeliveryReview
+          key={delivery.inquiry}
+          review={{ ...data, watch }}
+          inquiry={delivery.inquiry}
+          term={delivery}
+          context={picker}
+          tools={tools}
+        />
+      )
+    }
+    if (
+      !mode &&
+      !run &&
+      !otherTerms &&
+      !hasResults &&
+      !watch &&
+      !prior &&
+      !rule &&
+      !data.amendment &&
+      canEdit &&
+      selected &&
+      !selected.inquiry &&
+      data.ai &&
+      !data.rules?.length &&
+      (overview || setup || automatic)
+    ) {
+      return (
+        <InitialReview
+          key={selected.passage + selected.kind + selected.quote}
+          data={data}
+          term={selected}
+          select={picker}
+          tools={tools}
+          proceed={() => {
+            choose(selected)
+            if (selected.kind === 'reply' || selected.kind === 'resolution') configure(true)
+            else startSchedule(true)
+          }}
+          scope={
+            ScopeForm && data.jira && (automatic || setup) ? (
+              <ScopeForm
+                data={data}
+                term={selected}
+                reading={reading.page}
+                client={client}
+                cancel={() => {
+                  dismiss(true)
+                  configure(false)
+                }}
+              />
+            ) : null
+          }
+        />
+      )
+    }
     if (watch && mode === 'active') return <Active data={data} watch={watch} />
     if (watch && mode === 'alerts')
       return <Alerts title={source.title} review={review} watch={watch} />
@@ -364,6 +475,10 @@ export function Review({ scope: ScopeForm, client, review, run, report, mode }: 
               {...reading}
               choose={(selected) => {
                 choose(selected)
+                if (selected.inquiry) {
+                  showOther(false)
+                  return
+                }
                 if (selected.kind === 'reply' || selected.kind === 'resolution') configure(true)
                 else startSchedule(true)
               }}

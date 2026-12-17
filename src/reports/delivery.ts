@@ -18,26 +18,26 @@ export function deliverySummary(data: Investigation, unit: Work['unit']) {
     return 'The work history has gaps. Check the evidence before relying on this estimate.'
   }
   const target = quantity + r.reserved
-  return (
-    'The team completed at least ' +
-    unitsOf(unit, target) +
-    ' in ' +
-    r.met +
-    ' of ' +
-    r.periods.length +
-    ' comparable ' +
-    days +
-    '-day periods.' +
-    (r.reserved
-      ? ' This includes ' +
-        r.reserved +
-        (r.reserved === 1 ? ' existing commitment.' : ' existing commitments.')
-      : '') +
-    (r.shortfall ? ' At the typical pace, the gap is ' + r.shortfall + '.' : '')
-  )
+  const demand = r.reserved
+    ? 'With ' +
+      r.reserved +
+      ' already committed, the team would need to complete ' +
+      unitsOf(unit, target) +
+      '. '
+    : ''
+  const pace = r.reserved
+    ? 'The team reached that pace'
+    : 'The team completed at least ' + unitsOf(unit, target)
+  const comparison =
+    pace + ' in ' + r.met + ' of ' + r.periods.length + ' comparable ' + days + '-day periods.'
+  const gap =
+    r.shortfall && r.typical !== undefined
+      ? ' The median was ' + r.typical + ', leaving a gap of ' + r.shortfall + '.'
+      : ''
+  return demand + comparison + gap
 }
 export function deliveryReport(term: Obligation, data: Investigation, alternative = false): Model {
-  const { result: r, project, type, work, repository, code, days, quantity } = data
+  const { result: r, project, type, repository, code, days, quantity } = data
   if (!r || !term.work || !quantity || !days) throw Error('Check the delivery evidence first.')
   const lines: string[] = []
   if (data.reference)
@@ -123,6 +123,24 @@ export function deliveryReport(term: Obligation, data: Investigation, alternativ
     },
   ]
   if (lines.length) sections.push({ heading: 'Evidence', lines })
+  const staffing = staffingSection(data)
+  if (staffing) sections.push(staffing)
+  if (r.periods.length)
+    sections.push({
+      heading: 'Completed per period · UTC',
+      lines: r.periods.map((p) => p.from + ' to ' + p.through + ' · ' + p.completed),
+    })
+  if (data.gaps.length) sections.push({ heading: 'Evidence gaps', lines: data.gaps })
+  return {
+    title: 'Delivery assessment',
+    context: 'Checked ' + dateOf(data.checked) + ' · ' + term.passage,
+    warning:
+      'Past throughput assumes comparable work and staffing. Unscheduled work and changes in team availability may affect delivery.',
+    sections,
+  }
+}
+
+export function staffingSection({ work, result: r }: Investigation) {
   if (work) {
     const facts: string[] = []
     if (work.shifts)
@@ -145,7 +163,7 @@ export function deliveryReport(term: Obligation, data: Investigation, alternativ
       work.payroll &&
       work.worked &&
       work.payroll.month === work.worked.month &&
-      r.estimatedHours !== undefined &&
+      r?.estimatedHours !== undefined &&
       work.worked.hours > 0
     ) {
       const cost = (r.estimatedHours * work.payroll.cents) / work.worked.hours / 100
@@ -163,19 +181,6 @@ export function deliveryReport(term: Obligation, data: Investigation, alternativ
           ' extra hours per month reserved for other contracts.' +
           (work.committed.conflict ? ' Capacity limits conflict.' : ''),
       )
-    if (facts.length) sections.push({ heading: work.team, lines: facts })
-  }
-  if (r.periods.length)
-    sections.push({
-      heading: 'Completed per period · UTC',
-      lines: r.periods.map((p) => p.from + ' to ' + p.through + ' · ' + p.completed),
-    })
-  if (data.gaps.length) sections.push({ heading: 'Evidence gaps', lines: data.gaps })
-  return {
-    title: 'Delivery assessment',
-    context: 'Checked ' + dateOf(data.checked) + ' · ' + term.passage,
-    warning:
-      'Past throughput assumes comparable work and staffing. Unscheduled work and changes in team availability may affect delivery.',
-    sections,
+    if (facts.length) return { heading: work.team, lines: facts }
   }
 }

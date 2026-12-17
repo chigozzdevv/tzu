@@ -1,5 +1,6 @@
 import { kvs } from '@forge/kvs'
 import type { Ledger } from '@/forecast/tracking'
+import { observeDelivery } from '@/monitor/delivery'
 import { healthFor, needsJira } from '@/monitor/health'
 import { keepUntil, scheduleProblem } from '@/monitor/rules'
 import { registerPeople } from '@/privacy/cleanup'
@@ -19,6 +20,7 @@ import { serialized } from '@/storage/lock'
 import { claim, day, getBlob, keyFor, list, putBlob, ttl } from '@/storage/records'
 
 export type Tracking = {
+  delivery?: import('@/shared/investigation').DeliveryBinding
   enabledAt?: number
   seed?: Ledger
   watch: Watch
@@ -38,6 +40,13 @@ type StoredNotice = Notice & { expires: number; proof?: string }
 function publicNotice(row: StoredNotice, verified = false): Notice {
   const { id, review, created, read, event, message, detail } = row
   const base = { id, review, created, read }
+  if (!verified && event === 'delivery')
+    return {
+      ...base,
+      event,
+      message: 'Delivery update',
+      detail: 'Open monitoring to verify delivery progress.',
+    }
   if (!verified && needsJira(event))
     return {
       ...base,
@@ -57,6 +66,12 @@ async function notices(id: string) {
 export async function alertDetails(actor: string, { review }: Input<'alertDetails'>) {
   await access(review, actor, true)
   const state = await tracking(review)
+  if (state?.delivery) {
+    const rows = (await notices(review)).filter((n) => n.event === 'delivery')
+    if (!rows.length) return []
+    await observeDelivery(actor, review, state.delivery, Date.now())
+    return rows.map((n) => publicNotice(n, true))
+  }
   if (!state?.scope) return []
   const rows = (await notices(review)).filter((n) => needsJira(n.event) && n.proof)
   if (!rows.length) return []
@@ -68,6 +83,12 @@ export async function alertDetails(actor: string, { review }: Input<'alertDetail
   }
   await verifyVisibility(state.scope.project, [...checks.values()])
   return rows.map((n) => publicNotice(n, true))
+}
+export async function deliveryProgress(actor: string, { review }: { review: string }) {
+  await access(review, actor, true)
+  const state = await tracking(review)
+  if (!state?.delivery) denied()
+  return (await observeDelivery(actor, review, state.delivery, Date.now())).progress
 }
 export async function readAlerts(actor: string, { review, ids }: Input<'readAlerts'>) {
   checkMember(await kvs.get<Review>(keyFor(review, 'info')), actor, true)
@@ -181,7 +202,9 @@ async function replacing(review: Review, next: Tracking) {
   const same =
     prior.watch.terms && next.watch.terms
       ? prior.watch.terms.metric === next.watch.terms.metric
-      : !!prior.watch.plan && prior.watch.plan.plan.kind === next.watch.plan?.plan.kind
+      : prior.delivery && next.delivery
+        ? prior.delivery.unit === next.delivery.unit
+        : !!prior.watch.plan && prior.watch.plan.plan.kind === next.watch.plan?.plan.kind
   if (!same)
     throw new ReviewError(
       'An amendment must cover the same type of obligation. Add a separate obligation for a different commitment.',
@@ -189,14 +212,17 @@ async function replacing(review: Review, next: Tracking) {
   return old
 }
 type Signature = { key: string; value: Decision & { actor: string; expires: number } }
-async function enroll(
+export async function enroll(
   review: Review,
   watch: Watch,
   scope?: Scope,
   seed?: Ledger,
   signature?: Signature,
+  delivery?: Tracking['delivery'],
+  retainDelivery?: () => Promise<void>,
 ) {
-  const write = () => commitActivation(review, watch, scope, seed, signature)
+  const write = () =>
+    commitActivation(review, watch, scope, seed, signature, delivery, retainDelivery)
   const link = review.link
   return serialized(review.id, () =>
     link?.kind === 'amendment' ? serialized(link.parent, write) : write(),
@@ -208,8 +234,12 @@ async function commitActivation(
   scope?: Scope,
   seed?: Ledger,
   signature?: Signature,
+  delivery?: Tracking['delivery'],
+  retainDelivery?: () => Promise<void>,
 ) {
   const id = review.id
+  if (delivery && (await kvs.get<{ id: string }>(keyFor(id, 'delivery-head')))?.id !== watch.id)
+    throw new ReviewError('Reopen the latest decision before activating.', 'changed')
   if (await kvs.get(keyFor(id, 'successor')))
     throw new ReviewError('The original terms have changed. Reopen the agreement.', 'changed')
   if (watch.plan && (await kvs.get(keyFor(id, 'plan:' + (watch.plan.revision + 1)))))
@@ -231,7 +261,13 @@ async function commitActivation(
     const problem = scheduleProblem(watch.plan, watch.started, watch.until)
     if (problem) throw new ReviewError(problem)
   }
-  const next = { watch, expires, ...(scope ? { scope } : {}), ...(seed && { seed }) }
+  const next = {
+    watch,
+    expires,
+    ...(delivery && { delivery }),
+    ...(scope ? { scope } : {}),
+    ...(seed && { seed }),
+  }
   const old = await replacing(review, next)
   const retain = Math.max(review.expires, expires)
   if (review.direct) {
@@ -242,6 +278,7 @@ async function commitActivation(
   if (!info || info.owner !== review.owner) denied()
   await registerPeople(id, [info.owner, ...info.viewers], retain)
   if (scope) await registerPeople(id, [...scope.support, ...scope.bots], retain, true)
+  await retainDelivery?.()
   const tx = kvs
     .transact()
     .set(keyFor(id, 'info'), { ...info, expires: retain }, undefined, { ttl: ttl(retain) })
