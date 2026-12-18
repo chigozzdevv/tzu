@@ -63,6 +63,7 @@ const flags = vi.hoisted(() => ({
   fieldCalls: 0,
   updated: 'stable',
   delay: 150,
+  resolutionMinutes: undefined as number | undefined,
   created: Date.UTC(2026, 10, 5, 10),
 }))
 const jobs = vi.hoisted(() => [] as Job[])
@@ -230,9 +231,11 @@ vi.mock('@forge/api', () => {
                 }),
                 created: new Date(flags.created + (flags.series ? i * 86400000 : 0)).toISOString(),
                 updated: flags.updated,
-                ...(flags.anonymous && {
+                ...((flags.anonymous || flags.resolutionMinutes !== undefined) && {
                   resolutiondate: new Date(
-                    flags.created + (flags.series ? i * 86400000 : 0) + 60000,
+                    flags.created +
+                      (flags.series ? i * 86400000 : 0) +
+                      (flags.resolutionMinutes ?? 1) * 60000,
                   ).toISOString(),
                 }),
                 ...(flags.rateFields && fields?.includes('customfield_11')
@@ -478,6 +481,7 @@ beforeEach(() => {
   flags.repeated = false
   flags.created = epoch
   flags.delay = 150
+  flags.resolutionMinutes = undefined
   flags.updated = 'stable'
   Object.assign(flags, { version: 1, denied: false, empty: false, closed: false, moved: false })
 })
@@ -757,8 +761,25 @@ it('replays a saved result through MCP without disclosing requests, costs or raw
   expect(compared).toMatchObject({
     service: 'Core',
     testedMinutes: 151,
-    monthly: [{}, { months: [{ missed: 1 }] }, { name: 'What if', months: [{ met: 1 }] }],
+    monthly: [
+      {
+        services: [
+          { minutes: 240, hours: 4 },
+          { minutes: 240, hours: 4 },
+        ],
+      },
+      {
+        services: [{ minutes: 120, hours: 2 }, { minutes: null }],
+        months: [{ missed: 1, allowedMisses: 0 }],
+      },
+      {
+        name: 'What if',
+        services: [{ service: 'Core', minutes: 151 }, { minutes: null }],
+        months: [{ met: 1 }],
+      },
+    ],
   })
+  expect(compared).not.toHaveProperty('monthly.2.services.0.hours')
   expect(await optimize({ ...input, times: '149, 151' }, who)).toMatchObject({
     status: 'needs_input',
   })
@@ -796,6 +817,42 @@ it('denies MCP reads after revocation and rejects forbidden inputs and mismatche
   })
   flags.denied = true
   expect(await simulate({ ...input, minutes: 90 }, who)).toMatchObject({ status: 'forbidden' })
+})
+it('pairs each saved resolution deadline with its own evidence before any new simulation', async () => {
+  flags.count = 81
+  flags.resolutionMinutes = 36 * 60
+  const { review } = await ok('create', { page: '42', version: 1 })
+  let step = await ok('start', { review, settings })
+  while (!step.snapshot) step = await ok('resume', { review, collection: step.collection })
+  const scenarios = ['Proposal', 'Counteroffer'].map((label, index) => ({
+    label,
+    target: 9000,
+    metric: 'resolution' as const,
+    limits: [{ service: 'Core', minutes: index ? 4320 : 1440 }],
+  }))
+  const run = await continued('save', { review, snapshot: step.snapshot.id, scenarios })
+  await calculate({ review, id: run.id })
+  const args = { result_url: '/apps/123/reviews/' + review + '/runs/' + run.id }
+  const who = { principal: { accountId: 'owner' } }
+  let result = await simulate(args, who)
+  for (let i = 0; result && 'cursor' in result && i < 8; i++)
+    result = await simulate({ ...args, cursor: result.cursor }, who)
+  expect(result).toMatchObject({
+    monthly: [
+      {
+        name: 'Proposal',
+        clock: '24/7',
+        services: [{ service: 'Core', minutes: 1440, hours: 24 }],
+        months: [{ missed: 81, allowedMisses: 8 }],
+      },
+      {
+        name: 'Counteroffer',
+        clock: '24/7',
+        services: [{ service: 'Core', minutes: 4320, hours: 72 }],
+        months: [{ met: 81, allowedMisses: 8 }],
+      },
+    ],
+  })
 })
 it('resolves a unique review result and service for reads, never guesses or writes implicitly', async () => {
   const { review, run, input } = await fixture()
@@ -1647,7 +1704,11 @@ it('round trips service aliases through MCP and Rovo without returning personal 
   expect(result).toMatchObject({ service })
   const tested = await optimize({ ...link, service, times: '180' }, who)
   expect(tested).toMatchObject({ service })
-  expect(JSON.stringify([scoped, context, result, tested])).not.toContain(name)
+  const compared = await simulate(args, who)
+  expect(compared).toMatchObject({
+    monthly: [{ services: [{}, { service }] }, { services: [{}, { service }] }],
+  })
+  expect(JSON.stringify([scoped, context, result, tested, compared])).not.toContain(name)
 })
 it('decodes structured and JSON encoded responses without parsing document strings or guessing types', () => {
   const data = { terms: [{ quote: '{"term":true}', target: 0, working: false, minutes: 120 }] }

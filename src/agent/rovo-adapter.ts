@@ -10,7 +10,7 @@ import {
 } from '@/engine/options'
 import { compare, replay } from '@/engine/replay'
 import { maximumDeadline } from '@/engine/schedule'
-import type { Tally } from '@/engine/types'
+import type { Tally, Terms } from '@/engine/types'
 import { reviewFilter, serviceSelection } from '@/privacy/agent'
 import { denied, ReviewError } from '@/server/errors'
 import type { Ready } from '@/shared/invoke'
@@ -38,23 +38,16 @@ export function readSource(review: string, passages: Passage[], offset = 0) {
   }
 }
 
-function counts({
-  month,
-  covered,
-  met,
-  missed,
-  pending,
-  unknown,
-  scope,
-  excluded,
-  passed,
-  provisional,
-}: Tally) {
+function counts(
+  { month, covered, met, missed, pending, unknown, scope, excluded, passed, provisional }: Tally,
+  target: number,
+) {
   return {
     month,
     covered,
     met,
     missed,
+    ...(passed !== null && { allowedMisses: covered - Math.ceil((covered * target) / 10000) }),
     pending,
     unknown,
     unknownScope: scope,
@@ -76,6 +69,12 @@ export function serviceResult(
   const { proposal, baseline } = scenariosFor(scenarios)
   const terms = key === 'optimize' ? restoreCoverage(proposal, baseline) : proposal
   const filter = reviewFilter(args.review)
+  const services = (t: Terms) =>
+    t.limits.map(({ service, minutes }) => ({
+      service: filter.mask(service),
+      minutes,
+      ...(minutes !== null && minutes % 60 === 0 && { hours: minutes / 60 }),
+    }))
   const base = {
     mode: 'service',
     url: args.url,
@@ -94,11 +93,8 @@ export function serviceResult(
   if (key === 'context')
     return {
       ...base,
-      services: terms.limits.map(({ service, minutes }) => ({
-        service: filter.mask(service),
-        minutes,
-      })),
-      monthly: replay(snapshot, terms).monthly.map(counts),
+      services: services(terms),
+      monthly: replay(snapshot, terms).monthly.map((month) => counts(month, terms.target)),
     }
   const covered = terms.limits.filter((l) => l.minutes !== null)
   const service = args.service
@@ -138,7 +134,9 @@ export function serviceResult(
         }),
       monthly: results.map(({ terms: t, monthly }, i) => ({
         name: filter.mask(t.label),
-        months: monthly.map(counts),
+        services: services(t),
+        clock: t.calendar ? 'business hours' : '24/7',
+        months: monthly.map((month) => counts(month, t.target)),
         metric: t.metric ?? 'first-reply',
         targetPercent: t.target / 100,
         ...(t.staffing && {
