@@ -436,12 +436,6 @@ function guards() {
   if (repeat.length) { html.dataset.fxRepeat = repeat.join(' '); console.warn(`system.js: effect in more than two sections: ${repeat.join(', ')}`); }
 }
 
-async function moments() {
-  if (!document.querySelector('[data-moment]')) return;
-  const m = await import(new URL('moments/moments.js', HERE).href);
-  await m.ready;
-}
-
 function init() {
   try { tone(); } catch (e) { console.warn('system.js: tone', e); }
   nav();
@@ -453,10 +447,9 @@ function init() {
   try { actionbar(); } catch (e) { console.warn('system.js: actionbar', e); const b = document.querySelector('body > nav.actionbar'); if (b) { b.dataset.bar = 'always'; b.inert = false; } }
   try { pictures(); } catch (e) { console.warn('system.js: pictures', e); }
   try { guards(); } catch (e) { console.warn('system.js: guards', e); }
-  Promise.all([
-    visuals().catch(e => console.warn('system.js: visuals', e)),
-    moments().catch(e => console.warn('system.js: moments', e)),
-  ]).finally(() => { document.documentElement.dataset.ready = '1'; });
+  visuals()
+    .catch(e => console.warn('system.js: visuals', e))
+    .finally(() => { document.documentElement.dataset.ready = '1'; });
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
 else init();
